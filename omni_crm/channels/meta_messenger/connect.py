@@ -7,8 +7,9 @@ Luồng, chỉ Omni Admin làm được:
 2. `complete(code, state)`: Meta chuyển về callback. Kiểm state (dùng một lần, đúng người), đổi code lấy
    user token, cất user token trong cache tối đa 10 phút dưới một mã phiên; trả (kênh, mã phiên).
 3. `list_pages(session)`: `GET /me/accounts` (quyền `pages_show_list`); chỉ trả mã và tên Page, không trả token.
-4. `subscribe(session, page_id)`: lấy token Page từ `/me/accounts` (dự phòng: đọc thẳng Page), đọc `GET /{page}/subscribed_apps`, gộp các trường
-   đang có với `PAGE_FIELDS`, gửi `POST /{page}/subscribed_apps` (quyền `pages_manage_metadata`), đọc lại, lưu kết quả.
+4. `subscribe(session, page_id)`: lấy token Page từ `/me/accounts` (dự phòng: đọc thẳng Page), đọc `GET /{page}/subscribed_apps`,
+   gộp các trường đang có với `PAGE_FIELDS`; Page còn thiếu trường thì gửi `POST /{page}/subscribed_apps` (quyền
+   `pages_manage_metadata`, xem `_fields_to_send` về `leadgen`), đọc lại, lưu kết quả.
 
 Danh sách trường gửi lên thay cho danh sách cũ của Page (không cộng dồn), nên luôn gộp với trường đang có:
 thiếu `leadgen` là Lead Ads ngừng vào CRM.
@@ -260,7 +261,7 @@ def list_pages(session: str) -> dict:
 def _grants(
 	client: MessengerClient, app_id: str, secret: str, user_token: str
 ) -> tuple[list[str], list[str]]:
-	"""(quyền Page đã cấp, mã các Page đã tick trong hộp thoại) theo `GET /debug_token`.
+	"""(mọi quyền đã cấp, mã các Page đã tick trong hộp thoại) theo `GET /debug_token`.
 
 	`granular_scopes[].target_ids` là các Page người dùng tick; Meta bỏ `target_ids` khi người dùng chọn mọi Page
 	hiện tại và sau này. Lỗi thì trả rỗng: kết quả chỉ dùng để tìm Page dự phòng và để báo lý do.
@@ -274,7 +275,7 @@ def _grants(
 	info = data.get("data")
 	if not isinstance(info, dict):
 		return [], []
-	scopes = [s for s in PAGE_SCOPES if s in (info.get("scopes") or [])]
+	scopes = [str(s) for s in info.get("scopes") or []]
 	targets: list[str] = []
 	for grant in info.get("granular_scopes") or []:
 		if isinstance(grant, dict) and grant.get("scope") in PAGE_SCOPES:
@@ -396,6 +397,32 @@ def _app_fields(client: MessengerClient, page_id: str, page_token: str, app_id: 
 	return []
 
 
+def _fields_to_send(
+	client: MessengerClient, doc: Any, user_token: str, before: list[str], wanted: list[str]
+) -> list[str] | None:
+	"""Danh sách trường gửi lên `POST subscribed_apps`; None khi Page đã có đủ trường, không cần gửi.
+
+	Đăng ký `leadgen` cần quyền `leads_retrieval`, mà cấu hình Facebook Login không xin quyền này (yhct 23/11/2026:
+	"(#200) To subscribe to the leadgen field, one of these permissions is needed: leads_retrieval"). `leadgen` do
+	miyano-intake đăng ký bằng token System User. Vì danh sách gửi lên THAY danh sách cũ, nên:
+	- Page đã có đủ trường: không gửi (gửi lại cũng bị từ chối vì có `leadgen`);
+	- Page chưa có `leadgen` và lượt đăng nhập không có `leads_retrieval`: gửi các trường còn lại, `leadgen` báo thiếu;
+	- Page đã có `leadgen` nhưng thiếu trường khác: phải gửi kèm `leadgen` để không làm mất nó; thiếu quyền thì
+	  Meta từ chối và `_graph` báo nguyên văn, không trường nào bị gỡ.
+	"""
+	missing = [f for f in wanted if f not in before]
+	if not missing:
+		return None
+	if "leadgen" in missing:
+		app_id, secret, _config = _app(doc)
+		scopes, _targets = _grants(client, app_id, secret, user_token)
+		if "leads_retrieval" not in scopes:
+			wanted = [f for f in wanted if f != "leadgen"]
+			if not [f for f in wanted if f not in before]:
+				return None
+	return wanted
+
+
 def subscribe(session: str, page_id: str) -> dict:
 	"""Đăng ký webhook cho Page đã chọn, đọc lại và lưu kết quả lên kênh."""
 	require_admin()
@@ -417,15 +444,19 @@ def subscribe(session: str, page_id: str) -> dict:
 	page_name, page_token = _page_access(client, info["token"], page_id)
 	before = _app_fields(client, page_id, page_token, app_id)
 	wanted = list(dict.fromkeys([*before, *PAGE_FIELDS]))
-	_graph(
-		client,
-		"POST",
-		f"/{page_id}/subscribed_apps",
-		_("subscribe the Page to webhook fields"),
-		page_token,
-		{"subscribed_fields": ",".join(wanted)},
-	)
-	after = _app_fields(client, page_id, page_token, app_id)
+	send = _fields_to_send(client, doc, info["token"], before, wanted)
+	if send is None:
+		after = before  # Page đã có đủ trường: không gửi gì, không đổi gì
+	else:
+		_graph(
+			client,
+			"POST",
+			f"/{page_id}/subscribed_apps",
+			_("subscribe the Page to webhook fields"),
+			page_token,
+			{"subscribed_fields": ",".join(send)},
+		)
+		after = _app_fields(client, page_id, page_token, app_id)
 	if not current:
 		doc.meta_page_id = page_id
 	doc.meta_page_name = page_name

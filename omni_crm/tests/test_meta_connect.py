@@ -317,6 +317,45 @@ class TestMetaConnect(FrappeTestCase):
 		# lỗi thì không ghi gì lên kênh
 		self.assertFalse(frappe.db.get_value("Omni Channel", CH, "meta_connected_at"))
 
+	def test_page_da_du_truong_thi_khong_gui(self):
+		# yhct 23/11/2026: Page đã có đủ 7 trường; gửi lại bị Meta từ chối vì leadgen cần leads_retrieval
+		_state, session = self.login()
+		graph = Graph(before=[*connect.PAGE_FIELDS, "feed"])
+		with mock.patch("requests.request", side_effect=graph):
+			out = connect.subscribe(session, PAGE)
+		self.assertEqual([c for c in graph.calls if c[0] == "POST"], [])
+		self.assertEqual(out["missing"], [])
+		self.assertEqual(out["fields"], [*connect.PAGE_FIELDS, "feed"])
+		doc = frappe.get_doc("Omni Channel", CH)
+		self.assertEqual(doc.meta_page_id, PAGE)
+		self.assertIn("leadgen", doc.meta_subscribed_fields)
+
+	def test_thieu_leadgen_khong_co_leads_retrieval(self):
+		_state, session = self.login()
+		graph = Graph(before=["messages"], grants={"scopes": ["pages_manage_metadata"]})
+		with mock.patch("requests.request", side_effect=graph):
+			out = connect.subscribe(session, PAGE)
+		self.assertNotIn("leadgen", graph.subscribed)
+		self.assertTrue(set(connect.PAGE_FIELDS) - {"leadgen"} <= set(graph.subscribed))
+		self.assertEqual(out["missing"], ["leadgen"])
+
+	def test_thieu_leadgen_co_leads_retrieval(self):
+		_state, session = self.login()
+		graph = Graph(before=["messages"], grants={"scopes": ["pages_manage_metadata", "leads_retrieval"]})
+		with mock.patch("requests.request", side_effect=graph):
+			out = connect.subscribe(session, PAGE)
+		self.assertIn("leadgen", graph.subscribed)
+		self.assertEqual(out["missing"], [])
+
+	def test_chi_thieu_leadgen_va_khong_co_quyen_thi_khong_gui(self):
+		_state, session = self.login()
+		before = [f for f in connect.PAGE_FIELDS if f != "leadgen"]
+		graph = Graph(before=before, grants={"scopes": ["pages_manage_metadata"]})
+		with mock.patch("requests.request", side_effect=graph):
+			out = connect.subscribe(session, PAGE)
+		self.assertEqual([c for c in graph.calls if c[0] == "POST"], [])
+		self.assertEqual(out["missing"], ["leadgen"])
+
 	def test_bao_truong_meta_khong_nhan(self):
 		_state, session = self.login()
 		graph = Graph(before=[], after=["messages"])

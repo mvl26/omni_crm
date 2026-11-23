@@ -60,3 +60,13 @@ Quyết định: không xin thêm `business_management`, vì quyền đó phải
 - Page nào đọc được access_token thì đưa vào hộp chọn. Token Page bị bỏ ngay, không trả về trình duyệt.
 
 Vẫn không có Page nào thì thông báo kèm một dòng "Details for IT": quyền đã cấp, Page đã tick, Page nào đọc lỗi và mã lỗi Graph. Log `omni` ghi cùng nội dung, không ghi token. Cách đọc thẳng này chưa có tài liệu chính thức của Meta xác nhận. Lần chạy thật sau khi triển khai là phép thử; nếu lỗi thì dòng chi tiết cho biết bước tiếp theo.
+
+## Bổ sung 23/11/2026 (2): cấu hình có `business_management`, token Page, trường `leadgen`
+
+- Quyền `business_management` đã được thêm vào cấu hình Facebook Login thứ hai: "Miyano CRM - Connect FB + BM", ID `2212465116373193`. Quyền này ở Standard Access, đủ dùng vì người bấm nút là Omni Admin và có vai trò trên app. Có quyền này thì `/me/accounts` trả về Page thuộc Business Portfolio. Hộp thoại có thêm màn hình chọn Business.
+- Lệnh đọc thẳng `/{page}?fields=access_token` vẫn có thể lỗi 100. Vì vậy `subscribe` lấy token Page từ `/me/accounts`, chỉ đọc thẳng khi không có. Mọi lời gọi Graph của bước đăng ký đi qua `_graph`. Khi lỗi, `_graph` báo tên bước, mã lỗi, mã phụ và câu lỗi gốc của Graph. Hàm `classify` của luồng gửi tin không dùng ở đây, vì nó đổi mọi mã 100 thành câu "người nhận không tồn tại".
+- Đăng ký trường `leadgen` cần quyền `leads_retrieval`, mà cấu hình không xin quyền này. Danh sách trường gửi lên sẽ thay hẳn danh sách cũ của Page, nên `_fields_to_send` xử lý như sau:
+  - Page đã đủ trường: không gửi gì.
+  - Page chưa có `leadgen` và lượt đăng nhập không có `leads_retrieval`: gửi các trường còn lại, báo thiếu `leadgen`. Trường này do miyano-intake đăng ký bằng token System User.
+  - Page đã có `leadgen` nhưng thiếu trường khác: phải gửi kèm `leadgen` để không làm mất nó. Nếu Meta từ chối thì báo nguyên văn, và không trường nào bị gỡ.
+- Hôm 16/11, lệnh gửi có kèm `leadgen` vẫn chạy với cấu hình 3 quyền. Giả thuyết (chưa kiểm): lúc đó tài khoản còn giữ các quyền đã cấp cho app từ trước, như `leads_retrieval` và `business_management`. Khi gỡ Business integrations (C12), các quyền đó mất theo.
