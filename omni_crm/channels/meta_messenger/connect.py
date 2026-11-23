@@ -7,7 +7,7 @@ Luồng, chỉ Omni Admin làm được:
 2. `complete(code, state)`: Meta chuyển về callback. Kiểm state (dùng một lần, đúng người), đổi code lấy
    user token, cất user token trong cache tối đa 10 phút dưới một mã phiên; trả (kênh, mã phiên).
 3. `list_pages(session)`: `GET /me/accounts` (quyền `pages_show_list`); chỉ trả mã và tên Page, không trả token.
-4. `subscribe(session, page_id)`: lấy token Page từ user token, đọc `GET /{page}/subscribed_apps`, gộp các trường
+4. `subscribe(session, page_id)`: lấy token Page từ `/me/accounts` (dự phòng: đọc thẳng Page), đọc `GET /{page}/subscribed_apps`, gộp các trường
    đang có với `PAGE_FIELDS`, gửi `POST /{page}/subscribed_apps` (quyền `pages_manage_metadata`), đọc lại, lưu kết quả.
 
 Danh sách trường gửi lên thay cho danh sách cũ của Page (không cộng dồn), nên luôn gộp với trường đang có:
@@ -20,6 +20,7 @@ Chuỗi hiện cho người dùng viết bằng tiếng Anh (bản dịch ở tr
 
 from __future__ import annotations
 
+import re
 import secrets
 from typing import Any
 from urllib.parse import quote, urlencode
@@ -323,9 +324,72 @@ def _pages_from_grants(
 	return pages, details
 
 
+def _graph(
+	client: MessengerClient, method: str, path: str, step: str, token: str, params: dict | None = None
+) -> dict:
+	"""Một lời gọi Graph của bước đăng ký; lỗi thì báo đúng bước, mã, mã phụ và câu lỗi gốc của Graph.
+
+	Không dùng `MessengerClient._request` ở đây vì nó đổi mã lỗi thành câu của luồng gửi tin (mã 100 thành "người
+	nhận không tồn tại", gây hiểu nhầm, gặp trên yhct 23/11/2026) và bỏ mất câu lỗi của Graph. Câu lỗi của Graph
+	không chứa token; vẫn che mọi chuỗi liền từ 40 ký tự trở lên cho chắc.
+	"""
+	_no_sandbox()
+	query = dict(params or {})
+	query["access_token"] = token
+	try:
+		resp = requests.request(method, client.base + path, params=query, timeout=TIMEOUT)
+	except requests.RequestException as e:
+		frappe.throw(_("Could not reach Meta ({0})").format(type(e).__name__))
+	try:
+		data = resp.json()
+	except ValueError:
+		data = {}
+	data = data if isinstance(data, dict) else {}
+	err = data.get("error")
+	if resp.status_code >= 400 or err:
+		err = err if isinstance(err, dict) else {}
+		text = re.sub(r"[A-Za-z0-9_|.\-]{40,}", "[...]", str(err.get("message") or ""))[:300]
+		frappe.throw(
+			_("Facebook refused the step: {0}. Details for IT: error {1}, subcode {2}: {3}").format(
+				step, err.get("code") or resp.status_code, err.get("error_subcode") or "-", text or "-"
+			)
+		)
+	return data
+
+
+def _page_access(client: MessengerClient, token: str, page_id: str) -> tuple[str, str]:
+	"""(tên Page, token Page) của Page đã chọn.
+
+	Lấy từ `GET /me/accounts?fields=id,name,access_token` như Meta hướng dẫn cho Facebook Login for Business. Đọc
+	thẳng `GET /{page}` chỉ là dự phòng: với Page thuộc Business Portfolio, lệnh đọc thẳng bị lỗi 100 khi chưa có
+	`business_management` (yhct 22 và 23/11/2026), và nghi là vẫn lỗi cả khi đã có quyền đó.
+	"""
+	data = _graph(
+		client,
+		"GET",
+		"/me/accounts",
+		_("list the Pages of this Facebook login"),
+		token,
+		{"fields": "id,name,access_token", "limit": 100},
+	)
+	for p in data.get("data") or []:
+		if isinstance(p, dict) and str(p.get("id")) == page_id and p.get("access_token"):
+			return str(p.get("name") or page_id), str(p["access_token"])
+	page = _graph(client, "GET", f"/{page_id}", _("read the Page"), token, {"fields": "id,name,access_token"})
+	if not page.get("access_token"):
+		frappe.throw(
+			_(
+				"Facebook did not give access to this Page. Select the Page in the Facebook dialog and try again."
+			)
+		)
+	return str(page.get("name") or page_id), str(page["access_token"])
+
+
 def _app_fields(client: MessengerClient, page_id: str, page_token: str, app_id: str) -> list[str]:
 	"""Trường webhook mà Page đang đăng ký cho ứng dụng này ([] nếu chưa đăng ký)."""
-	data = client._request("GET", f"/{page_id}/subscribed_apps", token=page_token)
+	data = _graph(
+		client, "GET", f"/{page_id}/subscribed_apps", _("read the Page's webhook fields"), page_token
+	)
 	for app in data.get("data") or []:
 		if isinstance(app, dict) and str(app.get("id")) == app_id:
 			return [str(f) for f in app.get("subscribed_fields") or []]
@@ -350,26 +414,18 @@ def subscribe(session: str, page_id: str) -> dict:
 		)
 	app_id = str(doc.get("meta_app_id") or "").strip()
 	client = MessengerClient(doc)
-	page = client._request(
-		"GET", f"/{page_id}", params={"fields": "id,name,access_token"}, token=info["token"]
-	)
-	page_token = page.get("access_token")
-	if not page_token:
-		frappe.throw(
-			_(
-				"Facebook did not give access to this Page. Select the Page in the Facebook dialog and try again."
-			)
-		)
+	page_name, page_token = _page_access(client, info["token"], page_id)
 	before = _app_fields(client, page_id, page_token, app_id)
 	wanted = list(dict.fromkeys([*before, *PAGE_FIELDS]))
-	client._request(
+	_graph(
+		client,
 		"POST",
 		f"/{page_id}/subscribed_apps",
-		params={"subscribed_fields": ",".join(wanted)},
-		token=page_token,
+		_("subscribe the Page to webhook fields"),
+		page_token,
+		{"subscribed_fields": ",".join(wanted)},
 	)
 	after = _app_fields(client, page_id, page_token, app_id)
-	page_name = str(page.get("name") or page_id)
 	if not current:
 		doc.meta_page_id = page_id
 	doc.meta_page_name = page_name

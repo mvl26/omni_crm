@@ -55,7 +55,7 @@ def state_of(url):
 class Graph:
 	"""Giả lập Graph cho `requests.request`: ghi lại mọi lời gọi, trả theo (method, đường dẫn)."""
 
-	def __init__(self, before=None, after=None, pages=None, grants=None, page_error=None):
+	def __init__(self, before=None, after=None, pages=None, grants=None, page_error=None, post_error=None):
 		self.calls = []
 		self.before = before if before is not None else ["leadgen", "feed"]
 		self.after = after
@@ -63,6 +63,7 @@ class Graph:
 		self.pages = default if pages is None else pages
 		self.grants = grants  # phần "data" của /debug_token; None: Meta báo lỗi
 		self.page_error = page_error  # mã lỗi Graph khi đọc thẳng GET /{PAGE}
+		self.post_error = post_error  # phần "error" của Graph khi POST subscribed_apps
 		self.subscribed = None
 
 	def __call__(self, method, url, params=None, timeout=None, **kw):
@@ -77,6 +78,8 @@ class Graph:
 				return Resp(400, {"error": {"code": self.page_error, "message": "no"}})
 			return Resp(200, {"id": PAGE, "name": "Miyano Viet Nam", "access_token": "PAGETOK"})
 		if path == f"/{PAGE}/subscribed_apps" and method == "POST":
+			if self.post_error:
+				return Resp(400, {"error": self.post_error})
 			self.subscribed = params["subscribed_fields"].split(",")
 			return Resp(200, {"success": True})
 		if path == f"/{PAGE}/subscribed_apps":
@@ -263,7 +266,9 @@ class TestMetaConnect(FrappeTestCase):
 			out = connect.subscribe(session, PAGE)
 		post = [c for c in graph.calls if c[0] == "POST"]
 		self.assertEqual(len(post), 1)
-		self.assertEqual(post[0][2]["access_token"], "PAGETOK")
+		# token Page lấy từ /me/accounts, không đọc thẳng /{PAGE}
+		self.assertEqual(post[0][2]["access_token"], "PAGE-FROM-LIST")
+		self.assertNotIn(("GET", f"/{PAGE}"), [c[:2] for c in graph.calls])
 		self.assertEqual(graph.subscribed[:2], ["leadgen", "feed"])
 		self.assertTrue(set(connect.PAGE_FIELDS) <= set(graph.subscribed))
 		self.assertEqual(len(graph.subscribed), len(set(graph.subscribed)))
@@ -279,6 +284,38 @@ class TestMetaConnect(FrappeTestCase):
 		self.assertFalse(doc.get_password("meta_page_access_token", raise_exception=False))
 		# phiên đã dùng xong
 		self.assertIsNone(frappe.cache().get_value(connect._session_key(session), expires=True))
+
+	def test_dang_ky_doc_thang_page_khi_me_accounts_thieu(self):
+		_state, session = self.login()
+		graph = Graph(pages=[])
+		with mock.patch("requests.request", side_effect=graph):
+			out = connect.subscribe(session, PAGE)
+		post = [c for c in graph.calls if c[0] == "POST"]
+		self.assertEqual(post[0][2]["access_token"], "PAGETOK")
+		self.assertEqual(out["page_name"], "Miyano Viet Nam")
+
+	def test_dang_ky_loi_bao_dung_buoc_va_cau_loi_graph(self):
+		_state, session = self.login()
+		leak = "EAAB" + "x" * 60
+		graph = Graph(
+			post_error={"code": 100, "error_subcode": 33, "message": f"Unsupported post request {leak}"}
+		)
+		with (
+			mock.patch("requests.request", side_effect=graph),
+			self.assertRaises(frappe.ValidationError) as cm,
+		):
+			connect.subscribe(session, PAGE)
+		text = str(cm.exception)
+		self.assertIn("subscribe the Page to webhook fields", text)
+		self.assertIn("100", text)
+		self.assertIn("33", text)
+		self.assertIn("Unsupported post request", text)
+		self.assertNotIn(leak, text)
+		self.assertNotIn("USERTOK", text)
+		self.assertNotIn("PAGE-FROM-LIST", text)
+		self.assertNotIn("người nhận", text)
+		# lỗi thì không ghi gì lên kênh
+		self.assertFalse(frappe.db.get_value("Omni Channel", CH, "meta_connected_at"))
 
 	def test_bao_truong_meta_khong_nhan(self):
 		_state, session = self.login()

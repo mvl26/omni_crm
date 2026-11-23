@@ -1380,5 +1380,10 @@ The Facebook login is invalid or has expired.,Phiên đăng nhập Facebook khô
 Could not reach Meta ({0}),Không kết nối được tới Meta ({0})
 Meta did not accept the login (error {0}). Click Connect Facebook Page again.,Meta không nhận lượt đăng nhập (mã lỗi {0}). Bấm Kết nối Page Facebook lần nữa.
 Invalid Page ID,Page ID không hợp lệ
+"Facebook refused the step: {0}. Details for IT: error {1}, subcode {2}: {3}","Facebook từ chối bước: {0}. Chi tiết gửi IT: mã lỗi {1}, mã phụ {2}: {3}"
+list the Pages of this Facebook login,đọc danh sách Page của lượt đăng nhập Facebook
+read the Page,đọc Page
+read the Page's webhook fields,đọc các trường webhook của Page
+subscribe the Page to webhook fields,đăng ký trường webhook cho Page
 "This channel is linked to Page {0}. Select that Page, or change Meta: Page ID first.","Kênh này đang gắn với Page {0}. Chọn đúng Page đó, hoặc sửa ô Meta: Page ID trước."
 Facebook did not give access to this Page. Select the Page in the Facebook dialog and try again.,Facebook chưa cấp quyền với Page này. Chọn Page trong hộp thoại Facebook rồi thử lại.
