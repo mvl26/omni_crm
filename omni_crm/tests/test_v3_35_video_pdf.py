@@ -308,6 +308,45 @@ class TestFacebookVideoAdapter(FrappeTestCase):
 		self.assertIsNone(out["clicks"])
 		self.assertIsNone(out["video_views"])
 
+	def test_without_read_user_content_post_numbers_come_from_insights(self):
+		"""T3 23/11/2026: token chưa có pages_read_user_content (lỗi mã 10 khi đọc reactions, comments của bài)."""
+		calls = []
+		denied = FakeResp(400, {"error": {"code": 10, "message": "requires pages_read_user_content"}})
+		out = self._insights(
+			calls, {("320320_5", f"shares,{facebook.REACTION_FIELDS}"): denied}, post="320320_5"
+		)
+		self.assertEqual((out["likes"], out["comments"], out["shares"]), (4, 2, 1))
+		self.assertEqual((out["reach"], out["impressions"], out["clicks"]), (900, 1500, 40))
+		self.assertIn(("320320_5", "id"), calls, "bài còn và token dùng được: kiểm bằng trường id")
+
+	def test_reel_without_read_user_content_keeps_likes_comments_of_video(self):
+		calls = []
+		denied = FakeResp(400, {"error": {"code": 10, "message": "requires pages_read_user_content"}})
+		out = self._insights(
+			calls,
+			{
+				("1548814027082620", "post_id"): FakeResp(200, {"post_id": "122175987854723505"}),
+				("320320_122175987854723505", f"shares,{facebook.REACTION_FIELDS}"): denied,
+			},
+			values={"total_video_views": None, "fb_reels_total_plays": 13},
+		)
+		self.assertEqual((out["likes"], out["comments"]), (8, 1), "tương tác Reel không vào metric bài Trang")
+		self.assertEqual((out["shares"], out["video_views"]), (1, 13))
+		self.assertEqual(out["impressions"], 1500)
+
+	def test_deleted_post_or_broken_token_still_raises_for_sync_log(self):
+		from omni_crm.marketing.publisher.errors import PublishError
+
+		calls = []
+		denied = FakeResp(400, {"error": {"code": 10, "message": "requires pages_read_user_content"}})
+		gone = FakeResp(400, {"error": {"code": 190, "message": "token expired"}})
+		with self.assertRaises(PublishError):
+			self._insights(
+				calls,
+				{("320320_5", f"shares,{facebook.REACTION_FIELDS}"): denied, ("320320_5", "id"): gone},
+				post="320320_5",
+			)
+
 	def _insights(self, calls, special, post="1548814027082620", values=None):
 		metric_values = {
 			"total_video_views": 321,
@@ -316,6 +355,8 @@ class TestFacebookVideoAdapter(FrappeTestCase):
 			"post_total_media_view_unique": 900,
 			"post_media_view": 1500,
 			"post_clicks": 40,
+			"post_reactions_by_type_total": {"like": 3, "love": 1},
+			"post_activity_by_action_type": {"comment": 2, "share": 1},
 			**(values or {}),
 		}
 

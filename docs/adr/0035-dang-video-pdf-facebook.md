@@ -28,21 +28,32 @@ Ngày: 2026-11-23 · Trạng thái: Đề xuất (chờ Việt review) · Liên 
 - **Đối chiếu khi hết giờ chờ** (`reconcile`): với video, đọc `/{page}/videos` (mô tả, permalink, created_time), khớp
   mã theo dõi, chỉ lấy video tạo sau mốc đối chiếu.
 - **permalink** của video là đường tương đối: thêm `https://www.facebook.com`.
-- **Chỉ số** (người phụ trách yêu cầu thêm chỉ số video, 23/11/2026). Graph v26 đã gỡ `post_impressions*` (Meta thay
-  impressions bằng views từ 11/2025, gỡ reach cũ từ 6/2026), nên đổi tên metric cho mọi bài Facebook:
-  - Tiếp cận: `post_total_media_view_unique`.
-  - Cột "Lượt hiển thị" (`impressions`): `post_media_view`, tức lượt xem.
-  - Lượt bấm: `post_clicks`.
-  - Mỗi metric một lần gọi. Metric bị gỡ hoặc thiếu `read_insights` chỉ để trống số đó. Trước đây gọi chung nên một
-    tên sai làm trống cả ba.
-  - Video thêm: cột mới **Lượt xem video** `video_views` (`total_video_views`, xem từ 3 giây) và chia sẻ
-    (`total_video_stories_by_action_type`, khóa `share`). Tiếp cận, lượt xem, lượt bấm đọc trên bài Trang chứa video:
-    trường `post_id` của nút video (không có trong tài liệu Meta), không có thì thử mã `<page>_<video>`. Không có
-    metric tiếp cận ở mức video. Không dùng `total_video_impressions*`, `total_video_views_unique` (Meta gỡ từ
-    6/2026).
+- **Chỉ số** (người phụ trách yêu cầu thêm chỉ số video, 23/11/2026; đã thử trên Page thật ở bước T3 cùng ngày,
+  `spd/docs/35` mục Kết quả). Graph v26 đã gỡ `post_impressions*` (Meta thay impressions bằng views). Token
+  `messenger-mvl` có `read_insights`, `pages_read_engagement`, chưa có `pages_read_user_content`. T3 cho thấy hai lỗi
+  của mã cũ: đọc `reactions`/`comments` của bài bị chặn (mã 10); nút video không có `reactions` (mã 100). Vì vậy mã
+  cũ không lấy được chỉ số của bài nào.
+  - Tiếp cận: `post_total_media_view_unique`. Cột "Lượt hiển thị" (`impressions`): `post_media_view` (lượt xem).
+    Lượt bấm: `post_clicks`. Mỗi metric một lần gọi; metric bị gỡ hoặc thiếu quyền chỉ để trống số đó.
+  - Cảm xúc, bình luận, chia sẻ:
+    - Token có `pages_read_user_content`: đọc trường của bài (số tức thời).
+    - Không có (hiện tại): `post_reactions_by_type_total` (cộng các loại) và `post_activity_by_action_type` (khóa
+      `comment`, `share`). Trước đó gọi `GET <bài>?fields=id`: bài đã xóa hoặc token hỏng thì vẫn ném lỗi để job
+      đồng bộ ghi lại.
+  - Video: Facebook hiện video đăng qua `/{page}/videos` thành **Reel**.
+    - Cột mới **Lượt xem video** `video_views`: `total_video_views`, Reel thì `fb_reels_total_plays` (T3:
+      `total_video_views` rỗng với Reel).
+    - Thích, bình luận: trường `likes`, `comments` trên nút video, vì tương tác Reel không vào metric của bài Trang.
+    - Tiếp cận, lượt xem, lượt bấm, chia sẻ: trên bài Trang chứa video. Trường `post_id` của nút video trả số trần
+      (không có trong tài liệu Meta), mã bài là `<page>_<post_id>`; không có thì `<page>_<video>`. Dùng mã Graph trả
+      về.
+    - Không dùng `total_video_impressions*`, `total_video_views_unique`, `post_impressions_unique` của video (T3: lỗi
+      mã 100).
   - Báo cáo marketing (`report.py`, trang `/crm`, Excel) có thêm thẻ và cột "Lượt xem video".
-  - Nguồn: tài liệu Insights và Video Insights của Meta, blog Page Insights API Updates (15/8/2025), blog Graph API
-    v25 (18/2/2026).
+  - Nguồn: tài liệu Insights và Video Insights (bảng Reels Metrics) của Meta, blog Page Insights API Updates
+    (15/8/2025), blog Graph API v25 (18/2/2026), và kết quả T3.
+- **Bài có link tới PDF chờ 60 giây** (`LINK_TIMEOUT`): Facebook tải PDF dựng thẻ xem trước trong lúc trả lời. T3:
+  quá 10 giây, bài vẫn lên, lượt thử sau đối chiếu thấy, không trùng.
 - **Kho S3 (ADR 0033):** hai ô mới chuyển lên MinIO khi lưu bài như ô ảnh. Loại và cỡ theo `ATTACH_TYPES`, tối đa
   `ATTACH_MAX_BYTES`. Video lớn hơn ở lại `/files/`, và nginx phát trực tiếp nên Facebook vẫn tải được. `_replace_refs`,
   `_still_used`, `push_pending`, `pending_count`, `pull_back` và báo cáo "Kho ảnh MinIO" đều tính hai ô này. Đổi video
@@ -72,9 +83,10 @@ Ngày: 2026-11-23 · Trạng thái: Đề xuất (chờ Việt review) · Liên 
 - Video qua `/omni-media/` đi qua gunicorn (trần 50 MB). Video lớn hơn ở `/files/` qua nginx. Muốn mọi video trên
   MinIO thì phải có `X-Accel-Redirect` (sửa nginx yhct), hoặc tải lên từng phần (Resumable Upload) đọc từ MinIO.
   Chưa làm.
-- Mã chưa thử với Facebook thật, ngoài lần thử quyền bằng script.
-  - Việc cần kiểm trên Page thật: một bài `fb_video` và một bài `fb_pdf_link` (Facebook tự tải từ `file_url` công khai
-    của CRM). Link preview của PDF do Facebook tự dựng.
-  - Các chỗ đánh dấu `VERIFY` trong `facebook.py` (trường của video, tên metric, mã bài Trang của video) phải kiểm
-    khi chạy thật: script `thu_t3.py --kiem-bai` (tài liệu 35 mục 10).
-- Test: `tests/test_v3_35_video_pdf.py` (19 test, giả lập HTTP và kho S3), `frontend/tests/unit/marketingMedia.test.js` (17 test).
+- **Đã thử trên Page thật (bước T3, 23/11/2026, `spd/docs/35` mục Kết quả):**
+  - Một bài `fb_video`: Facebook tự tải từ `/omni-media/` của CRM, đăng thành Reel.
+  - Một bài `fb_pdf_link`: thẻ link do Facebook dựng, tiêu đề là tên miền CRM.
+  - Đạt các chỗ VERIFY về video: mô tả có mã theo dõi, permalink tương đối, `created_time`, đối chiếu.
+  - Tên metric và đường đọc chỉ số đã chốt theo kết quả thật (mục Quyết định). Hai chỗ `VERIFY` còn lại trong
+    `facebook.py` là tên metric do Meta đổi định kỳ; kiểm lại bằng `thu_t3.py --kiem-bai` khi Meta báo đổi.
+- Test: `tests/test_v3_35_video_pdf.py` (23 test, giả lập HTTP và kho S3), `frontend/tests/unit/marketingMedia.test.js` (17 test).

@@ -204,45 +204,58 @@ class FacebookAdapter(Adapter):
 		return None
 
 	def fetch_insights(self, channel: str, external_post_id: str) -> dict[str, int | None]:
-		"""Số liệu một bài Trang (ADR 0035: tên metric theo Graph v26, thêm số liệu video).
+		"""Số liệu một bài Trang (ADR 0035, đã thử trên Page thật ở bước T3 ngày 23/11/2026, Graph v26).
 
-		- Cảm xúc, bình luận, chia sẻ: đọc trên nút bài Trang, quyền pages_read_engagement.
 		- Tiếp cận `post_total_media_view_unique`, lượt xem `post_media_view` (cột `impressions`: Meta thay
-		  impressions bằng views từ 11/2025, gỡ post_impressions* sau v25), lượt bấm `post_clicks`: cần read_insights.
-		  Mỗi metric một lần gọi: metric bị Meta gỡ hoặc thiếu quyền chỉ để trống số đó (giao diện hiện "—").
-		- Video (mã không có `_`; từ 2025 Facebook hiện video thành Reel): lượt xem video `total_video_views`, Reel
-		  thì `fb_reels_total_plays`; các số khác đọc trên bài Trang chứa video. Nút video không có `reactions`
-		  (T3 23/11/2026): không tìm được bài Trang thì chỉ đọc `likes`, `comments` của nút video.
+		  impressions bằng views, gỡ post_impressions* sau v25), lượt bấm `post_clicks`: quyền read_insights.
+		- Cảm xúc, bình luận, chia sẻ: đọc trường của bài khi token có pages_read_user_content (số tức thời); không có
+		  quyền đó (token hiện tại) thì đọc metric `post_reactions_by_type_total`, `post_activity_by_action_type`.
+		- Video (mã không có `_`; Facebook hiện video thành Reel): lượt xem `total_video_views`, Reel thì
+		  `fb_reels_total_plays`; thích, bình luận đọc trên nút video (tương tác Reel không vào metric của bài Trang);
+		  các số khác đọc trên bài Trang `<page>_<post_id>` chứa video.
+		Mỗi metric một lần gọi: metric bị Meta gỡ hoặc thiếu quyền chỉ để trống số đó (giao diện hiện "—").
 		"""
 		page_id, token = self._page(channel)
 		out: dict[str, int | None] = dict.fromkeys(INSIGHT_KEYS)
 		post_id: str | None = str(external_post_id)
-		if "_" not in post_id:
+		video = "_" not in post_id
+		if video:
 			video_id = post_id
 			out["video_views"] = self._video_views(video_id, token)
+			self._video_edges(video_id, token, out)
 			post_id = self._video_post_id(page_id, video_id, token)
-			body = (
-				self._get_or_none(post_id, token, {"fields": f"shares,{REACTION_FIELDS}"})
-				if post_id
-				else None
-			)
-			if body is None:
-				self._video_edges(video_id, token, out)
+			if not post_id:
 				return out
-		else:
-			# VERIFY: trường summary của reactions/comments và shares.count trên Graph API bản đang dùng
-			body = self._call("GET", post_id, token, params={"fields": f"shares,{REACTION_FIELDS}"})
-		out["likes"] = _total(body.get("reactions"))
-		out["comments"] = _total(body.get("comments"))
-		out["shares"] = int((body.get("shares") or {}).get("count") or 0)
+		self._post_engagement(post_id, token, out, video)
 		for metric, key in INSIGHT_METRICS.items():
 			value = _int(self._metric_value(f"{post_id}/insights", token, metric))
 			if value is not None:
 				out[key] = value
 		return out
 
+	def _post_engagement(self, post_id: str, token: str, out: dict, video: bool) -> None:
+		"""Cảm xúc, bình luận, chia sẻ của bài Trang. Bài thường: bài đã xóa hoặc token hỏng thì ném lỗi (job đồng bộ
+		ghi lỗi), như trước."""
+		# VERIFY (T3 23/11/2026): đọc reactions/comments của bài cần pages_read_user_content, token chưa có (lỗi mã 10)
+		body = self._get_or_none(post_id, token, {"fields": f"shares,{REACTION_FIELDS}"})
+		if body is not None:
+			out["likes"] = _total(body.get("reactions"))
+			out["comments"] = _total(body.get("comments"))
+			out["shares"] = int((body.get("shares") or {}).get("count") or 0)
+			return
+		if not video:
+			self._call("GET", post_id, token, params={"fields": "id"})
+		reactions = self._metric_value(f"{post_id}/insights", token, "post_reactions_by_type_total")
+		activity = self._metric_value(f"{post_id}/insights", token, "post_activity_by_action_type")
+		if isinstance(reactions, dict) and out["likes"] is None:
+			out["likes"] = sum(_int(v) or 0 for v in reactions.values())
+		if isinstance(activity, dict):
+			if out["comments"] is None:
+				out["comments"] = _int(activity.get("comment")) or 0
+			out["shares"] = _int(activity.get("share")) or 0
+
 	def _video_views(self, video_id: str, token: str) -> int | None:
-		"""Lượt xem video (từ 3 giây); Reel không có số này thì lấy lượt phát của Reel (gồm phát lại)."""
+		"""Lượt xem video (từ 3 giây); Reel không có số này (T3: rỗng) thì lấy lượt phát của Reel (gồm phát lại)."""
 		for metric in ("total_video_views", "fb_reels_total_plays"):
 			value = _int(self._metric_value(f"{video_id}/video_insights", token, metric))
 			if value is not None:
@@ -250,7 +263,7 @@ class FacebookAdapter(Adapter):
 		return None
 
 	def _video_edges(self, video_id: str, token: str, out: dict) -> None:
-		"""Khi không đọc được bài Trang của video: thích, bình luận trên nút video; chia sẻ từ video_insights."""
+		"""Thích, bình luận trên nút video (nút video không có `reactions`); chia sẻ từ video_insights nếu có."""
 		body = self._get_or_none(video_id, token, {"fields": VIDEO_EDGE_FIELDS})
 		if body is not None:
 			out["likes"] = _total(body.get("likes"))
