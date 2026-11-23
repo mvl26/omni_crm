@@ -307,3 +307,60 @@ class TestVideoFieldOnS3(MediaCase):
 		frappe.db.commit()
 		self.assertTrue(frappe.db.get_value(ITEM, name, "video").startswith("/private/files/"))
 		self.assertEqual(self.s3.objects, {})
+
+
+class TestCrmPageFlow(MediaCase):
+	"""Trang bài trên /crm (bản vá giao diện 0002): tải tệp gắn đúng ô rồi `frappe.client.set_value`; hoặc chọn tệp đã
+	đính kèm trên Desk. `item_detail` trả hai ô mới và danh sách tệp của bài (tên gốc theo địa chỉ hiện tại)."""
+
+	def setUp(self):
+		super().setUp()
+		configure()
+
+	def test_upload_to_field_then_set_value(self):
+		from frappe.client import set_value
+
+		from omni_crm.marketing import views
+
+		name = self.item()
+		f = self.upload(
+			ext=".mp4",
+			content=MP4 + frappe.generate_hash(length=6).encode(),
+			attach={"attached_to_doctype": ITEM, "attached_to_name": name, "attached_to_field": "video"},
+		)
+		set_value(ITEM, name, {"video": f.file_url, "caption": "Chữ đang sửa dở"})
+		frappe.db.commit()
+		url = frappe.db.get_value(ITEM, name, "video")
+		self.assertTrue(s3_media.is_public_url(url), "lưu bài thì video chuyển lên kho S3")
+		info = views.item_detail(name)
+		self.assertEqual(info["item"]["video"], url)
+		self.assertIn("document", info["item"])
+		self.assertEqual(info["item"]["caption"], "Chữ đang sửa dở")
+		row = next(r for r in info["files"] if r.file_url == url)
+		self.assertEqual(row.file_name, f.file_name)
+		self.assertEqual(row.attached_to_field, "video")
+		self.assertEqual(row.is_private, 0)
+
+	def test_pick_desk_attachment_already_on_s3(self):
+		from frappe.client import set_value
+
+		from omni_crm.marketing import views
+
+		name = self.item()
+		f = self.upload(
+			ext=".mp4",
+			content=MP4 + frappe.generate_hash(length=6).encode(),
+			attach={"attached_to_doctype": ITEM, "attached_to_name": name},
+		)
+		moved = frappe.db.get_value("File", f.name, "file_url")
+		self.assertTrue(s3_media.is_public_url(moved), "thanh Đính kèm: chuyển ngay khi tải lên (mức 2)")
+		self.assertIn(moved, [r.file_url for r in views.item_detail(name)["files"]])
+		set_value(ITEM, name, {"video": moved})
+		frappe.db.commit()
+		self.assertEqual(
+			frappe.db.get_value(ITEM, name, "video"), moved, "không chuyển lại, không đổi địa chỉ"
+		)
+		set_value(ITEM, name, {"caption": "Lưu lại lần nữa"})
+		frappe.db.commit()
+		self.assertEqual(frappe.db.get_value(ITEM, name, "video"), moved)
+		self.assertEqual(frappe.db.get_value("File", f.name, "file_url"), moved)

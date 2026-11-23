@@ -38,8 +38,23 @@ Ngày: 2026-11-23 · Trạng thái: Đề xuất (chờ Việt review) · Liên 
 ## Hệ quả
 
 - **Migrate:** thêm hai cột vào `tabOmni Content Item` và hai giá trị vào ô chọn định dạng.
-- **Giao diện `/crm`** (trang Marketing, bản vá giao diện `0002`) **chưa** có định dạng và ô mới; lúc này chọn trên
-  Desk. Muốn thêm vào `/crm` phải sửa giao diện và build lại (việc V6), làm cùng Việt.
+- **Giao diện `/crm`** (bản vá giao diện `0002`, trang bài Marketing; người phụ trách yêu cầu 23/11/2026):
+  - Hộp chọn định dạng Facebook có thêm "Video" và "Bài có link tới PDF". Máy chủ chưa có hai ô mới thì hai định dạng
+    này tự ẩn.
+  - Mục mới **Video và tài liệu PDF**:
+    - Nút tải lên. Tệp công khai, gắn vào bài đúng ô (`attached_to_field`), nên không bị hiểu là tệp của thanh Đính
+      kèm (mức 2). Trình duyệt kiểm đuôi MP4, MOV, PDF trước khi tải.
+    - Ô **Chọn tệp đã đính kèm**: tệp công khai đúng loại đã gắn vào bài qua thanh Đính kèm trên Desk. Đây là cách
+      đưa tệp đính kèm vào bài đăng.
+    - Trình phát video, liên kết PDF theo tên gốc, nút gỡ (tệp vẫn còn trong CRM).
+  - Nền tảng chọn định dạng cần tệp mà bài chưa có thì hiện nhắc màu đỏ. Ô xem trước vẽ video hoặc thẻ PDF theo nền
+    tảng đầu tiên.
+  - Máy chủ: `views.item_detail` trả thêm `files`, là các tệp gắn vào bài (tên gốc, địa chỉ hiện tại, riêng tư hay không,
+    ô gắn). Hàm thuần ở `utils/marketingMedia.js`, có vitest. Chỉ nhận địa chỉ `/files/`, `/omni-media/` hoặc https.
+  - Chọn tệp đính kèm còn ở `/files/`: Frappe (`attach_files_to_document`) tạo thêm một dòng File cho ô. Dòng này giữ
+    tệp trên đĩa sau khi tệp chuyển lên MinIO (`_still_used`). Không hỏng liên kết, chỉ chưa giải phóng đĩa. Tệp đã ở
+    `/omni-media/` thì Frappe bỏ qua.
+  - Hộp thoại **Thêm bài** của trang chiến dịch chỉ chọn định dạng. Tải tệp ở trang bài.
 - Trợ lý soạn bài (AI) không đề xuất hai định dạng này: lời nhắc không nhắc tới. `check_format` vẫn chấp nhận.
 - Video qua `/omni-media/` đi qua gunicorn (trần 50 MB). Video lớn hơn ở `/files/` qua nginx. Muốn mọi video trên
   MinIO thì phải có `X-Accel-Redirect` (sửa nginx yhct), hoặc tải lên từng phần (Resumable Upload) đọc từ MinIO.
@@ -48,4 +63,4 @@ Ngày: 2026-11-23 · Trạng thái: Đề xuất (chờ Việt review) · Liên 
   - Việc cần kiểm trên Page thật: một bài `fb_video` và một bài `fb_pdf_link` (Facebook tự tải từ `file_url` công khai
     của CRM). Link preview của PDF do Facebook tự dựng.
   - Các chỗ đánh dấu `VERIFY` trong `facebook.py` (trường của video) phải kiểm khi chạy thật.
-- Test: `tests/test_v3_35_video_pdf.py` (giả lập HTTP và kho S3).
+- Test: `tests/test_v3_35_video_pdf.py` (16 test, giả lập HTTP và kho S3), `frontend/tests/unit/marketingMedia.test.js` (17 test).
