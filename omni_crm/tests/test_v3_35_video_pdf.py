@@ -253,13 +253,145 @@ class TestFacebookVideoAdapter(FrappeTestCase):
 		):
 			self.assertEqual(self.ad.fetch_permalink(video_payload(), "320_1"), "https://fb.com/x")
 
-	def test_video_insights_only_reactions_and_comments(self):
-		body = {"reactions": {"summary": {"total_count": 4}}, "comments": {"summary": {"total_count": 2}}}
-		with mock.patch("requests.request", return_value=FakeResp(200, body)) as req:
-			out = self.ad.fetch_insights("kenh", "1548814027082620")
+	def test_video_insights_views_shares_and_post_reach(self):
+		"""Video: cảm xúc, bình luận trên nút video; lượt xem video và chia sẻ từ video_insights; tiếp cận, lượt xem,
+		lượt bấm trên bài Trang `<page>_<video>` (trường post_id không có thì đoán mã)."""
+		calls = []
+		out = self._insights(
+			calls,
+			{
+				("1548814027082620", "post_id"): FakeResp(
+					400, {"error": {"code": 100, "message": "nonexisting field"}}
+				),
+				("320320_1548814027082620", "id"): FakeResp(200, {"id": "320320_1548814027082620"}),
+			},
+		)
 		self.assertEqual((out["likes"], out["comments"]), (4, 2))
-		self.assertIsNone(out["shares"])
-		self.assertEqual(req.call_count, 1, "không gọi insights của bài Trang cho video")
+		self.assertEqual((out["video_views"], out["shares"]), (321, 3))
+		self.assertEqual((out["reach"], out["impressions"], out["clicks"]), (900, 1500, 40))
+		metrics = [m for _p, m in calls if m]
+		self.assertNotIn("post_impressions", metrics)
+		self.assertNotIn("post_impressions_unique", metrics)
+		self.assertNotIn("total_video_impressions", metrics, "Meta gỡ từ 6/2026")
+
+	def test_video_post_id_field_wins_and_missing_post_keeps_video_numbers(self):
+		calls = []
+		out = self._insights(
+			calls, {("1548814027082620", "post_id"): FakeResp(200, {"post_id": "320320_77"})}
+		)
+		self.assertEqual(out["reach"], 900)
+		self.assertIn(("320320_77/insights", "post_media_view"), calls)
+		calls = []
+		out = self._insights(
+			calls,
+			{
+				("1548814027082620", "post_id"): FakeResp(200, {"id": "1548814027082620"}),
+				("320320_1548814027082620", "id"): FakeResp(400, {"error": {"code": 100, "message": "x"}}),
+			},
+		)
+		self.assertEqual(out["video_views"], 321)
+		self.assertIsNone(out["reach"])
+		self.assertFalse(
+			any(p.endswith("/insights") for p, _m in calls), "không đoán được bài: không gọi insights"
+		)
+
+	def test_post_metric_removed_by_meta_only_blanks_that_number(self):
+		calls = []
+		out = self._insights(
+			calls,
+			{
+				("320320_5/insights", "post_clicks"): FakeResp(
+					400, {"error": {"code": 100, "message": "invalid metric"}}
+				)
+			},
+			post="320320_5",
+		)
+		self.assertEqual((out["likes"], out["comments"], out["shares"]), (4, 2, 6))
+		self.assertEqual((out["reach"], out["impressions"]), (900, 1500))
+		self.assertIsNone(out["clicks"])
+		self.assertIsNone(out["video_views"])
+
+	def _insights(self, calls, special, post="1548814027082620"):
+		metric_values = {
+			"total_video_views": 321,
+			"total_video_stories_by_action_type": {"share": 3, "like": 5, "comment": 2},
+			"post_total_media_view_unique": 900,
+			"post_media_view": 1500,
+			"post_clicks": 40,
+		}
+
+		def fake(method, url, params=None, **kw):
+			path = url.split("/v", 1)[1].split("/", 1)[1]
+			params = params or {}
+			metric = params.get("metric", "")
+			calls.append((path, metric))
+			key = (path, metric) if metric else (path, params.get("fields", ""))
+			if key in special:
+				return special[key]
+			if metric:
+				return FakeResp(
+					200,
+					{
+						"data": [
+							{
+								"name": metric,
+								"period": "lifetime",
+								"values": [{"value": metric_values[metric]}],
+							}
+						]
+					},
+				)
+			return FakeResp(
+				200,
+				{
+					"reactions": {"summary": {"total_count": 4}},
+					"comments": {"summary": {"total_count": 2}},
+					"shares": {"count": 6},
+				},
+			)
+
+		with mock.patch("requests.request", side_effect=fake):
+			return self.ad.fetch_insights("kenh", post)
+
+
+class TestVideoMetricsSaved(VideoCase):
+	"""Lượt xem video lưu vào cột mới, có trong báo cáo marketing và tệp Excel."""
+
+	def test_sync_and_report(self):
+		from omni_crm.marketing import insights, report
+
+		item, target = self.item_with("fb_video", video=self.file(".mp4"))
+		frappe.db.set_value(
+			"Omni Content Target",
+			target,
+			{
+				"status": rules.T_SUCCESS,
+				"external_post_id": "1548814027082620",
+				"published_at": now_datetime(),
+			},
+		)
+		data = {"likes": 4, "comments": 2, "shares": 3, "video_views": 321, "reach": None}
+		with mock.patch.object(insights, "get_adapter") as adapter:
+			adapter.return_value.fetch_insights.return_value = data
+			insights.sync_target({"name": target, "platform": rules.FACEBOOK, "channel_account": self.meta,
+				"external_post_id": "1548814027082620"})  # fmt: skip
+		row = frappe.db.get_value(
+			"Omni Content Target", target, ["video_views", "insights_fields"], as_dict=True
+		)
+		self.assertEqual(row.video_views, 321)
+		self.assertIn("video_views", row.insights_fields.split(","))
+		self.assertNotIn("reach", row.insights_fields.split(","))
+		campaign = frappe.db.get_value(ITEM, item, "campaign")
+		built = report.build({"campaign": campaign})
+		self.assertEqual(built["cards"]["video_views"], 321)
+		self.assertEqual(built["posts"][0]["video_views"], 321)
+		self.assertIsNone(built["posts"][0]["reach"])
+		from io import BytesIO
+
+		from openpyxl import load_workbook
+
+		wb = load_workbook(BytesIO(report.to_xlsx(built)))
+		self.assertIn("Lượt xem video", [c.value for c in wb["Bai dang"][1]])
 
 
 class TestVideoFieldOnS3(MediaCase):

@@ -198,56 +198,72 @@ class FacebookAdapter(Adapter):
 		return None
 
 	def fetch_insights(self, channel: str, external_post_id: str) -> dict[str, int | None]:
-		"""Số liệu một bài Trang. Tương tác (cảm xúc, bình luận, chia sẻ) đọc bằng quyền pages_read_engagement;
-		tiếp cận / hiển thị / lượt bấm cần read_insights, thiếu quyền thì để None (giao diện hiện "—").
-		Video (mã không có `_`, ADR 0035): chỉ cảm xúc và bình luận; các số khác để None.
+		"""Số liệu một bài Trang (ADR 0035: tên metric theo Graph v26, thêm số liệu video).
+
+		- Cảm xúc, bình luận (bài thường thêm chia sẻ): đọc trên nút bài / nút video, quyền pages_read_engagement.
+		- Tiếp cận `post_total_media_view_unique`, lượt xem `post_media_view` (cột `impressions`: Meta thay
+		  impressions bằng views từ 11/2025, gỡ post_impressions* sau v25), lượt bấm `post_clicks`: cần read_insights.
+		  Mỗi metric một lần gọi: metric bị Meta gỡ hoặc thiếu quyền chỉ để trống số đó (giao diện hiện "—").
+		- Video (mã không có `_`): thêm lượt xem video `total_video_views` (từ 3 giây) và chia sẻ
+		  (`total_video_stories_by_action_type`); tiếp cận, lượt xem, lượt bấm đọc trên bài Trang chứa video.
 		"""
-		_page_id, token = self._page(channel)
+		page_id, token = self._page(channel)
 		out: dict[str, int | None] = dict.fromkeys(INSIGHT_KEYS)
-		if "_" not in str(external_post_id):
-			# VERIFY: reactions/comments summary trên nút video (Graph API bản đang dùng)
-			try:
-				body = self._call(
-					"GET",
-					external_post_id,
-					token,
-					params={
-						"fields": "reactions.summary(total_count).limit(0),comments.summary(total_count).limit(0)"
-					},
-				)
-			except PublishError:
+		post_id: str | None = str(external_post_id)
+		if "_" not in post_id:
+			video_id = post_id
+			body = self._get_or_none(video_id, token, {"fields": REACTION_FIELDS})
+			if body is not None:
+				out["likes"] = _total(body.get("reactions"))
+				out["comments"] = _total(body.get("comments"))
+			views = self._metric_value(f"{video_id}/video_insights", token, "total_video_views")
+			out["video_views"] = _int(views)
+			stories = self._metric_value(
+				f"{video_id}/video_insights", token, "total_video_stories_by_action_type"
+			)
+			if isinstance(stories, dict):
+				out["shares"] = _int(stories.get("share")) or 0
+			post_id = self._video_post_id(page_id, video_id, token)
+			if not post_id:
 				return out
+		else:
+			# VERIFY: trường summary của reactions/comments và shares.count trên Graph API bản đang dùng
+			body = self._call("GET", post_id, token, params={"fields": f"shares,{REACTION_FIELDS}"})
 			out["likes"] = _total(body.get("reactions"))
 			out["comments"] = _total(body.get("comments"))
-			return out
-		# VERIFY: trường summary của reactions/comments và shares.count trên Graph API bản đang dùng
-		body = self._call(
-			"GET",
-			external_post_id,
-			token,
-			params={
-				"fields": "shares,reactions.summary(total_count).limit(0),comments.summary(total_count).limit(0)"
-			},
-		)
-		out["likes"] = _total(body.get("reactions"))
-		out["comments"] = _total(body.get("comments"))
-		out["shares"] = int((body.get("shares") or {}).get("count") or 0)
-		try:
-			# VERIFY: tên metric post_impressions / post_impressions_unique / post_clicks (Meta đổi tên metric định kỳ)
-			ins = self._call(
-				"GET",
-				f"{external_post_id}/insights",
-				token,
-				params={"metric": "post_impressions,post_impressions_unique,post_clicks"},
-			)
-		except PublishError:
-			return out  # thiếu read_insights: giữ số tương tác, phần còn lại để trống
-		for row in ins.get("data") or []:
-			key = INSIGHT_METRICS.get(row.get("name"))
-			values = row.get("values") or []
-			if key and values:
-				out[key] = int(values[0].get("value") or 0)
+			out["shares"] = int((body.get("shares") or {}).get("count") or 0)
+		for metric, key in INSIGHT_METRICS.items():
+			value = _int(self._metric_value(f"{post_id}/insights", token, metric))
+			if value is not None:
+				out[key] = value
 		return out
+
+	def _get_or_none(self, path: str, token: str, params: dict) -> dict | None:
+		"""GET; lỗi của Graph (metric bị gỡ, thiếu quyền, trường không có) -> None, không ném."""
+		try:
+			return self._call("GET", path, token, params=params)
+		except PublishError:
+			return None
+
+	def _metric_value(self, path: str, token: str, metric: str) -> Any:
+		"""Giá trị trọn đời của một metric (`values[0].value`: số, hoặc dict với metric theo loại); None nếu không có."""
+		body = self._get_or_none(path, token, {"metric": metric, "period": "lifetime"})
+		for row in (body or {}).get("data") or []:
+			values = row.get("values") or []
+			if row.get("name") == metric and values:
+				return values[0].get("value")
+		return None
+
+	def _video_post_id(self, page_id: str, video_id: str, token: str) -> str | None:
+		"""Mã bài Trang chứa video. VERIFY (T3, tài liệu 35): trường `post_id` của nút video không có trong tài liệu
+		Meta; bài video của Trang thường có mã `<page>_<video>`. Không tìm được thì None (tiếp cận để trống)."""
+		body = self._get_or_none(video_id, token, {"fields": "post_id"})
+		found = str((body or {}).get("post_id") or "")
+		if "_" in found:
+			return found
+		guess = f"{page_id}_{video_id}"
+		body = self._get_or_none(guess, token, {"fields": "id"})
+		return guess if body and str(body.get("id") or "") == guess else None
 
 	def fetch_permalink(self, payload: Payload, external_post_id: str) -> str:
 		_page_id, token = self._page(payload.channel)
@@ -272,12 +288,24 @@ def _epoch(value: Any) -> int | None:
 		return None
 
 
-INSIGHT_KEYS = ("reach", "impressions", "likes", "comments", "shares", "clicks")
+INSIGHT_KEYS = ("reach", "impressions", "likes", "comments", "shares", "clicks", "video_views")
+# Metric của bài Trang (Graph v26). VERIFY (T3): tên do Meta đổi định kỳ; post_impressions* đã bị gỡ sau v25.
 INSIGHT_METRICS = {
-	"post_impressions_unique": "reach",
-	"post_impressions": "impressions",
+	"post_total_media_view_unique": "reach",
+	"post_media_view": "impressions",
 	"post_clicks": "clicks",
 }
+REACTION_FIELDS = "reactions.summary(total_count).limit(0),comments.summary(total_count).limit(0)"
+
+
+def _int(value: Any) -> int | None:
+	"""Số nguyên từ giá trị metric; dict / chuỗi lạ / None -> None."""
+	if isinstance(value, bool) or value is None:
+		return None
+	try:
+		return int(value)
+	except (TypeError, ValueError):
+		return None
 
 
 def _total(block: Any) -> int | None:

@@ -2508,10 +2508,10 @@ index 0000000..8721a1d
 +</script>
 diff --git a/frontend/src/pages/marketing/MarketingReport.vue b/frontend/src/pages/marketing/MarketingReport.vue
 new file mode 100644
-index 0000000..ca7eaab
+index 0000000..9da812a
 --- /dev/null
 +++ b/frontend/src/pages/marketing/MarketingReport.vue
-@@ -0,0 +1,189 @@
+@@ -0,0 +1,192 @@
 +<template>
 +  <div class="flex h-full flex-col overflow-hidden">
 +    <LayoutHeader>
@@ -2598,12 +2598,13 @@ index 0000000..ca7eaab
 +                  <th class="text-right font-normal">Tiếp cận</th>
 +                  <th class="text-right font-normal">Tương tác</th>
 +                  <th class="text-right font-normal">Lượt bấm</th>
++                  <th class="text-right font-normal">Xem video</th>
 +                  <th class="text-right font-normal">Lead</th>
 +                  <th class="text-right font-normal">Trạng thái</th>
 +                </tr>
 +              </thead>
 +              <tbody>
-+                <tr v-if="!r.posts.length"><td colspan="10" class="py-2 text-ink-gray-5">Không có bài trong bộ lọc.</td></tr>
++                <tr v-if="!r.posts.length"><td colspan="11" class="py-2 text-ink-gray-5">Không có bài trong bộ lọc.</td></tr>
 +                <tr v-for="p in r.posts" :key="p.name" class="border-t border-outline-gray-1">
 +                  <td class="max-w-[260px] truncate py-1">
 +                    <router-link :to="{ name: 'Marketing Post', params: { name: p.name } }" class="hover:underline">
@@ -2617,6 +2618,7 @@ index 0000000..ca7eaab
 +                  <td class="text-right">{{ dash(p.reach) }}</td>
 +                  <td class="text-right">{{ dash(p.engagement) }}</td>
 +                  <td class="text-right">{{ dash(p.clicks) }}</td>
++                  <td class="text-right">{{ dash(p.video_views) }}</td>
 +                  <td class="text-right">{{ p.leads }}</td>
 +                  <td class="text-right"><Badge :label="p.status" :theme="ITEM_THEME[p.status] || 'gray'" /></td>
 +                </tr>
@@ -2682,6 +2684,7 @@ index 0000000..ca7eaab
 +    { label: 'Tỷ lệ đăng thành công', value: dash(c.success_rate, '%') },
 +    { label: 'Lượt tiếp cận', value: dash(c.reach) },
 +    { label: 'Lượt tương tác', value: dash(c.engagement) },
++    { label: 'Lượt xem video', value: dash(c.video_views) },
 +    { label: 'Lead từ chiến dịch', value: dash(c.leads) },
 +    { label: 'Lead đã thành Deal', value: dash(c.deals) },
 +  ]

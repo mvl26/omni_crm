@@ -28,8 +28,21 @@ Ngày: 2026-11-23 · Trạng thái: Đề xuất (chờ Việt review) · Liên 
 - **Đối chiếu khi hết giờ chờ** (`reconcile`): với video, đọc `/{page}/videos` (mô tả, permalink, created_time), khớp
   mã theo dõi, chỉ lấy video tạo sau mốc đối chiếu.
 - **permalink** của video là đường tương đối: thêm `https://www.facebook.com`.
-- **Chỉ số video:** chỉ cảm xúc và bình luận. Chia sẻ, tiếp cận, hiển thị, lượt bấm để trống. Lượt xem video (metric
-  riêng của Meta) chưa đọc.
+- **Chỉ số** (người phụ trách yêu cầu thêm chỉ số video, 23/11/2026). Graph v26 đã gỡ `post_impressions*` (Meta thay
+  impressions bằng views từ 11/2025, gỡ reach cũ từ 6/2026), nên đổi tên metric cho mọi bài Facebook:
+  - Tiếp cận: `post_total_media_view_unique`.
+  - Cột "Lượt hiển thị" (`impressions`): `post_media_view`, tức lượt xem.
+  - Lượt bấm: `post_clicks`.
+  - Mỗi metric một lần gọi. Metric bị gỡ hoặc thiếu `read_insights` chỉ để trống số đó. Trước đây gọi chung nên một
+    tên sai làm trống cả ba.
+  - Video thêm: cột mới **Lượt xem video** `video_views` (`total_video_views`, xem từ 3 giây) và chia sẻ
+    (`total_video_stories_by_action_type`, khóa `share`). Tiếp cận, lượt xem, lượt bấm đọc trên bài Trang chứa video:
+    trường `post_id` của nút video (không có trong tài liệu Meta), không có thì thử mã `<page>_<video>`. Không có
+    metric tiếp cận ở mức video. Không dùng `total_video_impressions*`, `total_video_views_unique` (Meta gỡ từ
+    6/2026).
+  - Báo cáo marketing (`report.py`, trang `/crm`, Excel) có thêm thẻ và cột "Lượt xem video".
+  - Nguồn: tài liệu Insights và Video Insights của Meta, blog Page Insights API Updates (15/8/2025), blog Graph API
+    v25 (18/2/2026).
 - **Kho S3 (ADR 0033):** hai ô mới chuyển lên MinIO khi lưu bài như ô ảnh. Loại và cỡ theo `ATTACH_TYPES`, tối đa
   `ATTACH_MAX_BYTES`. Video lớn hơn ở lại `/files/`, và nginx phát trực tiếp nên Facebook vẫn tải được. `_replace_refs`,
   `_still_used`, `push_pending`, `pending_count`, `pull_back` và báo cáo "Kho ảnh MinIO" đều tính hai ô này. Đổi video
@@ -37,7 +50,7 @@ Ngày: 2026-11-23 · Trạng thái: Đề xuất (chờ Việt review) · Liên 
 
 ## Hệ quả
 
-- **Migrate:** thêm hai cột vào `tabOmni Content Item` và hai giá trị vào ô chọn định dạng.
+- **Migrate:** thêm hai cột vào `tabOmni Content Item`, hai giá trị vào ô chọn định dạng; cột `video_views` của `tabOmni Content Target`.
 - **Giao diện `/crm`** (bản vá giao diện `0002`, trang bài Marketing; người phụ trách yêu cầu 23/11/2026):
   - Hộp chọn định dạng Facebook có thêm "Video" và "Bài có link tới PDF". Máy chủ chưa có hai ô mới thì hai định dạng
     này tự ẩn.
@@ -62,5 +75,6 @@ Ngày: 2026-11-23 · Trạng thái: Đề xuất (chờ Việt review) · Liên 
 - Mã chưa thử với Facebook thật, ngoài lần thử quyền bằng script.
   - Việc cần kiểm trên Page thật: một bài `fb_video` và một bài `fb_pdf_link` (Facebook tự tải từ `file_url` công khai
     của CRM). Link preview của PDF do Facebook tự dựng.
-  - Các chỗ đánh dấu `VERIFY` trong `facebook.py` (trường của video) phải kiểm khi chạy thật.
-- Test: `tests/test_v3_35_video_pdf.py` (16 test, giả lập HTTP và kho S3), `frontend/tests/unit/marketingMedia.test.js` (17 test).
+  - Các chỗ đánh dấu `VERIFY` trong `facebook.py` (trường của video, tên metric, mã bài Trang của video) phải kiểm
+    khi chạy thật: script `thu_t3.py --kiem-bai` (tài liệu 35 mục 10).
+- Test: `tests/test_v3_35_video_pdf.py` (19 test, giả lập HTTP và kho S3), `frontend/tests/unit/marketingMedia.test.js` (17 test).
