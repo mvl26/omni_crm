@@ -59,6 +59,7 @@ PAGE_FIELDS = (
 	"standby",
 	"leadgen",
 )
+PAGE_SCOPES = ("pages_show_list", "pages_manage_metadata", "pages_messaging")  # ba quyền của cấu hình
 
 
 def redirect_uri() -> str:
@@ -228,23 +229,98 @@ def _exchange_code(app_id: str, secret: str, code: str) -> str:
 
 
 def list_pages(session: str) -> dict:
-	"""Các Page người dùng vừa cấp quyền (`GET /me/accounts`); chỉ mã và tên."""
+	"""Các Page người dùng vừa cấp quyền (`GET /me/accounts`); chỉ mã và tên.
+
+	Thiếu Page (danh sách rỗng, hoặc không có Page đang gắn với kênh) thì đọc thẳng các Page đã tick trong hộp
+	thoại, xem `_pages_from_grants`. Vẫn không có Page nào thì trả thêm `details` để người dùng gửi IT.
+	"""
 	require_admin()
 	info = _session(session)
 	doc = _channel(info["channel"])
-	data = MessengerClient(doc)._request(
-		"GET", "/me/accounts", params={"fields": "id,name", "limit": 100}, token=info["token"]
-	)
+	client = MessengerClient(doc)
+	token = info["token"]
+	data = client._request("GET", "/me/accounts", params={"fields": "id,name", "limit": 100}, token=token)
 	pages = [
 		{"id": str(p["id"]), "name": str(p.get("name") or p["id"])}
 		for p in data.get("data") or []
 		if isinstance(p, dict) and p.get("id")
 	]
-	return {
-		"channel": doc.name,
-		"current_page_id": str(doc.get("meta_page_id") or "").strip(),
-		"pages": pages,
-	}
+	current = str(doc.get("meta_page_id") or "").strip()
+	out = {"channel": doc.name, "current_page_id": current, "pages": pages}
+	listed = {p["id"] for p in pages}
+	if not pages or (current and current not in listed):
+		extra, details = _pages_from_grants(client, doc, token, current, listed)
+		pages.extend(extra)
+		if not pages:
+			out["details"] = details
+	return out
+
+
+def _grants(
+	client: MessengerClient, app_id: str, secret: str, user_token: str
+) -> tuple[list[str], list[str]]:
+	"""(quyền Page đã cấp, mã các Page đã tick trong hộp thoại) theo `GET /debug_token`.
+
+	`granular_scopes[].target_ids` là các Page người dùng tick; Meta bỏ `target_ids` khi người dùng chọn mọi Page
+	hiện tại và sau này. Lỗi thì trả rỗng: kết quả chỉ dùng để tìm Page dự phòng và để báo lý do.
+	"""
+	try:
+		data = client._request(
+			"GET", "/debug_token", params={"input_token": user_token}, token=f"{app_id}|{secret}"
+		)
+	except MessengerError:
+		return [], []
+	info = data.get("data")
+	if not isinstance(info, dict):
+		return [], []
+	scopes = [s for s in PAGE_SCOPES if s in (info.get("scopes") or [])]
+	targets: list[str] = []
+	for grant in info.get("granular_scopes") or []:
+		if isinstance(grant, dict) and grant.get("scope") in PAGE_SCOPES:
+			targets.extend(str(t) for t in grant.get("target_ids") or [])
+	return scopes, list(dict.fromkeys(t for t in targets if t.isdigit()))
+
+
+def _pages_from_grants(
+	client: MessengerClient, doc: Any, token: str, current: str, listed: set[str]
+) -> tuple[list[dict], str]:
+	"""Dự phòng khi `/me/accounts` thiếu Page; trả (Page đọc được, chi tiết để báo khi không có Page nào).
+
+	Page thuộc Business Portfolio: hộp thoại vẫn cho tick và token vẫn mang Page đó, nhưng `/me/accounts` có thể
+	không liệt kê khi ứng dụng không có quyền `business_management` (gặp trên yhct 22/11/2026: Page Miyano Việt Nam,
+	tài khoản có toàn quyền trên Page). Không xin thêm `business_management` vì quyền đó phải qua App Review.
+	Thay vào đó đọc thẳng từng Page đã tick và Page đang gắn với kênh: đọc được access_token của Page nghĩa là
+	`subscribe()` dùng được. Token Page đọc ở đây bị bỏ ngay, không trả về, không lưu.
+	"""
+	app_id, secret, _config = _app(doc)
+	scopes, targets = _grants(client, app_id, secret, token)
+	wanted = [p for p in dict.fromkeys([*targets, current]) if p.isdigit() and p not in listed]
+	pages: list[dict] = []
+	failed: list[str] = []
+	for page_id in wanted:
+		try:
+			page = client._request(
+				"GET", f"/{page_id}", params={"fields": "id,name,access_token"}, token=token
+			)
+		except MessengerError as e:
+			failed.append(f"{page_id} ({e.code})")
+			continue
+		if page.get("access_token"):
+			pages.append({"id": page_id, "name": str(page.get("name") or page_id)})
+		else:
+			failed.append(f"{page_id} (no access_token)")
+	frappe.logger("omni").info(
+		"omni meta connect: /me/accounts thiếu Page, kênh %s, quyền %s, Page đã tick %s, đọc thẳng được %s, lỗi %s",
+		doc.name,
+		scopes,
+		targets,
+		[p["id"] for p in pages],
+		failed,
+	)
+	details = _(
+		"Details for IT: permissions granted: {0}. Pages selected in the Facebook dialog: {1}. Pages that could not be read: {2}."
+	).format(", ".join(scopes) or "-", ", ".join(targets) or "-", ", ".join(failed) or "-")
+	return pages, details
 
 
 def _app_fields(client: MessengerClient, page_id: str, page_token: str, app_id: str) -> list[str]:

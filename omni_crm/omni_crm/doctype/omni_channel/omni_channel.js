@@ -81,9 +81,13 @@ function omni_choose_page(frm, session) {
 			const data = r.message || {};
 			const pages = data.pages || [];
 			if (!pages.length) {
-				frappe.msgprint(
-					__("Facebook returned no Pages. Click Connect Facebook Page again and select your Page.")
-				);
+				let message = `<p>${__(
+					"Facebook returned no Pages. Click Connect Facebook Page again and select your Page."
+				)}</p>`;
+				if (data.details) {
+					message += `<p class="text-muted small">${frappe.utils.escape_html(data.details)}</p>`;
+				}
+				frappe.msgprint(message);
 				return;
 			}
 			const current = pages.find((p) => p.id === data.current_page_id);

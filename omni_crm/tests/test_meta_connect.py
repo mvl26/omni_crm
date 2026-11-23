@@ -55,11 +55,14 @@ def state_of(url):
 class Graph:
 	"""Giả lập Graph cho `requests.request`: ghi lại mọi lời gọi, trả theo (method, đường dẫn)."""
 
-	def __init__(self, before=None, after=None, pages=None):
+	def __init__(self, before=None, after=None, pages=None, grants=None, page_error=None):
 		self.calls = []
 		self.before = before if before is not None else ["leadgen", "feed"]
 		self.after = after
-		self.pages = pages or [{"id": PAGE, "name": "Miyano Viet Nam", "access_token": "PAGE-FROM-LIST"}]
+		default = [{"id": PAGE, "name": "Miyano Viet Nam", "access_token": "PAGE-FROM-LIST"}]
+		self.pages = default if pages is None else pages
+		self.grants = grants  # phần "data" của /debug_token; None: Meta báo lỗi
+		self.page_error = page_error  # mã lỗi Graph khi đọc thẳng GET /{PAGE}
 		self.subscribed = None
 
 	def __call__(self, method, url, params=None, timeout=None, **kw):
@@ -67,7 +70,11 @@ class Graph:
 		self.calls.append((method, path, dict(params or {})))
 		if path == "/me/accounts":
 			return Resp(200, {"data": self.pages})
+		if path == "/debug_token" and self.grants is not None:
+			return Resp(200, {"data": self.grants})
 		if path == f"/{PAGE}" and method == "GET":
+			if self.page_error:
+				return Resp(400, {"error": {"code": self.page_error, "message": "no"}})
 			return Resp(200, {"id": PAGE, "name": "Miyano Viet Nam", "access_token": "PAGETOK"})
 		if path == f"/{PAGE}/subscribed_apps" and method == "POST":
 			self.subscribed = params["subscribed_fields"].split(",")
@@ -192,6 +199,62 @@ class TestMetaConnect(FrappeTestCase):
 		self.assertNotIn("PAGE-FROM-LIST", str(out))
 		self.assertEqual(graph.calls[0][:2], ("GET", "/me/accounts"))
 		self.assertEqual(graph.calls[0][2]["access_token"], "USERTOK")
+
+	def test_me_accounts_rong_doc_thang_page_da_tick(self):
+		# Page thuộc Business Portfolio: /me/accounts rỗng nhưng token mang Page đã tick (yhct 22/11/2026)
+		_state, session = self.login()
+		grants = {
+			"scopes": ["pages_show_list", "pages_manage_metadata", "pages_messaging", "public_profile"],
+			"granular_scopes": [
+				{"scope": "pages_show_list", "target_ids": [PAGE]},
+				{"scope": "pages_messaging", "target_ids": [PAGE]},
+			],
+		}
+		graph = Graph(pages=[], grants=grants)
+		with mock.patch("requests.request", side_effect=graph):
+			out = connect.list_pages(session)
+		self.assertEqual(out["pages"], [{"id": PAGE, "name": "Miyano Viet Nam"}])
+		self.assertNotIn("details", out)
+		self.assertNotIn("PAGETOK", str(out))
+		self.assertNotIn(SECRET, str(out))
+		debug = [c for c in graph.calls if c[1] == "/debug_token"]
+		self.assertEqual(debug[0][2]["input_token"], "USERTOK")
+		self.assertEqual(debug[0][2]["access_token"], f"{APP}|{SECRET}")
+		self.assertEqual([c[:2] for c in graph.calls].count(("GET", f"/{PAGE}")), 1)
+
+	def test_khong_doc_duoc_page_bao_chi_tiet(self):
+		_state, session = self.login()
+		grants = {
+			"scopes": ["pages_show_list"],
+			"granular_scopes": [{"scope": "pages_show_list", "target_ids": [PAGE]}],
+		}
+		graph = Graph(pages=[], grants=grants, page_error=10)
+		with mock.patch("requests.request", side_effect=graph):
+			out = connect.list_pages(session)
+		self.assertEqual(out["pages"], [])
+		self.assertIn("pages_show_list", out["details"])
+		self.assertIn(f"{PAGE} (10)", out["details"])
+		self.assertNotIn("USERTOK", str(out))
+		self.assertNotIn(SECRET, str(out))
+
+	def test_debug_token_loi_van_doc_page_dang_gan(self):
+		# Meta bỏ target_ids (chọn mọi Page) hoặc debug_token lỗi: vẫn thử Page đang gắn với kênh
+		frappe.db.set_value("Omni Channel", CH, "meta_page_id", PAGE)
+		_state, session = self.login()
+		graph = Graph(pages=[{"id": OTHER_PAGE, "name": "Khac"}])
+		with mock.patch("requests.request", side_effect=graph):
+			out = connect.list_pages(session)
+		self.assertEqual([p["id"] for p in out["pages"]], [OTHER_PAGE, PAGE])
+		self.assertEqual(out["current_page_id"], PAGE)
+
+	def test_me_accounts_du_thi_khong_goi_them(self):
+		frappe.db.set_value("Omni Channel", CH, "meta_page_id", PAGE)
+		_state, session = self.login()
+		graph = Graph()
+		with mock.patch("requests.request", side_effect=graph):
+			out = connect.list_pages(session)
+		self.assertEqual([p["id"] for p in out["pages"]], [PAGE])
+		self.assertEqual([c[1] for c in graph.calls], ["/me/accounts"])
 
 	def test_dang_ky_giu_truong_dang_co_va_luu_ket_qua(self):
 		_state, session = self.login()

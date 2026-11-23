@@ -1356,6 +1356,7 @@ Connected to {0} · Webhook fields: {1},Đã kết nối {0} · Trường webhoo
 The Facebook login was cancelled. No Page was connected.,Đăng nhập Facebook đã bị hủy. Chưa kết nối Page nào.
 Loading your Facebook Pages...,Đang tải danh sách Page Facebook...
 Facebook returned no Pages. Click Connect Facebook Page again and select your Page.,Facebook không trả về Page nào. Bấm Kết nối Page Facebook lần nữa và chọn Page.
+Details for IT: permissions granted: {0}. Pages selected in the Facebook dialog: {1}. Pages that could not be read: {2}.,Chi tiết gửi IT: quyền đã cấp: {0}. Page đã chọn trong hộp thoại Facebook: {1}. Page không đọc được: {2}.
 Select the Facebook Page to connect,Chọn Page Facebook cần kết nối
 "Miyano CRM subscribes this Page to webhooks, so messages that customers send to the Page appear in the Messenger tab of their Lead.","Miyano CRM đăng ký webhook cho Page này, để tin khách nhắn vào Page hiện ở tab Messenger của Lead."
 Subscribe Page,Đăng ký webhook cho Page

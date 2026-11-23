@@ -49,3 +49,14 @@ Chọn A1, B1, C1, D1.
 - Hồ sơ App Review phải ghi rõ: nút này dùng Facebook Login for Business để kết nối Page; gửi và nhận tin hằng ngày dùng token System User (Meta dặn ứng dụng dùng System User phải nói rõ).
 - `tests/test_v2_02_checks.py` có thêm 4 hàm whitelisted của `api/meta_connect.py`.
 - Chưa thử với Meta thật: hộp thoại, đổi code và `POST subscribed_apps` mới kiểm bằng giả lập. Lần chạy thật đầu tiên trên yhct là phép thử.
+
+## Bổ sung 23/11/2026: Page thuộc Business Portfolio không có trong `/me/accounts`
+
+Ngày 16/11 nút chạy được trên yhct. Ngày 22/11, tài khoản Facebook có toàn quyền trên Page Miyano Việt Nam (Page thuộc Business Portfolio 2173877416556356), có vai trò trên app, và Business integrations ghi đủ Page lẫn 3 quyền. Vậy mà `GET /me/accounts` vẫn trả danh sách rỗng, nên CRM báo "Facebook returned no Pages". Đây là hành vi đã biết của Meta với Page thuộc doanh nghiệp: `/me/accounts` có thể không liệt kê Page đó nếu ứng dụng không có quyền `business_management`.
+
+Quyết định: không xin thêm `business_management`, vì quyền đó phải qua App Review và sẽ hiện trong hộp thoại ở video. Thay vào đó, khi `/me/accounts` rỗng hoặc thiếu Page đang gắn với kênh, `list_pages` làm như sau:
+- đọc `GET /debug_token` bằng app token để lấy quyền đã cấp và các Page đã tick (`granular_scopes[].target_ids`);
+- đọc thẳng `GET /{page}?fields=id,name,access_token` cho từng Page đó và cho Page đang gắn với kênh;
+- Page nào đọc được access_token thì đưa vào hộp chọn. Token Page bị bỏ ngay, không trả về trình duyệt.
+
+Vẫn không có Page nào thì thông báo kèm một dòng "Details for IT": quyền đã cấp, Page đã tick, Page nào đọc lỗi và mã lỗi Graph. Log `omni` ghi cùng nội dung, không ghi token. Cách đọc thẳng này chưa có tài liệu chính thức của Meta xác nhận. Lần chạy thật sau khi triển khai là phép thử; nếu lỗi thì dòng chi tiết cho biết bước tiếp theo.
