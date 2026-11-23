@@ -38,6 +38,8 @@ API_BASE = "https://graph.facebook.com"
 VIDEO_BASE = "https://graph-video.facebook.com"  # Meta nhận tải video ở máy riêng
 TIMEOUT = 10  # giây (CLAUDE.md mục 3); thử lại do bộ lập lịch lo (1, 5, 15 phút)
 VIDEO_TIMEOUT = 120  # với file_url, Facebook tải video về trong lúc trả lời: lâu hơn bài thường
+# Bài có link tới PDF: Facebook tải PDF về dựng thẻ xem trước trong lúc trả lời (T3 23/11/2026: quá 10 giây)
+LINK_TIMEOUT = 60
 TRANSIENT_CODES = frozenset({1, 2, 4, 17, 32, 341, 368, 613})
 TOKEN_CODES = frozenset({10, 102, 190}) | frozenset(range(200, 300))
 
@@ -152,7 +154,11 @@ class FacebookAdapter(Adapter):
 			post_id = str(body.get("id") or "")  # video id; bài trên Trang có sau khi Facebook xử lý xong
 		elif payload.post_format == "fb_pdf_link":
 			body = self._call(
-				"POST", f"{page_id}/feed", token, {"message": message, "link": payload.document}
+				"POST",
+				f"{page_id}/feed",
+				token,
+				{"message": message, "link": payload.document},
+				timeout=LINK_TIMEOUT,
 			)
 			post_id = str(body.get("id") or "")
 		else:
@@ -200,43 +206,60 @@ class FacebookAdapter(Adapter):
 	def fetch_insights(self, channel: str, external_post_id: str) -> dict[str, int | None]:
 		"""Số liệu một bài Trang (ADR 0035: tên metric theo Graph v26, thêm số liệu video).
 
-		- Cảm xúc, bình luận (bài thường thêm chia sẻ): đọc trên nút bài / nút video, quyền pages_read_engagement.
+		- Cảm xúc, bình luận, chia sẻ: đọc trên nút bài Trang, quyền pages_read_engagement.
 		- Tiếp cận `post_total_media_view_unique`, lượt xem `post_media_view` (cột `impressions`: Meta thay
 		  impressions bằng views từ 11/2025, gỡ post_impressions* sau v25), lượt bấm `post_clicks`: cần read_insights.
 		  Mỗi metric một lần gọi: metric bị Meta gỡ hoặc thiếu quyền chỉ để trống số đó (giao diện hiện "—").
-		- Video (mã không có `_`): thêm lượt xem video `total_video_views` (từ 3 giây) và chia sẻ
-		  (`total_video_stories_by_action_type`); tiếp cận, lượt xem, lượt bấm đọc trên bài Trang chứa video.
+		- Video (mã không có `_`; từ 2025 Facebook hiện video thành Reel): lượt xem video `total_video_views`, Reel
+		  thì `fb_reels_total_plays`; các số khác đọc trên bài Trang chứa video. Nút video không có `reactions`
+		  (T3 23/11/2026): không tìm được bài Trang thì chỉ đọc `likes`, `comments` của nút video.
 		"""
 		page_id, token = self._page(channel)
 		out: dict[str, int | None] = dict.fromkeys(INSIGHT_KEYS)
 		post_id: str | None = str(external_post_id)
 		if "_" not in post_id:
 			video_id = post_id
-			body = self._get_or_none(video_id, token, {"fields": REACTION_FIELDS})
-			if body is not None:
-				out["likes"] = _total(body.get("reactions"))
-				out["comments"] = _total(body.get("comments"))
-			views = self._metric_value(f"{video_id}/video_insights", token, "total_video_views")
-			out["video_views"] = _int(views)
-			stories = self._metric_value(
-				f"{video_id}/video_insights", token, "total_video_stories_by_action_type"
-			)
-			if isinstance(stories, dict):
-				out["shares"] = _int(stories.get("share")) or 0
+			out["video_views"] = self._video_views(video_id, token)
 			post_id = self._video_post_id(page_id, video_id, token)
-			if not post_id:
+			body = (
+				self._get_or_none(post_id, token, {"fields": f"shares,{REACTION_FIELDS}"})
+				if post_id
+				else None
+			)
+			if body is None:
+				self._video_edges(video_id, token, out)
 				return out
 		else:
 			# VERIFY: trường summary của reactions/comments và shares.count trên Graph API bản đang dùng
 			body = self._call("GET", post_id, token, params={"fields": f"shares,{REACTION_FIELDS}"})
-			out["likes"] = _total(body.get("reactions"))
-			out["comments"] = _total(body.get("comments"))
-			out["shares"] = int((body.get("shares") or {}).get("count") or 0)
+		out["likes"] = _total(body.get("reactions"))
+		out["comments"] = _total(body.get("comments"))
+		out["shares"] = int((body.get("shares") or {}).get("count") or 0)
 		for metric, key in INSIGHT_METRICS.items():
 			value = _int(self._metric_value(f"{post_id}/insights", token, metric))
 			if value is not None:
 				out[key] = value
 		return out
+
+	def _video_views(self, video_id: str, token: str) -> int | None:
+		"""Lượt xem video (từ 3 giây); Reel không có số này thì lấy lượt phát của Reel (gồm phát lại)."""
+		for metric in ("total_video_views", "fb_reels_total_plays"):
+			value = _int(self._metric_value(f"{video_id}/video_insights", token, metric))
+			if value is not None:
+				return value
+		return None
+
+	def _video_edges(self, video_id: str, token: str, out: dict) -> None:
+		"""Khi không đọc được bài Trang của video: thích, bình luận trên nút video; chia sẻ từ video_insights."""
+		body = self._get_or_none(video_id, token, {"fields": VIDEO_EDGE_FIELDS})
+		if body is not None:
+			out["likes"] = _total(body.get("likes"))
+			out["comments"] = _total(body.get("comments"))
+		stories = self._metric_value(
+			f"{video_id}/video_insights", token, "total_video_stories_by_action_type"
+		)
+		if isinstance(stories, dict):
+			out["shares"] = _int(stories.get("share")) or 0
 
 	def _get_or_none(self, path: str, token: str, params: dict) -> dict | None:
 		"""GET; lỗi của Graph (metric bị gỡ, thiếu quyền, trường không có) -> None, không ném."""
@@ -255,15 +278,18 @@ class FacebookAdapter(Adapter):
 		return None
 
 	def _video_post_id(self, page_id: str, video_id: str, token: str) -> str | None:
-		"""Mã bài Trang chứa video. VERIFY (T3, tài liệu 35): trường `post_id` của nút video không có trong tài liệu
-		Meta; bài video của Trang thường có mã `<page>_<video>`. Không tìm được thì None (tiếp cận để trống)."""
+		"""Mã bài Trang chứa video, theo đúng mã Graph trả về. Trường `post_id` của nút video (không có trong tài
+		liệu Meta) trả số trần, ví dụ `122175987854723505` (T3 23/11/2026): mã bài là `<page>_<số đó>`. Không có thì
+		thử `<page>_<video>`. Không tìm được thì None."""
 		body = self._get_or_none(video_id, token, {"fields": "post_id"})
-		found = str((body or {}).get("post_id") or "")
-		if "_" in found:
-			return found
-		guess = f"{page_id}_{video_id}"
-		body = self._get_or_none(guess, token, {"fields": "id"})
-		return guess if body and str(body.get("id") or "") == guess else None
+		raw = str((body or {}).get("post_id") or "")
+		candidates = [raw if "_" in raw else f"{page_id}_{raw}"] if raw else []
+		candidates.append(f"{page_id}_{video_id}")
+		for candidate in dict.fromkeys(candidates):
+			found = str((self._get_or_none(candidate, token, {"fields": "id"}) or {}).get("id") or "")
+			if "_" in found:
+				return found
+		return None
 
 	def fetch_permalink(self, payload: Payload, external_post_id: str) -> str:
 		_page_id, token = self._page(payload.channel)
@@ -296,6 +322,7 @@ INSIGHT_METRICS = {
 	"post_clicks": "clicks",
 }
 REACTION_FIELDS = "reactions.summary(total_count).limit(0),comments.summary(total_count).limit(0)"
+VIDEO_EDGE_FIELDS = "likes.summary(total_count).limit(0),comments.summary(total_count).limit(0)"
 
 
 def _int(value: Any) -> int | None:

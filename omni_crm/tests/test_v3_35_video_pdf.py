@@ -204,6 +204,9 @@ class TestFacebookVideoAdapter(FrappeTestCase):
 		self.assertTrue(args[1].startswith("https://graph.facebook.com/"))
 		self.assertTrue(args[1].endswith("/320320/feed"))
 		self.assertEqual(kwargs["data"]["link"], video_payload().document)
+		self.assertEqual(
+			kwargs["timeout"], facebook.LINK_TIMEOUT, "Facebook tải PDF dựng thẻ xem trước: chờ lâu hơn"
+		)
 
 	def test_video_permission_error_is_terminal(self):
 		from omni_crm.marketing.publisher.errors import TerminalError
@@ -253,46 +256,40 @@ class TestFacebookVideoAdapter(FrappeTestCase):
 		):
 			self.assertEqual(self.ad.fetch_permalink(video_payload(), "320_1"), "https://fb.com/x")
 
-	def test_video_insights_views_shares_and_post_reach(self):
-		"""Video: cảm xúc, bình luận trên nút video; lượt xem video và chia sẻ từ video_insights; tiếp cận, lượt xem,
-		lượt bấm trên bài Trang `<page>_<video>` (trường post_id không có thì đoán mã)."""
+	def test_video_insights_read_on_page_post_of_video(self):
+		"""T3 23/11/2026: post_id của nút video là số trần, mã bài Trang là <page>_<số>; cảm xúc, bình luận, chia sẻ
+		và tiếp cận đọc trên bài đó; lượt xem video trên video_insights; không hỏi reactions trên nút video."""
 		calls = []
 		out = self._insights(
-			calls,
-			{
-				("1548814027082620", "post_id"): FakeResp(
-					400, {"error": {"code": 100, "message": "nonexisting field"}}
-				),
-				("320320_1548814027082620", "id"): FakeResp(200, {"id": "320320_1548814027082620"}),
-			},
+			calls, {("1548814027082620", "post_id"): FakeResp(200, {"post_id": "122175987854723505"})}
 		)
-		self.assertEqual((out["likes"], out["comments"]), (4, 2))
-		self.assertEqual((out["video_views"], out["shares"]), (321, 3))
+		self.assertEqual((out["likes"], out["comments"], out["shares"]), (4, 2, 6))
+		self.assertEqual(out["video_views"], 321)
 		self.assertEqual((out["reach"], out["impressions"], out["clicks"]), (900, 1500, 40))
+		self.assertIn(("320320_122175987854723505/insights", "post_media_view"), calls)
 		metrics = [m for _p, m in calls if m]
-		self.assertNotIn("post_impressions", metrics)
-		self.assertNotIn("post_impressions_unique", metrics)
-		self.assertNotIn("total_video_impressions", metrics, "Meta gỡ từ 6/2026")
+		for gone in ("post_impressions", "post_impressions_unique", "total_video_impressions"):
+			self.assertNotIn(gone, metrics, "Meta đã gỡ")
+		self.assertNotIn(("1548814027082620", facebook.REACTION_FIELDS), calls)
 
-	def test_video_post_id_field_wins_and_missing_post_keeps_video_numbers(self):
+	def test_reel_uses_reel_plays_when_video_views_empty(self):
 		calls = []
-		out = self._insights(
-			calls, {("1548814027082620", "post_id"): FakeResp(200, {"post_id": "320320_77"})}
-		)
-		self.assertEqual(out["reach"], 900)
-		self.assertIn(("320320_77/insights", "post_media_view"), calls)
+		out = self._insights(calls, {}, values={"total_video_views": None, "fb_reels_total_plays": 55})
+		self.assertEqual(out["video_views"], 55)
+		self.assertEqual(out["reach"], 900, "không có post_id thì dùng <page>_<video>")
+		self.assertIn(("320320_1548814027082620/insights", "post_total_media_view_unique"), calls)
+
+	def test_no_page_post_reads_likes_and_comments_on_video(self):
 		calls = []
+		bad = FakeResp(400, {"error": {"code": 100, "message": "x"}})
 		out = self._insights(
-			calls,
-			{
-				("1548814027082620", "post_id"): FakeResp(200, {"id": "1548814027082620"}),
-				("320320_1548814027082620", "id"): FakeResp(400, {"error": {"code": 100, "message": "x"}}),
-			},
+			calls, {("1548814027082620", "post_id"): bad, ("320320_1548814027082620", "id"): bad}
 		)
+		self.assertEqual((out["likes"], out["comments"], out["shares"]), (8, 1, 3))
 		self.assertEqual(out["video_views"], 321)
 		self.assertIsNone(out["reach"])
 		self.assertFalse(
-			any(p.endswith("/insights") for p, _m in calls), "không đoán được bài: không gọi insights"
+			any(p.endswith("/insights") for p, _m in calls), "không có bài Trang: không gọi insights"
 		)
 
 	def test_post_metric_removed_by_meta_only_blanks_that_number(self):
@@ -311,35 +308,40 @@ class TestFacebookVideoAdapter(FrappeTestCase):
 		self.assertIsNone(out["clicks"])
 		self.assertIsNone(out["video_views"])
 
-	def _insights(self, calls, special, post="1548814027082620"):
+	def _insights(self, calls, special, post="1548814027082620", values=None):
 		metric_values = {
 			"total_video_views": 321,
+			"fb_reels_total_plays": 99,
 			"total_video_stories_by_action_type": {"share": 3, "like": 5, "comment": 2},
 			"post_total_media_view_unique": 900,
 			"post_media_view": 1500,
 			"post_clicks": 40,
+			**(values or {}),
 		}
 
 		def fake(method, url, params=None, **kw):
 			path = url.split("/v", 1)[1].split("/", 1)[1]
 			params = params or {}
 			metric = params.get("metric", "")
-			calls.append((path, metric))
-			key = (path, metric) if metric else (path, params.get("fields", ""))
+			fields = params.get("fields", "")
+			calls.append((path, metric or fields))
+			key = (path, metric or fields)
 			if key in special:
 				return special[key]
 			if metric:
+				value = metric_values.get(metric)
+				rows = (
+					[]
+					if value is None
+					else [{"name": metric, "period": "lifetime", "values": [{"value": value}]}]
+				)
+				return FakeResp(200, {"data": rows})
+			if fields in ("id", "post_id"):
+				return FakeResp(200, {"id": path})
+			if fields == facebook.VIDEO_EDGE_FIELDS:
 				return FakeResp(
 					200,
-					{
-						"data": [
-							{
-								"name": metric,
-								"period": "lifetime",
-								"values": [{"value": metric_values[metric]}],
-							}
-						]
-					},
+					{"likes": {"summary": {"total_count": 8}}, "comments": {"summary": {"total_count": 1}}},
 				)
 			return FakeResp(
 				200,
