@@ -1,0 +1,152 @@
+{
+ "actions": [],
+ "creation": "2026-11-26 15:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "ref_doctype",
+  "ref_name",
+  "ten_tep",
+  "loai",
+  "co",
+  "col1",
+  "trang_thai",
+  "tren_minio",
+  "ban_tren_may",
+  "cho_xoa_minio",
+  "da_xoa_luc",
+  "sec_ky_thuat",
+  "object_key",
+  "kid",
+  "loi_gan_nhat"
+ ],
+ "fields": [
+  {
+   "fieldname": "ref_doctype",
+   "fieldtype": "Link",
+   "label": "Thuộc loại",
+   "options": "DocType",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "ref_name",
+   "fieldtype": "Dynamic Link",
+   "label": "Thuộc",
+   "options": "ref_doctype",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "ten_tep",
+   "fieldtype": "Data",
+   "label": "Tên tệp",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "loai",
+   "fieldtype": "Data",
+   "label": "Loại",
+   "read_only": 1
+  },
+  {
+   "fieldname": "co",
+   "fieldtype": "Int",
+   "label": "Cỡ (byte)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "col1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "trang_thai",
+   "fieldtype": "Select",
+   "label": "Trạng thái",
+   "options": "Đang dùng\nĐã xóa\nĐã kéo về",
+   "default": "Đang dùng",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "tren_minio",
+   "fieldtype": "Check",
+   "label": "Đã lên MinIO",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "ban_tren_may",
+   "fieldtype": "Check",
+   "label": "Có bản mã trên máy CRM",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cho_xoa_minio",
+   "fieldtype": "Check",
+   "label": "Chờ xóa trên MinIO",
+   "read_only": 1
+  },
+  {
+   "fieldname": "da_xoa_luc",
+   "fieldtype": "Datetime",
+   "label": "Xóa lúc",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sec_ky_thuat",
+   "fieldtype": "Section Break",
+   "label": "Kỹ thuật",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "object_key",
+   "fieldtype": "Data",
+   "label": "Khóa object (crm-files)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "kid",
+   "fieldtype": "Data",
+   "label": "Khóa chủ (kid)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "loi_gan_nhat",
+   "fieldtype": "Small Text",
+   "label": "Lỗi gần nhất",
+   "read_only": 1
+  }
+ ],
+ "autoname": "Prompt",
+ "title_field": "ten_tep",
+ "in_create": 1,
+ "track_changes": 0,
+ "search_fields": "ten_tep,ref_name",
+ "description": "Mỗi dòng là một tệp Lead/Deal trong kho crm-files (bản mã MYE1). Hệ thống tự ghi, không ai sửa tay.",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1
+  },
+  {
+   "role": "Omni Admin",
+   "read": 1,
+   "report": 1
+  }
+ ],
+ "modified": "2026-11-26 15:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Omni CRM",
+ "name": "Omni Kho Tep",
+ "owner": "Administrator",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

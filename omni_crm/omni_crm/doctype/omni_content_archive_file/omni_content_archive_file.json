@@ -1,0 +1,93 @@
+{
+ "actions": [],
+ "creation": "2026-11-26 15:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "vai_tro",
+  "ten_tep",
+  "loai",
+  "co",
+  "trang_thai",
+  "ly_do",
+  "file",
+  "object_key",
+  "kid",
+  "dau_van_tay"
+ ],
+ "fields": [
+  {
+   "fieldname": "vai_tro",
+   "fieldtype": "Data",
+   "label": "Vai trò",
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "ten_tep",
+   "fieldtype": "Data",
+   "label": "Tên tệp",
+   "in_list_view": 1,
+   "columns": 3
+  },
+  {
+   "fieldname": "loai",
+   "fieldtype": "Data",
+   "label": "Loại"
+  },
+  {
+   "fieldname": "co",
+   "fieldtype": "Int",
+   "label": "Cỡ (byte)",
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "trang_thai",
+   "fieldtype": "Select",
+   "label": "Trạng thái",
+   "options": "Chờ lưu\nĐã lưu\nBỏ qua",
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "ly_do",
+   "fieldtype": "Data",
+   "label": "Lý do",
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "file",
+   "fieldtype": "Data",
+   "label": "File"
+  },
+  {
+   "fieldname": "object_key",
+   "fieldtype": "Data",
+   "label": "Khóa object"
+  },
+  {
+   "fieldname": "kid",
+   "fieldtype": "Data",
+   "label": "Khóa chủ (kid)"
+  },
+  {
+   "fieldname": "dau_van_tay",
+   "fieldtype": "Data",
+   "label": "Dấu nội dung (HMAC)",
+   "hidden": 1
+  }
+ ],
+ "istable": 1,
+ "editable_grid": 0,
+ "modified": "2026-11-26 15:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Omni CRM",
+ "name": "Omni Content Archive File",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

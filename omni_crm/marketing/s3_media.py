@@ -84,6 +84,9 @@ SERVE_TYPES = frozenset(ATTACH_TYPES.values())
 ATTACH_MAX_BYTES = 50 * 1024 * 1024
 # Ô tệp đăng kèm của bài (ADR 0035: video cho fb_video, PDF cho fb_pdf_link): chuyển khi lưu bài như ô ảnh
 FILE_FIELDS = ("video", "document")
+# ADR 0037 (spd/docs/40 mục 4, câu 8 ngày 26/11/2026): chỉ bài đã được duyệt (lên lịch trở đi) mới đưa tệp lên kho ảnh.
+KHO_TEP_SETTINGS = "Omni Kho Tep Settings"
+DA_DUYET = ("Đã lên lịch", "Đang xử lý", "Đã đăng", "Đăng một phần", "Thất bại")
 _RANGE_RE = re.compile(r"^bytes=(\d*)-(\d*)$")
 _PATH_RE = re.compile(rf"^{ROUTE}/([A-Za-z0-9]+)-([0-9a-f]{{32}})(\.[A-Za-z0-9]{{1,5}})?$")
 
@@ -348,6 +351,31 @@ def content_disposition(file_name: str) -> str:
 	return f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(name, safe='')}"
 
 
+# ---------------------------------------------------------------- chỉ bài đã duyệt (ADR 0037)
+
+
+def chi_bai_da_duyet() -> bool:
+	"""Công tắc "Ảnh và tệp của bài chỉ lên kho ảnh crm-media khi bài đã được duyệt" (Omni Kho Tep Settings).
+	Chưa từng lưu thì theo mặc định của ô (bật); chưa cài DocType đó (chưa migrate) thì như cũ (tắt)."""
+	row = frappe.db.sql(
+		"select value from `tabSingles` where doctype=%s and field='chi_chuyen_bai_da_duyet'",
+		(KHO_TEP_SETTINGS,),
+	)
+	if row and row[0][0] not in (None, ""):
+		return bool(cint(row[0][0]))
+	return bool(frappe.db.exists("DocType", KHO_TEP_SETTINGS))
+
+
+def duoc_chuyen(item_name: str | None = None, status: str | None = None) -> bool:
+	"""Tệp của bài được đưa lên kho ảnh chưa: công tắc tắt thì luôn được (như cũ); bật thì chỉ bài đã duyệt.
+	Bài Nháp, Chờ duyệt, Đã hủy giữ tệp trên máy CRM; Facebook/Zalo chỉ tải tệp lúc đăng, khi bài đã duyệt."""
+	if not chi_bai_da_duyet():
+		return True
+	if status is None:
+		status = frappe.db.get_value(ITEM, item_name, "status") if item_name else None
+	return status in DA_DUYET
+
+
 # ---------------------------------------------------------------- chuyển ảnh lên S3
 
 
@@ -537,6 +565,8 @@ def on_file_insert(doc, method=None) -> None:
 		return
 	if not attachment_type(doc.file_url) or not enabled():
 		return
+	if not duoc_chuyen(doc.attached_to_name):
+		return  # bài chưa duyệt: tệp ở lại máy CRM, job mỗi giờ chuyển sau khi duyệt (ADR 0037)
 	try:
 		new = offload_attachment(doc.name)
 	except S3Error as e:
@@ -590,6 +620,8 @@ def on_item_change(doc, method=None) -> None:
 	"""Hook `on_change` của Omni Content Item: chuyển ảnh mới tải lên sang S3; lỗi thì báo, giữ ảnh trên đĩa."""
 	if not enabled():
 		return
+	if not duoc_chuyen(status=doc.status):
+		return  # bài Nháp / Chờ duyệt / Đã hủy: ảnh ở lại máy CRM cho tới khi được duyệt (ADR 0037)
 	if not any(movable(u) for u in item_urls(doc)) and not any(
 		attachment_type(doc.get(f)) for f in FILE_FIELDS
 	):
@@ -648,7 +680,7 @@ def push_pending(limit: int = 200) -> None:
 		return
 	names = list(dict.fromkeys(name for name, _url in _local_refs()))
 	for name in names[: cint(limit) or None]:
-		if _busy(name, soon=True):
+		if _busy(name, soon=True) or not duoc_chuyen(name):
 			continue
 		try:
 			offload_item(name)
@@ -666,7 +698,7 @@ def push_pending(limit: int = 200) -> None:
 		if not attachment_type(row.file_url, row.file_size):
 			continue
 		attached = frappe.db.get_value("File", row.name, "attached_to_name")
-		if attached and _busy(attached, soon=True):
+		if attached and (_busy(attached, soon=True) or not duoc_chuyen(attached)):
 			continue
 		try:
 			offload_attachment(row.name)
@@ -688,16 +720,28 @@ def pending_count() -> dict:
 		pluck=True,
 	)
 	on_disk = sum(1 for u in rows if movable(u))
-	attach = frappe.get_all("File", filters=_attachment_filters(), fields=["file_url", "file_size"])
+	attach = frappe.get_all(
+		"File", filters=_attachment_filters(), fields=["file_url", "file_size", "attached_to_name"]
+	)
 	attach_on_disk = sum(1 for r in attach if attachment_type(r.file_url, r.file_size))
 	fields = _local_file_fields()  # ô video / tài liệu (ADR 0035): tính chung với ô ảnh
 	fields_on_disk = sum(1 for _n, url, size in fields if attachment_type(url, size))
+	# ADR 0037: tệp của bài chưa duyệt cố ý ở lại máy CRM, không tính là "chờ chuyển"
+	held = held_attach = 0
+	if chi_bai_da_duyet():
+		held = sum(1 for name, _u in _local_refs() if not duoc_chuyen(name))
+		held_attach = sum(
+			1
+			for r in attach
+			if attachment_type(r.file_url, r.file_size) and not duoc_chuyen(r.attached_to_name)
+		)
 	return {
-		"on_disk": on_disk + fields_on_disk,
+		"on_disk": on_disk + fields_on_disk - held,
+		"held_not_approved": held + held_attach,
 		"on_s3": frappe.db.count("File", {KEY_FIELD: ["is", "set"]}),
 		"kept_other_type": len(rows) - on_disk + len(fields) - fields_on_disk,
 		# Tệp đính kèm công khai của bài (mức 2)
-		"attach_on_disk": attach_on_disk,
+		"attach_on_disk": attach_on_disk - held_attach,
 		"attach_kept_other_type": len(attach) - attach_on_disk,
 		"attach_private": frappe.db.count(
 			"File", {"attached_to_doctype": ITEM, "is_private": 1, "is_folder": 0}
