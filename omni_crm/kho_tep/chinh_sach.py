@@ -1,225 +1,147 @@
-"""Chính sách loại tệp CHUNG cho ERP và CRM (giống spd/docs/39, spd/docs/40 mục 6). Thuần Python, không cần Frappe.
+"""Lớp nối của CRM với chính sách loại tệp CHUNG ERP/CRM (spd/docs/39 mục 5, spd/docs/40 mục 7).
 
-Đây là danh sách CHO PHÉP: tệp phải có đuôi trong `CHO_PHEP` VÀ chữ ký đầu tệp đúng loại đó. Mọi loại khác bị chặn,
-nhất là tệp chạy được hay script, HTML/SVG, Office có macro, Office kiểu cũ (.doc/.xls/.ppt), tệp nén, thư .eml/.msg.
-
-Khác nhau duy nhất giữa hai bên: ERP cho `xml` (chỉ để nhận hóa đơn điện tử), CRM không (`cho_xml=False`).
-Sửa danh sách thì sửa CẢ HAI bên cùng lúc, và ghi vào cả tài liệu 39 lẫn 40.
-
-Khi phát tệp: chỉ PDF và ảnh raster mở ngay trên trình duyệt (`inline`), loại khác luôn tải về (`attachment`).
-Luôn có `X-Content-Type-Options: nosniff`; khi mở inline thì thêm `Content-Security-Policy: sandbox` (`tieu_de_phat`).
+Quy tắc nằm NGUYÊN trong `chinh_sach_tep.py`: chép từng byte từ app ERP `miyano_kho_tep` (commit 52db6bf, sha256
+cfef16ba…), không sửa, không chạy ruff format lên nó. Người phụ trách chốt 26/11/2026: KHÔNG còn chặn theo loại tệp;
+mọi loại đều lưu (mã hóa MYE1), chỉ từ chối tệp rỗng, quá 25 MB hay hỏng thật. Loại có thể chứa hoặc chạy mã có mức
+cảnh báo (`canh_bao`). Ở đây chỉ có:
+- `kiem`: gọi `chinh_sach_tep.kiem_tep(..., cho_xml=False)` (với CRM, xml thành "có thể chạy mã"), cộng lớp kiểm PDF có
+  JavaScript (`pdf_co_javascript`, chép từ ERP `luu_tru.py`; `frappe.utils.pdf.pdf_contains_js` bỏ sót JavaScript ở
+  Catalog/OpenAction): PDF như vậy thành "có thể chạy mã", không mở ngay;
+- `tieu_de_phat`: header khi phát tệp. Mở ngay CHỈ PDF và ảnh raster an toàn; còn lại tải về. Luôn `nosniff`,
+  `Content-Security-Policy: sandbox`, không cache. "Có thể chạy mã" luôn `application/octet-stream`.
 """
 
 from __future__ import annotations
 
-import io
 import os
-import zipfile
 from dataclasses import dataclass
 
+from omni_crm.kho_tep import chinh_sach_tep as cs
+
 MB = 1024 * 1024
-TOI_DA = 25 * MB  # MYE1 mã hóa nguyên tệp trong bộ nhớ (spd/docs/29 mục 5.4)
-
-# đuôi -> (Content-Type, tên bộ kiểm chữ ký)
+TOI_DA = cs.GIOI_HAN_BYTE
 CHO_PHEP: dict[str, tuple[str, str]] = {
-	".pdf": ("application/pdf", "pdf"),
-	".jpg": ("image/jpeg", "jpeg"),
-	".jpeg": ("image/jpeg", "jpeg"),
-	".png": ("image/png", "png"),
-	".gif": ("image/gif", "gif"),
-	".webp": ("image/webp", "webp"),
-	".heic": ("image/heic", "heif"),
-	".heif": ("image/heif", "heif"),
-	".docx": ("application/vnd.openxmlformats-officedocument.wordprocessingml.document", "ooxml"),
-	".xlsx": ("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "ooxml"),
-	".pptx": ("application/vnd.openxmlformats-officedocument.presentationml.presentation", "ooxml"),
-	".odt": ("application/vnd.oasis.opendocument.text", "odf"),
-	".ods": ("application/vnd.oasis.opendocument.spreadsheet", "odf"),
-	".odp": ("application/vnd.oasis.opendocument.presentation", "odf"),
-	".txt": ("text/plain; charset=utf-8", "text"),
-	".csv": ("text/csv; charset=utf-8", "text"),
-	".md": ("text/markdown; charset=utf-8", "text"),
-	".mp4": ("video/mp4", "ftyp"),
-	".mov": ("video/quicktime", "ftyp"),
-	".m4a": ("audio/mp4", "ftyp"),
-	".mp3": ("audio/mpeg", "id3"),
+	f".{d}": v for d, v in cs.LOAI_TEP_CHO_PHEP.items() if d not in cs.CHI_ERP
 }
-CHI_ERP = {".xml": ("application/xml", "xml")}  # chỉ ERP, để nhận hóa đơn điện tử
-
-# Mở ngay trên trình duyệt: PDF và ảnh raster. HEIC đa số trình duyệt không hiện: tải về.
-INLINE = frozenset({"application/pdf", "image/jpeg", "image/png", "image/gif", "image/webp"})
-
-# Chỉ để báo lỗi rõ hơn; tệp không có trong CHO_PHEP đều bị chặn dù có trong đây hay không.
-CHAN_CHAY = {
-	".exe", ".msi", ".bat", ".cmd", ".com", ".ps1", ".vbs", ".js", ".jar", ".apk", ".sh", ".py", ".php",
-	".dll", ".scr", ".lnk", ".bin", ".iso",
-}  # fmt: skip
-CHAN_WEB = {".html", ".htm", ".svg", ".xhtml"}
-CHAN_MACRO = {".docm", ".xlsm", ".pptm", ".dotm", ".xlam"}
-CHAN_OFFICE_CU = {".doc", ".xls", ".ppt"}  # mặc định chặn (câu hỏi cho người dùng, tài liệu 40 mục 9)
-CHAN_NEN = {".zip", ".rar", ".7z", ".tar", ".gz"}  # mặc định chặn (câu hỏi cho người dùng)
-CHAN_THU = {".eml", ".msg"}
-
-ODF_MIME = {
-	".odt": "application/vnd.oasis.opendocument.text",
-	".ods": "application/vnd.oasis.opendocument.spreadsheet",
-	".odp": "application/vnd.oasis.opendocument.presentation",
-}
-HEIF_BRANDS = {b"heic", b"heix", b"hevc", b"hevx", b"heim", b"heis", b"hevm", b"hevs", b"mif1", b"msf1"}
-ZIP_TOI_DA_MUC = 10000  # tệp Office bình thường vài trăm mục; nhiều hơn coi là bất thường
+INLINE = frozenset(cs.LOAI_TEP_CHO_PHEP[d][0] for d in cs.MO_NGAY)
 
 
 @dataclass(frozen=True)
 class KetQua:
-	ok: bool
+	ok: bool  # False chỉ khi tệp rỗng, quá 25 MB hay hỏng thật
 	duoi: str  # ".pdf"
-	loai: (
-		str  # Content-Type sẽ dùng khi phát tệp (đã chọn theo đuôi + chữ ký, không theo trình duyệt gửi lên)
-	)
-	ly_do: str = ""  # câu tiếng Việt khi bị chặn
+	loai: str  # Content-Type khi phát tệp (application/octet-stream với loại có thể chạy mã)
+	ly_do: str = ""  # câu tiếng Việt: lý do từ chối, hoặc lý do cảnh báo
 	inline: bool = False
+	canh_bao: str | None = None  # None, cs.CO_THE_CHUA_MA, cs.CO_THE_CHAY_MA
+
+
+CHUA_MA, CHAY_MA = cs.CO_THE_CHUA_MA, cs.CO_THE_CHAY_MA
+
+
+def nhan(canh_bao: str | None) -> str:
+	"""Nhãn cảnh báo cho giao diện (rỗng nếu tệp an toàn)."""
+	return cs.NHAN_CANH_BAO.get(canh_bao or "", "")
 
 
 def duoi_tep(ten_tep: str | None) -> str:
-	return os.path.splitext(str(ten_tep or "").strip().lower())[1]
+	d = cs.duoi_cua(str(ten_tep or "").strip())
+	return f".{d}" if d else ""
 
 
-def _ly_do_chan(duoi: str) -> str:
-	if not duoi:
-		return "Tệp không có đuôi (ví dụ .pdf): không nhận"
-	if duoi in CHAN_CHAY:
-		return f"Tệp chạy được hoặc script ({duoi}) không được tải lên"
-	if duoi in CHAN_WEB:
-		return f"Tệp trang web hoặc ảnh SVG ({duoi}) không được tải lên: có thể chứa mã chạy trên trình duyệt"
-	if duoi in CHAN_MACRO:
-		return f"Tệp Office có macro ({duoi}) không được tải lên: lưu lại thành .docx, .xlsx hoặc .pptx"
-	if duoi in CHAN_OFFICE_CU:
-		return f"Tệp Office kiểu cũ ({duoi}) đang bị chặn: lưu lại thành .docx, .xlsx hoặc .pptx rồi tải lên"
-	if duoi in CHAN_NEN:
-		return f"Tệp nén ({duoi}) đang bị chặn: giải nén rồi tải từng tệp lên"
-	if duoi in CHAN_THU:
-		return f"Tệp thư ({duoi}) không được tải lên: lưu nội dung thư thành PDF"
-	return f"Loại tệp {duoi} không có trong danh sách được phép"
+def pdf_co_javascript(noi_dung: bytes, toi_da_doi_tuong: int = 200000) -> bool:
+	"""PDF có JavaScript ở bất kỳ đâu (OpenAction, Names/JavaScript, AA của trang hay ô biểu mẫu…). Chép từ ERP
+	`miyano_kho_tep/luu_tru.py`. PDF đặt mật khẩu mở thì không đọc được bên trong: như Frappe, coi là không có."""
+	import io
 
+	from pypdf import PdfReader
+	from pypdf.generic import IndirectObject
 
-def _zip(noi_dung: bytes) -> zipfile.ZipFile | None:
-	if not noi_dung.startswith(b"PK\x03\x04"):
-		return None
-	try:
-		z = zipfile.ZipFile(io.BytesIO(noi_dung))
-		if len(z.infolist()) > ZIP_TOI_DA_MUC:
-			return None
-		return z
-	except (zipfile.BadZipFile, ValueError, OSError):
-		return None
-
-
-def _kiem_ooxml(noi_dung: bytes) -> str:
-	z = _zip(noi_dung)
-	if z is None:
-		return "Tệp không phải tài liệu Office hợp lệ (không đọc được dạng ZIP)"
-	ten = [i.filename for i in z.infolist()]
-	if "[Content_Types].xml" not in ten:
-		return "Tệp không phải tài liệu Office hợp lệ (thiếu [Content_Types].xml)"
-	if any(t.lower().rsplit("/", 1)[-1] == "vbaproject.bin" for t in ten):
-		return "Tệp Office có macro (vbaProject.bin) không được tải lên, dù đuôi là .docx/.xlsx/.pptx"
-	return ""
-
-
-def _kiem_odf(noi_dung: bytes, duoi: str) -> str:
-	z = _zip(noi_dung)
-	if z is None:
-		return "Tệp không phải tài liệu OpenDocument hợp lệ"
-	try:
-		info = z.getinfo("mimetype")
-		mime = z.read(info).decode("ascii", "replace").strip() if info.file_size < 200 else ""
-	except (KeyError, zipfile.BadZipFile, OSError, RuntimeError):
-		mime = ""
-	if mime != ODF_MIME[duoi]:
-		return "Tệp không phải tài liệu OpenDocument đúng loại"
-	if any(i.filename.startswith(("Basic/", "Scripts/")) for i in z.infolist()):
-		return "Tài liệu OpenDocument có macro không được tải lên"
-	return ""
-
-
-def _kiem_text(noi_dung: bytes) -> str:
-	if b"\x00" in noi_dung:
-		return "Tệp chữ có byte NUL: không phải tệp chữ thường"
-	try:
-		noi_dung.decode("utf-8-sig")
-	except UnicodeDecodeError:
-		return "Tệp chữ phải mã UTF-8 (lưu lại bằng UTF-8 rồi tải lên)"
-	return ""
-
-
-def _kiem_chu_ky(bo_kiem: str, noi_dung: bytes, duoi: str) -> str:
-	"""Chuỗi rỗng khi chữ ký đầu tệp đúng loại; ngược lại câu lỗi."""
-	sai = f"Nội dung tệp không đúng loại {duoi} (chữ ký đầu tệp sai)"
-	if bo_kiem == "pdf":
-		return "" if noi_dung.startswith(b"%PDF-") else sai
-	if bo_kiem == "jpeg":
-		return "" if noi_dung.startswith(b"\xff\xd8\xff") else sai
-	if bo_kiem == "png":
-		return "" if noi_dung.startswith(b"\x89PNG\r\n\x1a\n") else sai
-	if bo_kiem == "gif":
-		return "" if noi_dung[:6] in (b"GIF87a", b"GIF89a") else sai
-	if bo_kiem == "webp":
-		return "" if noi_dung[:4] == b"RIFF" and noi_dung[8:12] == b"WEBP" else sai
-	if bo_kiem == "heif":
-		return "" if noi_dung[4:8] == b"ftyp" and noi_dung[8:12] in HEIF_BRANDS else sai
-	if bo_kiem == "ftyp":
-		return "" if noi_dung[4:8] == b"ftyp" else sai
-	if bo_kiem == "id3":
-		return "" if noi_dung.startswith(b"ID3") else sai
-	if bo_kiem == "ooxml":
-		return _kiem_ooxml(noi_dung)
-	if bo_kiem == "odf":
-		return _kiem_odf(noi_dung, duoi)
-	if bo_kiem == "text":
-		return _kiem_text(noi_dung)
-	if bo_kiem == "xml":
-		head = noi_dung.lstrip(b"\xef\xbb\xbf \t\r\n")[:200].lower()
-		if b"<!doctype" in head or b"<html" in head or b"<svg" in head:
-			return sai
-		return "" if head.startswith(b"<?xml") or head.startswith(b"<") else sai
-	return sai
+	r = PdfReader(io.BytesIO(noi_dung), strict=False)
+	if r.is_encrypted:
+		try:
+			if not r.decrypt(""):
+				return False
+		except Exception:
+			return False
+	ngan = [r.trailer]
+	da_xem: set = set()
+	dem = 0
+	while ngan:
+		o = ngan.pop()
+		if isinstance(o, IndirectObject):
+			khoa = (o.idnum, o.generation)
+			if khoa in da_xem:
+				continue
+			da_xem.add(khoa)
+			o = o.get_object()
+		dem += 1
+		if dem > toi_da_doi_tuong:
+			raise ValueError("PDF quá nhiều đối tượng")
+		if isinstance(o, dict):
+			for k, v in o.items():
+				if k in ("/JS", "/JavaScript") or (k == "/S" and v == "/JavaScript"):
+					return True
+				ngan.append(v)
+		elif isinstance(o, list):
+			ngan.extend(o)
+	return False
 
 
 def kiem(ten_tep: str | None, noi_dung: bytes | str, cho_xml: bool = False, toi_da: int = TOI_DA) -> KetQua:
-	"""Kiểm một tệp trước khi nhận. `ok=False` thì `ly_do` là câu báo người dùng (tiếng Việt)."""
+	"""Phân loại một tệp trước khi lưu. `ok=False` (kèm `ly_do`) chỉ khi rỗng, quá lớn hay hỏng thật."""
 	duoi = duoi_tep(ten_tep)
-	bang = {**CHO_PHEP, **(CHI_ERP if cho_xml else {})}
-	if duoi not in bang:
-		return KetQua(False, duoi, "", _ly_do_chan(duoi))
 	if isinstance(noi_dung, str):
 		noi_dung = noi_dung.encode("utf-8")
-	noi_dung = noi_dung or b""
-	if not noi_dung:
-		return KetQua(False, duoi, "", "Tệp rỗng")
-	if toi_da and len(noi_dung) > toi_da:
-		return KetQua(False, duoi, "", f"Tệp lớn hơn {toi_da // MB} MB: chưa lưu được vào kho mã hóa")
-	loai, bo_kiem = bang[duoi]
-	loi = _kiem_chu_ky(bo_kiem, noi_dung, duoi)
-	if loi:
-		return KetQua(False, duoi, loai, loi)
-	return KetQua(True, duoi, loai, "", loai in INLINE)
+	try:
+		kq = cs.kiem_tep(ten_tep, noi_dung or b"", cho_xml=cho_xml, gioi_han=toi_da)
+	except cs.TepBiChan as e:
+		return KetQua(False, duoi, "", str(e))
+	if kq.duoi == "pdf" and kq.canh_bao is None:
+		try:
+			co_js = pdf_co_javascript(noi_dung)
+			ly_do = "PDF có JavaScript"
+		except Exception:
+			co_js, ly_do = True, "PDF lỗi cấu trúc, không kiểm được JavaScript"
+		if co_js:
+			return KetQua(True, duoi, cs.MIME_KHONG_RO, ly_do, False, CHAY_MA)
+	return KetQua(True, f".{kq.duoi}" if kq.duoi else duoi, kq.mime, kq.ly_do, kq.mo_ngay, kq.canh_bao)
 
 
-def tieu_de_phat(loai: str, ten_tep: str, mo_pdf: bool = True) -> dict[str, str]:
-	"""Header khi phát tệp đã giải mã: inline chỉ cho PDF và ảnh raster (kèm CSP sandbox), loại khác luôn tải về."""
+def tieu_de_phat(loai: str, ten_tep: str, mo_pdf: bool = True, canh_bao: str | None = None) -> dict[str, str]:
+	"""Header khi phát tệp đã giải mã. Inline CHỈ cho PDF và ảnh raster không có cảnh báo; mọi loại khác tải về. Luôn
+	`nosniff`, `Content-Security-Policy: sandbox`, không cache. "Có thể chạy mã", và mọi tệp có đuôi trong `NGUY_HIEM`
+	(phòng khi bản ghi cũ thiếu mức cảnh báo), luôn `application/octet-stream`: trình duyệt không chạy html, svg, js."""
 	from urllib.parse import quote
 
 	ten = os.path.basename(str(ten_tep or "tep")).replace("\r", "").replace("\n", "") or "tep"
 	ascii_ten = "".join(ch if 32 <= ord(ch) < 127 and ch not in '"\\;' else "_" for ch in ten)
-	inline = loai in INLINE and (mo_pdf or loai != "application/pdf")
+	if canh_bao == CHAY_MA or la_nguy_hiem(ten) or not loai:
+		loai = cs.MIME_KHONG_RO
+	inline = (
+		not canh_bao and not la_nguy_hiem(ten) and loai in INLINE and (mo_pdf or loai != "application/pdf")
+	)
 	kieu = "inline" if inline else "attachment"
-	h = {
-		"Content-Type": loai or "application/octet-stream",
+	return {
+		"Content-Type": loai,
 		"Content-Disposition": f"{kieu}; filename=\"{ascii_ten}\"; filename*=UTF-8''{quote(ten, safe='')}",
 		"X-Content-Type-Options": "nosniff",
+		"Content-Security-Policy": "sandbox",
 		"Cache-Control": "private, no-store",
 		"Referrer-Policy": "no-referrer",
 	}
-	if inline:
-		h["Content-Security-Policy"] = "sandbox"
-	return h
+
+
+# Lớp phòng thêm, độc lập với tệp chung: dù mức cảnh báo lưu trong CSDL thế nào, các đuôi này luôn phát dạng tải về
+# với application/octet-stream và qua trang cảnh báo (`KhoTepRenderer`).
+NGUY_HIEM = frozenset(
+	(
+		"exe msi bat cmd com ps1 vbs vbe js jse mjs wsf hta jar apk sh bash py php pl rb dll scr lnk bin iso img "
+		"html htm xhtml shtml svg svgz xml xsl mht mhtml docm xlsm pptm dotm xltm xlam potm ppsm sldm"
+	).split()
+)
+
+
+def la_nguy_hiem(ten_tep: str | None) -> bool:
+	"""Tệp chạy được, script, trang web, ảnh SVG, Office có macro: phát dạng tải về, có cảnh báo."""
+	return duoi_tep(ten_tep)[1:] in NGUY_HIEM

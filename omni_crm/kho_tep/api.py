@@ -77,6 +77,9 @@ def xem_ban_luu(name: str) -> dict[str, Any]:
 		khop = data == json.loads(doc.noi_dung_json or "{}")
 	except ValueError:
 		khop = False
+	for t in data.get("tep") or []:  # nhãn cảnh báo cho giao diện (sau khi so, không làm lệch phép so)
+		muc = t.get("canh_bao") or (chinh_sach.CHAY_MA if chinh_sach.la_nguy_hiem(t.get("ten_tep")) else "")
+		t["nhan_canh_bao"] = chinh_sach.nhan(muc)
 	return {"noi_dung": data, "khop_csdl": khop}
 
 
@@ -99,8 +102,8 @@ def tai_tep_ban_luu(name: str, stt: int | str = 0):
 		frappe.throw(_("Tệp bị hỏng hoặc không đọc được"))
 	except (kho.KhoLoi, cau_hinh.CauHinhLoi) as e:
 		frappe.throw(_("Chưa đọc được kho: {0}").format(e))
-	kq = chinh_sach.kiem(row.ten_tep, data)
-	loai = kq.loai if kq.ok else "application/octet-stream"
-	headers = chinh_sach.tieu_de_phat(loai, row.ten_tep, mo_pdf=tep_lead_deal.mo_pdf())
+	headers = chinh_sach.tieu_de_phat(
+		row.loai, row.ten_tep, mo_pdf=tep_lead_deal.mo_pdf(), canh_bao=row.get("canh_bao") or None
+	)
 	ctype = headers.pop("Content-Type")
 	return Response(data, status=200, content_type=ctype, headers=headers)

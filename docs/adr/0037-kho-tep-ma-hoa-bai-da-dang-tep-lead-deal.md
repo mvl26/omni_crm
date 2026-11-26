@@ -1,6 +1,6 @@
 # ADR 0037 · Kho tệp mã hóa MYE1 trên MinIO: lưu bài ĐÃ ĐĂNG (crm-luu-tru) và tệp CRM Lead/Deal (crm-files)
 
-Ngày: 2026-11-26 · Trạng thái: Đề xuất (chờ Việt review) · Liên quan: ADR 0028 (Marketing Hub), ADR 0033 (kho ảnh
+Ngày: 2026-11-26 · Trạng thái: Đề xuất (chờ Minh review; báo Việt) · Liên quan: ADR 0028 (Marketing Hub), ADR 0033 (kho ảnh
 crm-media), ADR 0035, `spd/docs/29` (MYE1), `spd/docs/39` (ERP, cùng chính sách loại tệp), `spd/docs/40`
 
 ## Bối cảnh

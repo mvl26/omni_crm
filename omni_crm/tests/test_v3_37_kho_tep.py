@@ -52,16 +52,34 @@ def _pdf() -> bytes:
 
 
 PDF = _pdf()
+
+
+def pdf_js() -> bytes:
+	"""PDF có JavaScript ở /OpenAction của Catalog."""
+	from pypdf import PdfWriter
+	from pypdf.generic import DictionaryObject, NameObject, TextStringObject
+
+	w = PdfWriter()
+	w.add_blank_page(width=72, height=72)
+	act = DictionaryObject(
+		{NameObject("/S"): NameObject("/JavaScript"), NameObject("/JS"): TextStringObject("app.alert(1)")}
+	)
+	w._root_object[NameObject("/OpenAction")] = w._add_object(act)
+	buf = io.BytesIO()
+	w.write(buf)
+	return buf.getvalue()
+
+
 SALE = "tm337-sale@example.com"
 KHAC = "tm337-khac@example.com"
 
 
-def ooxml(extra: dict | None = None, content_types: bool = True) -> bytes:
+def ooxml(extra: dict | None = None, content_types: bool = True, part: str = "word/document.xml") -> bytes:
 	buf = io.BytesIO()
 	with zipfile.ZipFile(buf, "w") as z:
 		if content_types:
 			z.writestr("[Content_Types].xml", "<Types/>")
-		z.writestr("word/document.xml", "<w:document/>")
+		z.writestr(part, "<x/>")
 		for k, v in (extra or {}).items():
 			z.writestr(k, v)
 	return buf.getvalue()
@@ -113,75 +131,86 @@ class TestMye1(FrappeTestCase):
 
 
 class TestChinhSach(FrappeTestCase):
-	def ok(self, name, data, **kw):
-		kq = chinh_sach.kiem(name, data, **kw)
+	"""Tệp chung ERP/CRM (commit 52db6bf): không chặn theo loại; chia mức an toàn / có thể chứa mã / có thể chạy mã."""
+
+	def an_toan(self, name, data):
+		kq = chinh_sach.kiem(name, data)
 		self.assertTrue(kq.ok, f"{name}: {kq.ly_do}")
+		self.assertIsNone(kq.canh_bao, f"{name}: {kq.ly_do}")
 		return kq
 
-	def chan(self, name, data, **kw):
-		kq = chinh_sach.kiem(name, data, **kw)
-		self.assertFalse(kq.ok, name)
-		self.assertTrue(kq.ly_do)
+	def muc(self, name, data, canh_bao):
+		kq = chinh_sach.kiem(name, data)
+		self.assertTrue(kq.ok, f"{name}: {kq.ly_do}")
+		self.assertEqual(kq.canh_bao, canh_bao, name)
+		self.assertFalse(kq.inline, name)
+		if canh_bao == chinh_sach.CHAY_MA:
+			self.assertEqual(kq.loai, "application/octet-stream", name)
 		return kq
 
-	def test_cho_phep(self):
-		self.assertTrue(self.ok("Báo giá.PDF", PDF).inline)
-		self.assertTrue(self.ok("a.jpg", b"\xff\xd8\xff\xe0rest").inline)
-		self.ok("a.jpeg", b"\xff\xd8\xff\xdbrest")
-		self.assertTrue(self.ok("a.png", PNG).inline)
-		self.ok("a.gif", b"GIF89a....")
-		self.ok("a.webp", b"RIFF\x00\x00\x00\x00WEBPVP8 ")
-		self.assertFalse(self.ok("a.heic", b"\x00\x00\x00\x18ftypheic....").inline)
-		self.assertFalse(self.ok("hop-dong.docx", ooxml()).inline)
-		self.ok("bang.xlsx", ooxml())
-		self.ok("trinh-bay.pptx", ooxml())
-		self.ok("a.odt", odf("application/vnd.oasis.opendocument.text"))
-		self.ok("a.ods", odf("application/vnd.oasis.opendocument.spreadsheet"))
-		self.ok("ghi-chu.txt", "Tiếng Việt có dấu".encode())
-		self.ok("ds.csv", "﻿ma,ten\n1,Bệnh viện".encode())
-		self.ok("readme.md", b"# tieu de")
-		self.ok("clip.mp4", b"\x00\x00\x00\x20ftypisom....")
-		self.ok("clip.mov", b"\x00\x00\x00\x14ftypqt  ")
-		self.ok("a.m4a", b"\x00\x00\x00\x20ftypM4A ")
-		self.ok("a.mp3", b"ID3\x04\x00....")
+	def test_ban_chep_trung_tep_chung_cua_erp(self):
+		import hashlib
+		import pathlib
 
-	def test_chan(self):
-		for name in ("x.exe", "x.msi", "x.bat", "x.ps1", "x.js", "x.sh", "x.py", "x.lnk", "x.iso", "x.bin"):
-			self.assertIn("chạy", self.chan(name, b"MZ....").ly_do)
-		for name in ("a.html", "a.htm", "a.svg", "a.xhtml"):
-			self.chan(name, b"<svg onload=alert(1)>")
-		for name in ("a.docm", "a.xlsm", "a.pptm", "a.dotm", "a.xlam"):
-			self.assertIn("macro", self.chan(name, ooxml()).ly_do)
-		for name in ("a.doc", "a.xls", "a.ppt"):
-			self.assertIn("kiểu cũ", self.chan(name, b"\xd0\xcf\x11\xe0").ly_do)
-		for name in ("a.zip", "a.rar", "a.7z", "a.tar", "a.gz"):
-			self.assertIn("nén", self.chan(name, b"PK\x03\x04").ly_do)
-		self.chan("a.eml", b"From: x")
-		self.chan("a.msg", b"\xd0\xcf\x11\xe0")
-		self.chan("hoa-don.xml", b"<?xml version='1.0'?><HDon/>")  # CRM không nhận XML
-		self.chan("khong-duoi", PDF)
-		self.chan("bao-gia.pdf.exe", PDF)
+		from omni_crm.kho_tep import chinh_sach_tep
 
-	def test_chu_ky_phai_dung_loai(self):
-		self.assertIn("vbaProject", self.chan("tron-macro.docx", ooxml({"word/vbaProject.bin": "x"})).ly_do)
-		self.chan("thieu-ct.docx", ooxml(content_types=False))
-		self.chan("gia.docx", b"not a zip")
-		self.chan("anh.jpg", PNG)  # PNG đổi đuôi .jpg
-		self.chan("gia.pdf", b"<html><script>")
-		self.chan("nul.txt", b"abc\x00def")
-		self.chan("latin1.csv", "Bệnh viện".encode("cp1258", errors="ignore") + b"\xff\xfe")
-		self.chan(
-			"macro.odt", odf("application/vnd.oasis.opendocument.text", {"Basic/Standard/Module1.xml": "x"})
+		data = pathlib.Path(chinh_sach_tep.__file__).read_bytes()
+		self.assertEqual(
+			hashlib.sha256(data).hexdigest(),
+			"cfef16baac43e889ea49bde2aa92c9dfa8fce2a6ea06fbffa7a3be3f141f3e18",
+			"chép lại nguyên tệp chinh_sach_tep.py từ ERP (miyano_kho_tep), không sửa, không ruff format",
 		)
-		self.chan("sai-loai.odt", odf("application/vnd.oasis.opendocument.spreadsheet"))
-		self.chan("clip.mp4", b"\x1aE\xdf\xa3webm")
-		self.chan("a.mp3", b"\xff\xfb\x90\x00")  # MP3 không có thẻ ID3: bị chặn, như ERP
-		self.chan("rong.pdf", b"")
-		self.chan("to.pdf", PDF + b"0" * (chinh_sach.TOI_DA))
 
-	def test_xml_chi_erp(self):
-		self.ok("hoa-don.xml", b"<?xml version='1.0'?><HDon/>", cho_xml=True)
-		self.chan("gia.xml", b"<!DOCTYPE html><html>", cho_xml=True)
+	def test_an_toan(self):
+		self.assertTrue(self.an_toan("Báo giá.PDF", PDF).inline)
+		self.assertTrue(self.an_toan("a.jpg", b"\xff\xd8\xff\xe0rest").inline)
+		self.assertTrue(self.an_toan("a.png", PNG).inline)
+		self.an_toan("a.gif", b"GIF89a....")
+		self.an_toan("a.webp", b"RIFF\x00\x00\x00\x00WEBPVP8 ")
+		self.assertFalse(self.an_toan("a.heic", b"\x00\x00\x00\x18ftypheic....").inline)
+		self.assertFalse(self.an_toan("hop-dong.docx", ooxml()).inline)
+		self.an_toan("bang.xlsx", ooxml(part="xl/workbook.xml"))
+		self.an_toan("trinh-bay.pptx", ooxml(part="ppt/presentation.xml"))
+		self.an_toan("a.odt", odf("application/vnd.oasis.opendocument.text"))
+		self.an_toan("ghi-chu.txt", "Tiếng Việt có dấu".encode())
+		self.an_toan("ds.csv", "\ufeffma,ten\n1,Bệnh viện".encode())
+		self.an_toan("clip.mp4", b"\x00\x00\x00\x20ftypisom....")
+		self.an_toan("a.m4a", b"\x00\x00\x00\x20ftypM4A ")
+		self.an_toan("a.mp3", b"ID3\x04\x00....")
+
+	def test_co_the_chua_ma_nhan_nhung_chi_tai_ve(self):
+		ole = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"\x00" * 504
+		for name in ("a.doc", "a.xls", "a.ppt"):
+			self.muc(name, ole, chinh_sach.CHUA_MA)
+		self.muc("goi.zip", ooxml(), chinh_sach.CHUA_MA)
+
+	def test_co_the_chay_ma_nhan_nhung_octet_stream(self):
+		for name in ("x.exe", "x.msi", "x.bat", "x.ps1", "x.js", "x.sh", "x.py", "x.lnk"):
+			self.muc(name, b"MZ....", chinh_sach.CHAY_MA)
+		for name in ("a.html", "a.svg", "a.xhtml"):
+			self.muc(name, b"<svg onload=alert(1)>", chinh_sach.CHAY_MA)
+		for name in ("a.docm", "a.xlsm", "a.pptm"):
+			self.muc(name, ooxml(), chinh_sach.CHAY_MA)
+		self.muc("tron-macro.docx", ooxml({"word/vbaProject.bin": "x"}), chinh_sach.CHAY_MA)
+		self.muc("anh.jpg", PNG, chinh_sach.CHAY_MA)  # nội dung không khớp đuôi
+		self.muc("gia.pdf", b"<html><script>", chinh_sach.CHAY_MA)
+		self.muc("hoa-don.xml", b"<?xml version='1.0'?><HDon/>", chinh_sach.CHAY_MA)  # CRM: xml là "chạy mã"
+		self.muc("khong-duoi", PDF, chinh_sach.CHAY_MA)
+		self.muc("bao-gia.pdf.exe", PDF, chinh_sach.CHAY_MA)
+		self.muc("pdf-js.pdf", pdf_js(), chinh_sach.CHAY_MA)  # JavaScript ở OpenAction (Frappe bỏ sót)
+		self.assertTrue(chinh_sach.pdf_co_javascript(pdf_js()))
+		self.assertFalse(chinh_sach.pdf_co_javascript(PDF))
+
+	def test_van_tu_choi_rong_qua_lon(self):
+		self.assertFalse(chinh_sach.kiem("rong.pdf", b"").ok)
+		kq = chinh_sach.kiem("to.pdf", PDF + b"0" * chinh_sach.TOI_DA)
+		self.assertFalse(kq.ok)
+		self.assertIn("25 MB", kq.ly_do)
+
+	def test_xml_cua_erp(self):
+		self.assertIsNone(
+			chinh_sach.kiem("hoa-don.xml", b"<?xml version='1.0'?><HDon/>", cho_xml=True).canh_bao
+		)
 
 	def test_tieu_de_phat(self):
 		h = chinh_sach.tieu_de_phat("application/pdf", "Báo giá 0012.pdf")
@@ -192,8 +221,21 @@ class TestChinhSach(FrappeTestCase):
 		self.assertIn("filename*=UTF-8''B%C3%A1o%20gi%C3%A1%200012.pdf", h["Content-Disposition"])
 		h = chinh_sach.tieu_de_phat(chinh_sach.CHO_PHEP[".docx"][0], "hop dong.docx")
 		self.assertTrue(h["Content-Disposition"].startswith("attachment;"))
-		self.assertNotIn("Content-Security-Policy", h)
-		self.assertEqual(h["X-Content-Type-Options"], "nosniff")
+		self.assertEqual(h["Content-Security-Policy"], "sandbox")
+		for name, loai in (
+			("a.svg", "image/svg+xml"),
+			("a.html", "text/html"),
+			("a.js", "text/javascript"),
+			("a.exe", ""),
+		):
+			h = chinh_sach.tieu_de_phat(loai, name)
+			self.assertEqual(h["Content-Type"], "application/octet-stream", name)
+			self.assertTrue(h["Content-Disposition"].startswith("attachment;"), name)
+		h = chinh_sach.tieu_de_phat("application/pdf", "a.pdf", canh_bao=chinh_sach.CHAY_MA)
+		self.assertEqual(h["Content-Type"], "application/octet-stream")
+		self.assertTrue(h["Content-Disposition"].startswith("attachment;"))
+		h = chinh_sach.tieu_de_phat("application/zip", "a.zip", canh_bao=chinh_sach.CHUA_MA)
+		self.assertTrue(h["Content-Disposition"].startswith("attachment;"))
 		self.assertTrue(
 			chinh_sach.tieu_de_phat("image/png", "a.png")["Content-Disposition"].startswith("inline")
 		)
@@ -202,8 +244,8 @@ class TestChinhSach(FrappeTestCase):
 		)
 		h = chinh_sach.tieu_de_phat("application/pdf", "a.pdf", mo_pdf=False)
 		self.assertTrue(h["Content-Disposition"].startswith("attachment"))
-		self.assertTrue(
-			chinh_sach.tieu_de_phat("image/png", 'a"\r\nX: y.png')["Content-Disposition"].count("\n") == 0
+		self.assertEqual(
+			chinh_sach.tieu_de_phat("image/png", 'a"\r\nX: y.png')["Content-Disposition"].count("\n"), 0
 		)
 
 
@@ -331,7 +373,7 @@ class KhoCase(FrappeTestCase):
 		self.addCleanup(lambda: setattr(frappe.local, "request", old_req))
 		self.addCleanup(lambda: setattr(frappe.local, "form_dict", old_form))
 		self.addCleanup(cleanup)
-		self.set(tep_bat=1, luu_bai_bat=1, chi_chuyen_bai_da_duyet=1, chan_loai_tep=1, giu_ban_ma_tren_may=1)
+		self.set(tep_bat=1, luu_bai_bat=1, chi_chuyen_bai_da_duyet=1, giu_ban_ma_tren_may=1)
 		ensure_user(SALE, ["Sales Manager"])
 		ensure_user(KHAC, ["Marketing User"])
 
@@ -371,6 +413,18 @@ class KhoCase(FrappeTestCase):
 		if commit:
 			frappe.db.commit()
 		return doc
+
+	def render_tai(self, url, user):
+		"""Như `render` nhưng giữ ?tai=1 (đã đặt trong form_dict)."""
+		from frappe.website.path_resolver import PathResolver
+
+		form = frappe.local.form_dict
+		frappe.set_user(user)
+		fake_request(url + "?tai=1", method="GET", form=dict(form))
+		_endpoint, renderer = PathResolver(url.lstrip("/")).resolve()
+		res = renderer.render()
+		frappe.set_user("Administrator")
+		return res
 
 	def rec(self, url):
 		return frappe.get_doc(tl.KHO, tl.ma_tu_url(url))
@@ -438,6 +492,19 @@ class TestTepLeadDeal(KhoCase):
 		off = self.upload("CRM Lead", lead, "tat.pdf", PDF)
 		self.assertTrue(off.file_url.startswith("/private/files/"))
 
+	def test_doi_rieng_tu_tep_dia_trung_noi_dung_khong_keo_tep_kho(self):
+		lead = self.lead()
+		f = self.upload("CRM Lead", lead, "bao-gia.pdf", PDF)
+		self.assertIsNone(frappe.db.get_value("File", f.name, "content_hash"))
+		tab = self.upload(
+			"CRM Lead", lead, "cung-noi-dung.pdf", PDF, folder=None
+		)  # tệp tab, trên đĩa, trùng nội dung
+		doc = frappe.get_doc("File", tab.name)
+		doc.is_private = 0
+		doc.save(ignore_permissions=True)  # Frappe trỏ mọi File cùng content_hash sang đường mới
+		frappe.db.commit()
+		self.assertEqual(frappe.db.get_value("File", f.name, "file_url"), f.file_url)
+
 	def test_ghi_am_va_anh_dai_dien_o_lai_dia(self):
 		lead = self.lead()
 		fake_request("/api/method/upload_file", form={"folder": "Home"})
@@ -455,25 +522,51 @@ class TestTepLeadDeal(KhoCase):
 			)
 			self.assertFalse(tl.la_tep_dinh_kem_lead_deal(doc), name)
 
-	def test_chan_loai_tep_ca_khi_chua_bat_kho(self):
+	def test_khong_chan_theo_loai_nhung_ghi_muc_canh_bao(self):
+		"""Chốt 26/11/2026: mọi loại đều vào kho (mã hóa); chỉ từ chối tệp rỗng. Mức cảnh báo lưu theo tệp."""
+		lead = self.lead()
+		for name, data, muc in (
+			("cai.exe", b"MZ\x90", chinh_sach.CHAY_MA),
+			("a.svg", b"<svg/>", chinh_sach.CHAY_MA),
+			("a.docm", ooxml(), chinh_sach.CHAY_MA),
+			("pdf-js.pdf", pdf_js(), chinh_sach.CHAY_MA),
+			("doi-duoi.png", PDF, chinh_sach.CHAY_MA),
+			("goi.zip", ooxml(), chinh_sach.CHUA_MA),
+			("bao-gia.pdf", PDF, ""),
+		):
+			f = self.upload("CRM Lead", lead, name, data)
+			self.assertTrue(f.file_url.startswith("/kho-tep/"), name)
+			rec = self.rec(f.file_url)
+			self.assertEqual(rec.canh_bao or "", muc, name)
+			if muc == chinh_sach.CHAY_MA:
+				self.assertEqual(rec.loai, "application/octet-stream", name)
+		with self.assertRaises((frappe.ValidationError, OSError)):  # tệp rỗng: Frappe từ chối như cũ
+			self.upload("CRM Lead", lead, "rong.pdf", b"")
+		frappe.db.rollback()
+
+	def test_tep_nguy_hiem_co_trang_canh_bao_roi_moi_tai_ve(self):
+		"""Người phụ trách chốt 26/11: cho lưu tệp chạy được, html, svg, macro (mã hóa), nhưng chỉ tải về, có cảnh báo."""
 		lead = self.lead()
 		for name, data in (
-			("x.exe", b"MZ"),
-			("a.svg", b"<svg/>"),
-			("a.docm", ooxml()),
-			("gia.pdf", PNG),
-			("m.docx", ooxml({"word/vbaProject.bin": "x"})),
+			("x.svg", b"<svg onload=alert(1)/>"),
+			("cai.exe", b"MZ\x90"),
+			("goi.zip", ooxml()),
 		):
-			with self.assertRaises(frappe.ValidationError, msg=name):
-				self.upload("CRM Lead", lead, name, data)
-			frappe.db.rollback()
-		self.set(tep_bat=0)
-		with self.assertRaises(frappe.ValidationError):
-			self.upload("CRM Lead", lead, "x.exe", b"MZ")
-		frappe.db.rollback()
-		self.assertFalse(frappe.db.exists(tl.KHO, {"ref_name": lead}))
-		self.set(chan_loai_tep=0)
-		self.assertTrue(self.upload("CRM Lead", lead, "cu.exe", b"MZ").file_url.startswith("/private/files/"))
+			url = self.upload("CRM Lead", lead, name, data).file_url
+			res = self.render(url, SALE)
+			self.assertEqual(res.headers["Content-Type"].split(";")[0], "text/html")
+			self.assertIn("mã độc", res.get_data(as_text=True))
+			self.assertIn("default-src 'none'", res.headers["Content-Security-Policy"])
+			self.assertNotIn(data, res.get_data())
+			frappe.local.form_dict = frappe._dict(tai="1")
+			res = self.render_tai(url, SALE)
+			self.assertEqual(res.get_data(), data)
+			if not name.endswith(".zip"):
+				self.assertEqual(res.headers["Content-Type"], "application/octet-stream")
+			self.assertTrue(res.headers["Content-Disposition"].startswith("attachment;"))
+			self.assertEqual(res.headers["Content-Security-Policy"], "sandbox")
+			self.assertEqual(res.headers["X-Content-Type-Options"], "nosniff")
+			self.assertEqual(self.render_tai(url, KHAC).status_code, 403)
 
 	def test_qua_25_mb(self):
 		lead = self.lead()
@@ -492,7 +585,9 @@ class TestTepLeadDeal(KhoCase):
 		self.assertEqual(res.status_code, 302)
 		self.assertTrue(res.headers["Location"].startswith("/login?redirect-to=/kho-tep/"))
 		self.assertEqual(self.render(pdf.file_url, KHAC).status_code, 403)
+		logs = frappe.db.count("Access Log", {"reference_document": lead, "user": SALE})
 		res = self.render(pdf.file_url, SALE)
+		self.assertEqual(frappe.db.count("Access Log", {"reference_document": lead, "user": SALE}), logs + 1)
 		self.assertEqual(res.status_code, 200)
 		self.assertEqual(res.get_data(), PDF)
 		self.assertEqual(res.headers["Content-Type"], "application/pdf")
@@ -502,7 +597,7 @@ class TestTepLeadDeal(KhoCase):
 		self.assertTrue(res.headers["Content-Disposition"].startswith("inline"))
 		res = self.render(docx.file_url, SALE)
 		self.assertTrue(res.headers["Content-Disposition"].startswith("attachment"))
-		self.assertNotIn("Content-Security-Policy", res.headers)
+		self.assertEqual(res.headers["Content-Security-Policy"], "sandbox")
 		self.assertEqual(self.render("/kho-tep/kt" + "0" * 32, SALE).status_code, 404)
 		self.set(mo_pdf_tren_trinh_duyet=0)
 		self.assertTrue(
@@ -637,6 +732,10 @@ class TestTepLeadDeal(KhoCase):
 			"File", {"name": f.name}
 		)  # Email Queue đọc tệp đính kèm bằng get_content()
 		self.assertEqual(queue_doc.get_content(), "ma,ten\n1,Bệnh viện Đa khoa\n")
+		img = self.upload("CRM Lead", lead, "anh.png", PNG)
+		with self.assertRaises(frappe.ValidationError):
+			frappe.get_doc("File", img.name).save_file(content=PNG + b"x", overwrite=True)  # như nút Optimize
+		frappe.db.rollback()
 		pub = frappe.get_doc("File", f.name)
 		pub.is_private = 0
 		pub.save(ignore_permissions=True)  # nút Make Public của /crm (frappe.client.set_value)
@@ -665,7 +764,9 @@ class TestTepLeadDeal(KhoCase):
 				"attached_to_name": "x",
 			}
 		).insert(ignore_permissions=True)
-		zipf = self.upload("CRM Lead", lead, "goi.zip", b"PK\x03\x04xx", folder=None)
+		zipf = self.upload(
+			"CRM Lead", lead, "hong.png", b"GIF89a khong phai png", folder=None
+		)  # tab không kiểm loại
 		frappe.db.commit()
 		self.set(tep_bat=1)
 		thu = tl.chep_bu()
@@ -687,8 +788,11 @@ class TestTepLeadDeal(KhoCase):
 			frappe.db.get_value("File", dung_chung.name, "file_url").startswith("/private/files/")
 		)
 		self.assertGreaterEqual(that["bo_qua"].get("dùng chung với tài liệu khác", 0), 1)
-		self.assertGreaterEqual(that["bo_qua"].get("loại tệp không cho phép", 0), 1)
-		self.assertTrue(frappe.db.get_value("File", zipf.name, "file_url").startswith("/private/files/"))
+		hong = frappe.db.get_value(
+			"File", zipf.name, "file_url"
+		)  # không chặn theo loại: vẫn vào kho, có cảnh báo
+		self.assertTrue(tl.la_kho(hong))
+		self.assertEqual(self.rec(hong).canh_bao, chinh_sach.CHAY_MA)
 		with self.assertRaises(frappe.ValidationError):
 			tl.keo_ve(dry_run=0)  # phải tắt tep_bat trước
 		self.set(tep_bat=0)
@@ -887,7 +991,7 @@ class TestLuuBai(LuuBaiCase):
 		self.assertEqual(frappe.db.get_value(luu_bai.ARCHIVE, name, "trang_thai"), luu_bai.DA_LUU)
 		self.assertEqual(len(self.archives(item)), 1)
 
-	def test_tep_qua_lon_va_loai_khong_cho_phep_bo_qua(self):
+	def test_tep_qua_lon_bo_qua_svg_van_luu_co_canh_bao(self):
 		svg = self.file(".svg", b"<svg xmlns='http://www.w3.org/2000/svg'/>")
 		item = self.item(media=svg.file_url)
 		frappe.db.set_value("File", svg.name, "file_size", 30 * 1024 * 1024)
@@ -898,8 +1002,8 @@ class TestLuuBai(LuuBaiCase):
 		self.target(item)
 		data = luu_bai.doc_ban_luu(luu_bai.luu_bai(item))
 		by = {t["vai_tro"]: t for t in data["tep"]}
-		self.assertEqual(by["anh_chinh"]["trang_thai"], "Bỏ qua")
-		self.assertIn(".svg", by["anh_chinh"]["ly_do"])
+		self.assertEqual(by["anh_chinh"]["trang_thai"], "Đã lưu")  # chốt 26/11: không chặn theo loại
+		self.assertEqual(by["anh_chinh"]["canh_bao"], chinh_sach.CHAY_MA)
 		self.assertEqual(by["video"]["trang_thai"], "Bỏ qua")
 		self.assertIn("25 MB", by["video"]["ly_do"])
 

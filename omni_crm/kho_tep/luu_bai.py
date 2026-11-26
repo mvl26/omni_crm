@@ -288,8 +288,9 @@ def _luu_mot_tep(row) -> None:
 				"kid": cu.kid,
 				"dau_van_tay": dau,
 				"loai": kq.loai,
+				"canh_bao": kq.canh_bao or "",
 				"co": len(noi_dung),
-				"ly_do": "",
+				"ly_do": kq.ly_do if kq.canh_bao else "",
 			}
 		)
 		return
@@ -303,8 +304,9 @@ def _luu_mot_tep(row) -> None:
 			"kid": kid,
 			"dau_van_tay": dau,
 			"loai": kq.loai,
+			"canh_bao": kq.canh_bao or "",
 			"co": len(noi_dung),
-			"ly_do": "",
+			"ly_do": kq.ly_do if kq.canh_bao else "",
 		}
 	)
 
@@ -331,6 +333,7 @@ def _day_len(name: str) -> bool:
 				"file": r.file,
 				"ten_tep": r.ten_tep,
 				"loai": r.loai or "",
+				"canh_bao": r.canh_bao or "",
 				"co": cint(r.co),
 				"trang_thai": r.trang_thai,
 				"ly_do": r.ly_do or "",

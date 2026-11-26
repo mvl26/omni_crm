@@ -12,6 +12,8 @@ riêng tư/công khai, không tính lại hash từ đĩa, không gộp với t�
 
 from __future__ import annotations
 
+import frappe
+from frappe import _
 from frappe.core.doctype.file.file import File
 
 from omni_crm.kho_tep import tep_lead_deal as tl
@@ -31,11 +33,12 @@ class OmniKhoFile(File):
 		return super().before_insert()
 
 	def save_file(self, content=None, decode=False, ignore_existing_file_check=False, overwrite=False):
+		if tl.la_kho(self.file_url) and content is not None:
+			# Ghi đè nội dung tệp kho (ví dụ nút "Optimize" ảnh của Desk) sẽ để lại bản rõ trên đĩa: không cho.
+			frappe.throw(_("Tệp trong kho mã hóa không sửa nội dung được: tải tệp mới lên"))
 		if self.flags.get("omni_kho") is None and not self.file_url:
 			self.flags.omni_kho = tl.nhan_tep_moi(self)
-			if (
-				self.flags.omni_kho or (tl.chan_loai_tep() and tl.la_tep_dinh_kem_lead_deal(self))
-			) and content:
+			if self.flags.omni_kho and content:
 				from frappe.core.doctype.file.utils import decode_file_content
 
 				tl.kiem_loai(self.file_name, decode_file_content(content) if decode else content)
@@ -54,8 +57,12 @@ class OmniKhoFile(File):
 			return super().save_file_on_filesystem()
 		if isinstance(self._content, str):
 			self._content = self._content.encode()
-		self.check_content()  # PDF có JavaScript: Frappe chặn như với tệp ghi đĩa
+		# Không gọi check_content của Frappe: theo chính sách chung, PDF có JavaScript vẫn lưu nhưng thành "có thể chạy
+		# mã" (chỉ tải về, có cảnh báo), do chinh_sach.kiem kiểm kỹ hơn pdf_contains_js của Frappe.
 		self.file_url = tl.luu(self, self._content)
+		# Bỏ content_hash: khi ai đó đổi riêng tư/công khai một tệp TRÊN ĐĨA trùng nội dung, Frappe
+		# (update_existing_file_docs) trỏ mọi File cùng content_hash sang đường đĩa của tệp đó: tệp kho sẽ bị kéo theo.
+		self.content_hash = None
 		self.flags.omni_kho_tin_cay = True
 		return {"file_name": self.file_name, "file_url": self.file_url}
 

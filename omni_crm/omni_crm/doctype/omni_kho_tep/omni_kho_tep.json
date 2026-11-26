@@ -8,6 +8,7 @@
   "ref_name",
   "ten_tep",
   "loai",
+  "canh_bao",
   "co",
   "col1",
   "trang_thai",
@@ -51,6 +52,14 @@
    "fieldtype": "Data",
    "label": "Loại",
    "read_only": 1
+  },
+  {
+   "fieldname": "canh_bao",
+   "fieldtype": "Data",
+   "label": "Mức cảnh báo",
+   "read_only": 1,
+   "in_list_view": 1,
+   "description": "co_the_chua_ma: Office cũ, tệp nén; co_the_chay_ma: chương trình, script, html, svg, macro, PDF có JavaScript, nội dung không khớp đuôi. Hai mức này chỉ tải về, qua trang cảnh báo."
   },
   {
    "fieldname": "co",
@@ -141,7 +150,7 @@
    "report": 1
   }
  ],
- "modified": "2026-11-26 15:00:00.000000",
+ "modified": "2026-11-27 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "Omni CRM",
  "name": "Omni Kho Tep",

@@ -10,7 +10,6 @@
   "col_luu_bai",
   "sec_tep",
   "tep_bat",
-  "chan_loai_tep",
   "giu_ban_ma_tren_may",
   "mo_pdf_tren_trinh_duyet",
   "col_tep",
@@ -44,20 +43,13 @@
    "fieldname": "sec_tep",
    "fieldtype": "Section Break",
    "label": "Tệp đính kèm CRM Lead / CRM Deal (bucket crm-files)",
-   "description": "Tệp người dùng đính kèm Lead/Deal (ô Đính kèm của /crm, thư, ghi chú, thanh Đính kèm của Desk) đi thẳng vào kho mã hóa, không ghi lên đĩa site. Tệp tab Messenger/Zalo gửi khách và ảnh đại diện Lead KHÔNG đi kho (giữ như cũ). Mở tệp: phải đăng nhập và có quyền xem Lead/Deal."
+   "description": "Tệp người dùng đính kèm Lead/Deal (ô Đính kèm của /crm, thư, ghi chú, thanh Đính kèm của Desk) đi thẳng vào kho mã hóa, không ghi lên đĩa site. Không chặn theo loại tệp (chốt 26/11/2026): tệp có thể chứa hoặc chạy mã chỉ tải về, qua trang cảnh báo. Tệp tab Messenger/Zalo gửi khách và ảnh đại diện Lead KHÔNG đi kho (giữ như cũ). Mở tệp: phải đăng nhập và có quyền xem Lead/Deal."
   },
   {
    "fieldname": "tep_bat",
    "fieldtype": "Check",
    "label": "Tệp mới của Lead/Deal lưu vào kho (mã hóa)",
    "default": "0"
-  },
-  {
-   "fieldname": "chan_loai_tep",
-   "fieldtype": "Check",
-   "label": "Chặn loại tệp nguy hiểm khi đính kèm Lead/Deal",
-   "default": "1",
-   "description": "Chỉ nhận loại trong danh sách cho phép (giống tài liệu 39): PDF, ảnh, Word/Excel/PowerPoint không macro, OpenDocument, TXT/CSV/MD, MP4/MOV/M4A/MP3. Áp cả khi chưa bật kho."
   },
   {
    "fieldname": "giu_ban_ma_tren_may",
@@ -100,7 +92,7 @@
    "create": 1
   }
  ],
- "modified": "2026-11-26 15:00:00.000000",
+ "modified": "2026-11-27 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "Omni CRM",
  "name": "Omni Kho Tep Settings",

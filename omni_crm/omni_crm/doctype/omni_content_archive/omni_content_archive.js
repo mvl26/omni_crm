@@ -26,7 +26,10 @@ function omni_mo_ban_luu(frm) {
 				const mo = t.trang_thai === "Đã lưu"
 					? `<a href="/api/method/omni_crm.kho_tep.api.tai_tep_ban_luu?name=${encodeURIComponent(frm.doc.name)}&stt=${i}" target="_blank" rel="noopener">${__("Mở")}</a>`
 					: esc(t.ly_do || "");
-				return `<li>${esc(t.vai_tro)}: ${esc(t.ten_tep || "")} (${esc(String(t.co || 0))} byte) ${mo}</li>`;
+				const canh_bao = t.nhan_canh_bao
+					? ` <span style="color:#b42318;font-weight:600">${__("Cảnh báo")}: ${esc(t.nhan_canh_bao)} ${__("Quét virus trước khi mở.")}</span>`
+					: "";
+				return `<li>${esc(t.vai_tro)}: ${esc(t.ten_tep || "")} (${esc(String(t.co || 0))} byte) ${mo}${canh_bao}</li>`;
 			})
 			.join("");
 		const khop = m.khop_csdl ? __("khớp bản chụp trong CRM") : __("KHÁC bản chụp trong CRM: báo IT");

@@ -62,10 +62,6 @@ def bat() -> bool:
 	return bool(_cai("tep_bat", 0))
 
 
-def chan_loai_tep() -> bool:
-	return bool(_cai("chan_loai_tep", 1))
-
-
 def giu_ban_ma() -> bool:
 	return bool(_cai("giu_ban_ma_tren_may", 1))
 
@@ -159,7 +155,9 @@ def _doc_local(cfg, key: str) -> bytes | None:
 # ---------------------------------------------------------------- lưu
 
 
-def _luu_noi_dung(ref_doctype: str, ref_name: str, ten_tep: str, noi_dung: bytes, loai: str) -> str:
+def _luu_noi_dung(
+	ref_doctype: str, ref_name: str, ten_tep: str, noi_dung: bytes, loai: str, canh_bao: str | None = None
+) -> str:
 	"""Mã hóa, ghi bản trên máy (nếu bật) và MinIO, tạo dòng Omni Kho Tep; trả đường /kho-tep/<mã>.
 	Giao dịch bị hủy thì tự xóa bản mã đã ghi. Ném KhoTepLoi khi không lưu được ở đâu cả."""
 	try:
@@ -204,6 +202,7 @@ def _luu_noi_dung(ref_doctype: str, ref_name: str, ten_tep: str, noi_dung: bytes
 			"ref_name": ref_name,
 			"ten_tep": (ten_tep or "")[:140],
 			"loai": loai,
+			"canh_bao": canh_bao or "",
 			"co": len(noi_dung),
 			"trang_thai": DANG_DUNG,
 			"tren_minio": tren_minio,
@@ -223,6 +222,7 @@ def _luu_noi_dung(ref_doctype: str, ref_name: str, ten_tep: str, noi_dung: bytes
 
 
 def kiem_loai(ten_tep: str, noi_dung: bytes | str) -> chinh_sach.KetQua:
+	"""Phân loại tệp (không chặn theo loại, người phụ trách chốt 26/11/2026); chỉ từ chối tệp rỗng, quá 25 MB, hỏng."""
 	kq = chinh_sach.kiem(ten_tep, noi_dung, cho_xml=False)
 	if not kq.ok:
 		frappe.throw(_(kq.ly_do), title=_("Không nhận tệp này"))
@@ -235,7 +235,12 @@ def luu(file_doc, noi_dung: bytes | str) -> str:
 		noi_dung = noi_dung.encode("utf-8")
 	kq = kiem_loai(file_doc.file_name, noi_dung)
 	return _luu_noi_dung(
-		file_doc.attached_to_doctype, file_doc.attached_to_name, file_doc.file_name, noi_dung, kq.loai
+		file_doc.attached_to_doctype,
+		file_doc.attached_to_name,
+		file_doc.file_name,
+		noi_dung,
+		kq.loai,
+		kq.canh_bao,
 	)
 
 
@@ -254,6 +259,7 @@ def _ban_ghi(ma: str):
 			"ban_tren_may",
 			"ten_tep",
 			"loai",
+			"canh_bao",
 			"ref_doctype",
 			"ref_name",
 		],
@@ -453,10 +459,16 @@ class KhoTepRenderer(BaseRenderer):
 		url = f"{PREFIX}{ma}"
 		if not co_quyen(url):
 			return Response(_("Bạn không có quyền mở tệp này"), status=403, mimetype="text/plain")
+		canh_bao = rec.canh_bao or (chinh_sach.CHAY_MA if chinh_sach.la_nguy_hiem(rec.ten_tep) else None)
+		if canh_bao and frappe.form_dict.get("tai") != "1":
+			return trang_canh_bao(url, rec.ten_tep, canh_bao)
 		try:
 			data = doc_noi_dung(url)
-		except (KhoTepLoi, cau_hinh.CauHinhLoi) as e:
+		except KhoTepLoi as e:
 			return Response(str(e), status=503, mimetype="text/plain")
+		except cau_hinh.CauHinhLoi as e:
+			frappe.log_error(title="Omni: kho tệp chưa cấu hình đúng", message=str(e))
+			return Response(_("Kho tệp tạm thời không đọc được"), status=503, mimetype="text/plain")
 		try:
 			from frappe.core.doctype.access_log.access_log import make_access_log
 
@@ -465,9 +477,36 @@ class KhoTepRenderer(BaseRenderer):
 			)
 		except Exception:
 			pass
-		headers = chinh_sach.tieu_de_phat(rec.loai, rec.ten_tep, mo_pdf=mo_pdf())
+		headers = chinh_sach.tieu_de_phat(rec.loai, rec.ten_tep, mo_pdf=mo_pdf(), canh_bao=canh_bao)
 		ctype = headers.pop("Content-Type")
 		return Response(data, status=200, content_type=ctype, headers=headers)
+
+
+def trang_canh_bao(url: str, ten_tep: str, canh_bao: str | None = None) -> Response:
+	"""Trang cảnh báo trước khi tải tệp nguy hiểm (người phụ trách chốt 26/11/2026: cho lưu, nhưng phải cảnh báo).
+	Không cần sửa giao diện /crm: bấm tệp trong tab Attachments mở trang này, bấm "Tải về" mới lấy tệp."""
+	from html import escape
+
+	ten = escape(ten_tep or "tep")
+	body = f"""<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Cảnh báo tệp</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="font-family:sans-serif;max-width:640px;margin:40px auto;padding:0 16px;line-height:1.5">
+<h2 style="color:#b42318">Cảnh báo: tệp có thể chứa mã độc</h2>
+<p>Tệp <b>{ten}</b>: {escape(chinh_sach.nhan(canh_bao) or chinh_sach.nhan(chinh_sach.CHAY_MA))}</p>
+<p>Chỉ tải về nếu bạn biết rõ nguồn gốc. Quét bằng phần mềm diệt virus trước khi mở. Không bật macro nếu không chắc.</p>
+<p><a href="{escape(url)}?tai=1" style="display:inline-block;padding:8px 16px;background:#b42318;color:#fff;
+text-decoration:none;border-radius:6px">Tôi hiểu, tải về</a></p></body></html>"""
+	return Response(
+		body,
+		status=200,
+		mimetype="text/html",
+		headers={
+			"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'none'; frame-ancestors 'none'",
+			"X-Content-Type-Options": "nosniff",
+			"Cache-Control": "private, no-store",
+			"Referrer-Policy": "no-referrer",
+		},
+	)
 
 
 # ---------------------------------------------------------------- chép bù, kéo về
@@ -516,8 +555,7 @@ def chep_bu(dry_run: int | bool = 1, limit: int = 0) -> dict:
 	`bench --site miyano execute omni_crm.kho_tep.tep_lead_deal.chep_bu` (chạy thử), rồi
 	`... --kwargs "{'dry_run': 0}"` (chạy thật, cần bật `tep_bat`). Bỏ qua và giữ trên đĩa: tệp ghi âm của tab
 	Messenger, tệp đang dùng trong tin Messenger/Zalo, tệp dùng chung với tài liệu khác (marketing, nhập dữ liệu...),
-	ảnh đại diện (ô `image`), tệp mất trên đĩa, loại không cho phép, quá 25 MB."""
-	from frappe.core.doctype.file.utils import get_content_hash
+	ảnh đại diện (ô `image`), tệp mất trên đĩa, tệp rỗng hoặc hỏng, quá 25 MB. Không bỏ qua theo loại tệp."""
 
 	groups = _nhom_cho_chep_bu()
 	out = {
@@ -563,7 +601,7 @@ def chep_bu(dry_run: int | bool = 1, limit: int = 0) -> dict:
 				noi_dung = fh.read()
 			kq = chinh_sach.kiem(first.file_name, noi_dung)
 			if not kq.ok:
-				ly_do = "loại tệp không cho phép"
+				ly_do = "tệp rỗng hoặc hỏng"
 		if ly_do:
 			out["bo_qua"][ly_do] = out["bo_qua"].get(ly_do, 0) + 1
 			continue
@@ -573,13 +611,18 @@ def chep_bu(dry_run: int | bool = 1, limit: int = 0) -> dict:
 			continue
 		try:
 			new = _luu_noi_dung(
-				first.attached_to_doctype, first.attached_to_name, first.file_name, noi_dung, kq.loai
+				first.attached_to_doctype,
+				first.attached_to_name,
+				first.file_name,
+				noi_dung,
+				kq.loai,
+				kq.canh_bao,
 			)
 			for r in all_refs:
 				frappe.db.set_value(
 					"File",
 					r.name,
-					{"file_url": new, "content_hash": get_content_hash(noi_dung)},
+					{"file_url": new, "content_hash": None},
 					update_modified=False,
 				)
 			for f in files:
