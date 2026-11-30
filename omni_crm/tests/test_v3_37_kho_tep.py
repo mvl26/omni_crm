@@ -863,7 +863,7 @@ class LuuBaiCase(KhoCase):
 					{
 						"doctype": "Omni Channel",
 						"channel_name": f"{PREFIX}-page",
-						"channel_type": "Meta Messenger",
+						"channel_type": "Meta Lead Ads",
 					}
 				)
 				.insert(ignore_permissions=True)
