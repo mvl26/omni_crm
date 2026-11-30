@@ -171,6 +171,7 @@ ACK_LABELS = {
 	"adjust": "nội dung cần điều chỉnh",
 }  # trường không có ở đây (vd spd_value: khoảng giá trị tiền) thì không xác nhận lại
 ACK_MAX_VALUE = 80
+ACK_MAX_TOTAL = 600  # cả danh sách nhiều mặt hàng (27/11: danh sách 4 mặt hàng từ tệp bị bỏ khỏi tin đọc lại)
 ACK_UNSAFE = re.compile(r"https?://|www\.|[<>{}\[\]|\\`$#@]", re.I)
 # số tiền: không nhắc lại. "1 triệu cái", "5 nghìn hộp" là SỐ LƯỢNG (từ chỉ số đứng trước đơn vị hàng), không phải tiền
 _ITEM_UNIT = r"(?:hộp|cái|chiếc|thùng|bộ|gói|lọ|chai|túi|cuộn|đôi|kg|lít|tấm|vỉ|ống|bịch|cây|tuýp|kiện|can|bao|viên|tờ|tập|hop|cai|chiec|thung|goi|chai|doi)"
@@ -198,8 +199,10 @@ def ack_value(value: str | None) -> str:
 	lạ, không số tiền; không đạt thì trả chuỗi rỗng (bot không nhắc lại phần đó)."""
 	text = " ".join(str(value or "").split()).strip(" .;,")
 	text = ACK_TAIL.sub("", text).strip(" .;,")  # "thứ 3 tuần sau được k em" -> "thứ 3 tuần sau"
-	if not text or len(text) > ACK_MAX_VALUE or ACK_UNSAFE.search(text) or ACK_MONEY.search(text):
+	if not text or len(text) > ACK_MAX_TOTAL or ACK_UNSAFE.search(text) or ACK_MONEY.search(text):
 		return ""
+	if len(text) > ACK_MAX_VALUE and any(len(piece) > ACK_MAX_VALUE for piece in re.split(r"\s*[;,]\s*", text)):
+		return ""  # một câu dài không phải danh sách; danh sách nhiều mặt hàng (mỗi mục ngắn) thì vẫn nhắc lại đủ
 	if ACK_QUESTION.search(text.lower()):  # khách hỏi ngược lại ("giao sớm nhất khi nào"): không phải thông tin để xác nhận
 		return ""
 	try:
@@ -456,6 +459,41 @@ def _write_lines(ctx: RouteContext, lines: list, ack: bool = True) -> None:
 
 
 FILE_ONLY = "(khách gửi tệp)"
+_FILE_MARK = re.compile(r"^\s*(?:\[(?:tệp|file|ảnh|hình ảnh|image)[^\]]*\]|\(khách gửi tệp\))\s*$", re.I)
+
+
+def _typed_with_file(text: str) -> bool:
+	"""Khách có GÕ thêm chữ kèm tệp (không chỉ là dòng giữ chỗ "[Tệp: …]" do kênh sinh ra)."""
+	return bool((text or "").strip()) and not _FILE_MARK.match(text or "")
+
+
+def _merge_file_goods(ctx: RouteContext, st: dict) -> bool:
+	"""Gộp các mặt hàng bước đọc hiểu trích từ tệp vào các dòng hàng đang có. True nếu có đổi."""
+	from omni_crm.script import quote_lines
+	from omni_crm.script.flows import menu
+
+	try:
+		if not menu._understand_on():
+			return False
+		if not (ctx.text or "").strip():
+			ctx.text = FILE_ONLY
+		menu.classify_text(ctx)
+		goods, removed = _goods_of_turn(ctx)
+		if not goods:
+			return False
+		answers = store.as_dict(st.get("answers"))
+		base = _lines_of(st, answers)
+		if all(_file_placeholder(x.get("ten")) for x in base):
+			base = []
+		lines, changed = quote_lines.merge(base, goods, removed)
+		if changed and lines:
+			_write_lines(ctx, lines)
+		return bool(changed and lines)
+	except router.Superseded:
+		raise
+	except Exception as e:
+		frappe.logger("omni").info("omni script: không gộp được mặt hàng từ tệp (%s)", type(e).__name__)
+		return False
 
 
 def _file_readable(ctx: RouteContext) -> bool:
@@ -739,6 +777,17 @@ def on_text(ctx: RouteContext) -> bool:
 		if ctx.attachments:
 			remember_files(ctx)
 		readable = bool(ctx.attachments) and _file_readable(ctx)
+		if ctx.attachments and st.get("branch") == "3b" and field not in (EXTRACT_FROM, "quantity", FILE_FIELD) and not _typed_with_file(text):
+			# khách gửi (lại) tệp trong lúc bot hỏi câu khác (thời gian, hãng thay thế…): cập nhật mặt hàng từ tệp nếu đọc
+			# được, rồi hỏi lại ĐÚNG câu đang dở — không ghi "[Tệp: …]" làm câu trả lời của câu đó
+			if readable:
+				_merge_file_goods(ctx, st)
+			prefix = take_ack(ctx, engine.variables(ctx))
+			if send.send_node(ctx.identity, node.get("code") or "", engine.variables(ctx), prefix=prefix):
+				router._mark(ctx.batch_id)
+				_restore_flow(ctx, st, wrong=cint(st.get("wrong")))
+				state.reset_reask(ctx.identity)
+				return True
 		done = _structured_answer(ctx, st, field, text or FILE_ONLY) if (text and not ctx.attachments) or readable else False
 		if done is None:  # đã ghi phần có và hỏi nốt phần thiếu
 			state.reset_reask(ctx.identity)
@@ -944,9 +993,36 @@ def _readback_on() -> bool:
 	return bool(cint(frappe.conf.get("omni_script_readback") or 0))
 
 
-def quote_summary(answers: dict) -> str:
-	"""Tóm tắt mọi thông tin báo giá đã thu để đọc lại cho khách (thuần; qua cùng bộ lọc với câu xác nhận từng bước)."""
-	return ack_text([(f, answers.get(f)) for f in READBACK_FIELDS if answers.get(f)])
+READBACK_MAX_LINES = 15
+
+
+def quote_summary(answers: dict, lines: list | None = None) -> str:
+	"""Tóm tắt mọi thông tin báo giá đã thu để đọc lại cho khách (thuần; qua cùng bộ lọc với câu xác nhận từng bước).
+	Từ hai mặt hàng trở lên: mỗi mặt hàng một dòng đánh số kèm số lượng, để khách soát từng dòng. Đã có mặt hàng mà
+	không dòng nào nhắc lại được (lọc an toàn) thì vẫn nói rõ là có danh sách, KHÔNG lặng lẽ bỏ qua."""
+	from omni_crm.script import quote_lines
+
+	rows = lines if isinstance(lines, list) and lines else quote_lines.seed(answers.get(EXTRACT_FROM), answers.get("quantity"))
+	rest = ack_text([(f, answers.get(f)) for f in READBACK_FIELDS if answers.get(f) and f not in (EXTRACT_FROM, "quantity")])
+	if len(rows) < 2:
+		head = ack_text([(f, answers.get(f)) for f in (EXTRACT_FROM, "quantity") if answers.get(f)])
+		if not head and answers.get(EXTRACT_FROM):
+			head = _("mặt hàng theo nội dung anh/chị đã gửi")
+		return "; ".join(x for x in (head, rest) if x)
+	shown = []
+	for row in rows[:READBACK_MAX_LINES]:
+		name = ack_value(" ".join(x for x in (row.get("ten"), row.get("quy_cach"), row.get("hang")) if x))
+		amount = ack_value(row.get("sl"))
+		if name:
+			shown.append(f"{len(shown) + 1}. {name}" + (f": {amount}" if amount else ""))
+	if not shown:
+		head = _("{0} mặt hàng theo nội dung anh/chị đã gửi").format(len(rows))
+		return "; ".join(x for x in (head, rest) if x)
+	more = len(rows) - len(shown)
+	if more > 0:
+		shown.append(_("… và {0} mặt hàng nữa theo nội dung anh/chị đã gửi").format(more))
+	body = _("{0} mặt hàng:").format(len(rows)) + "\n" + "\n".join(shown)
+	return body + ("\n" + rest[:1].upper() + rest[1:] if rest else "")
 
 
 def _read_back_quote(ctx: RouteContext) -> bool:
@@ -954,7 +1030,7 @@ def _read_back_quote(ctx: RouteContext) -> bool:
 	st = engine.script_state(ctx)
 	if not _readback_on() or st.get("quote_confirmed"):
 		return False
-	summary = quote_summary(store.as_dict(st.get("answers")))
+	summary = quote_summary(store.as_dict(st.get("answers")), st.get(LINES_KEY))
 	if not summary:
 		return False
 	ctx.state.pop(ACK_KEY, None)  # tin đọc lại đã gồm mọi thứ: không ghép thêm câu xác nhận từng bước

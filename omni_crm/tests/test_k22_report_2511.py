@@ -353,3 +353,50 @@ class TestFileInQuote(Case):
 		self.talk(["#MENU_VATTU", "#BAOGIA_VATTU", self.FILE])
 		self.assertEqual(self.fetched, [])
 		self.assertEqual(self.T[-1].node, "BG_VT_SOLUONG")
+
+
+class TestLongListIsReadBack(Case):  # 27/11: bản đọc lại bỏ mất 4 mặt hàng đọc từ tệp vì chuỗi dài quá 80 ký tự
+	GOODS = [("ỐNG SERUM", 1, "THÙNG"), ("TĂM BÔNG", 30, "GÓI"), ("ỐNG NƯỚC TIỂU VÔ KHUẨN", 1000, "ỐNG"), ("ỐNG NƯỚC TIỂU THƯỜNG", 1000, "ỐNG")]
+
+	def test_summary_lists_every_line_with_its_quantity(self):
+		from omni_crm.script.flows import collect
+
+		lines = [{"ten": t, "hang": "TCBIO", "sl": f"{n} {u}"} for t, n, u in self.GOODS]
+		answers = {"items": "x", "quantity": "y", "need_by": "Trong 1 tuần", "substitute": "Chỉ đúng hãng"}
+		text = collect.quote_summary(answers, lines)
+		for i, (t, n, u) in enumerate(self.GOODS, 1):
+			self.assertIn(f"{i}. {t} TCBIO: {n} {u}", text)
+		self.assertIn("4 mặt hàng", text)
+		self.assertIn("hãng thay thế Chỉ đúng hãng", text.lower().replace("hãng thay thế chỉ đúng hãng", "hãng thay thế Chỉ đúng hãng"))
+
+	def test_long_item_list_is_still_acknowledged(self):
+		from omni_crm.script.flows import collect
+
+		items = "ỐNG SERUM TCBIO, TĂM BÔNG TCBIO, ỐNG NƯỚC TIỂU VÔ KHUẨN TCBIO, ỐNG NƯỚC TIỂU THƯỜNG TCBIO"
+		self.assertGreater(len(items), collect.ACK_MAX_VALUE)
+		self.assertEqual(collect.ack_value(items), items)
+		self.assertEqual(collect.ack_value("a" * 120), "")  # một câu dài không phải danh sách: vẫn không nhắc lại
+
+	def test_items_never_silently_missing_from_read_back(self):
+		from omni_crm.script.flows import collect
+
+		self.assertIn("mặt hàng", collect.quote_summary({"items": "[Tệp: don.docx]", "substitute": "Được"}))
+
+
+class TestFileWhileAnotherQuestionIsPending(TestFileInQuote):
+	def test_file_resent_at_the_delivery_question_is_not_saved_as_the_answer(self):
+		self.talk(["#MENU_VATTU", "#BAOGIA_VATTU", self.FILE])
+		self.assertEqual(self.T[-1].node, "BG_VT_THOIGIAN")
+		again = self.step(self.FILE)
+		answers = again.st.get("answers") or {}
+		self.assertNotIn("need_by", answers, answers)
+		self.assertEqual(again.node, "BG_VT_THOIGIAN", again.nodes)
+		self.assertIn("Găng tay nitrile", answers.get("items") or "")
+
+	def test_read_back_shows_the_lines_from_the_file(self):
+		self.talk(["#MENU_VATTU", "#BAOGIA_VATTU", self.FILE, "#BG_VT_TG_1TUAN", "#BG_VT_TT_DUNGHANG", *CONTACT3])
+		back = self.T[-1]
+		self.assertIn("BG_DOCLAI", back.nodes, [t.nodes for t in self.T])
+		self.assertIn("1. Găng tay nitrile size M: 300 hộp", back.text)
+		self.assertIn("2. Bơm tiêm 5ml: 2000 cái", back.text)
+		self.assertEqual(len(self.tasks), 0)
