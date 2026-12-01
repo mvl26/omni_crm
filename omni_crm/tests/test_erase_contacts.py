@@ -2,6 +2,7 @@
 """V2-02: 'Xóa dữ liệu khách' mở rộng sang Contact (docs/14 mục 6): xóa họ tên/SĐT/email/ghi chú, giữ bản ghi ẩn danh,
 nhớ người đã xóa bằng khóa băm, không động tới đồng nghiệp cùng nhà thầu."""
 
+from datetime import date, timedelta
 from unittest import mock
 
 import frappe
@@ -76,7 +77,9 @@ class TestEraseContacts(IdentityTestCase):
 		# không còn dấu vết họ tên trong cột nào của hàng
 		raw = frappe.db.get_value(CONTACT, name, ["*"], as_dict=True)
 		raw.pop("omni_erased_keys")  # chỉ chứa khóa băm (hex), có thể trùng chữ số ngẫu nhiên
-		dump = " ".join(str(v) for v in raw.values())
+		raw.pop("name")  # "Đã xóa-<băm ngẫu nhiên>" (đã kiểm ở trên), cũng có thể trùng chữ số ngẫu nhiên
+		# Cột ngày giờ (creation, modified ...) do hệ thống ghi: "08:20:18.880192" có "801" mà không phải SĐT
+		dump = " ".join(str(v) for v in raw.values() if not isinstance(v, date | timedelta))
 		self.assertNotIn("Lan", dump.replace("Lanh", ""))
 		self.assertNotIn("801", dump)
 
