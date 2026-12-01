@@ -1096,6 +1096,19 @@ class TestLuuBai(LuuBaiCase):
 		self.set(luu_bai_bat=0)
 		self.assertIsNone(luu_bai.luu_bai(self.item()))
 
+	def test_job_luu_bai_chay_bang_guest(self):
+		"""Job nền luu_bai (sổ enqueue ở test_job_users) chạy được cả bằng Guest, như worker RQ không đăng nhập."""
+		item = self.item(media=self.file().file_url)
+		self.target(item)
+		frappe.set_user("Guest")
+		try:
+			name = luu_bai.luu_bai(item)
+		finally:
+			frappe.set_user("Administrator")
+		self.assertEqual(frappe.db.get_value(luu_bai.ARCHIVE, name, "trang_thai"), luu_bai.DA_LUU)
+		key = frappe.db.get_value(luu_bai.ARCHIVE, name, "object_key")
+		self.assertEqual(self.kho.objects[(kho.LUU_TRU, key)][:4], b"MYE1")
+
 
 class TestChiBaiDaDuyet(LuuBaiCase):
 	"""Sửa ADR 0033 (câu 8): bài nháp không đưa ảnh lên crm-media, duyệt (lên lịch) thì mới đưa."""
