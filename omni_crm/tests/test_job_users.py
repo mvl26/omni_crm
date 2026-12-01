@@ -24,6 +24,8 @@ ENQUEUE_SITES = {
 	"omni_crm/ingest/gateway.py": 1,  # pipeline.worker.process_identity
 	"omni_crm/pipeline/outbound.py": 1,  # pipeline.outbound.send_outbound
 	"omni_crm/bot/analyze.py": 1,  # bot.analyze.analyze_batch
+	# kho_tep.luu_bai.luu_bai (ADR 0037, hook on_update của bài đã đăng; test Guest: test_v3_37_kho_tep::TestLuuBai)
+	"omni_crm/kho_tep/luu_bai.py": 1,
 	"omni_crm/bot/reply.py": 1,  # bot.reply.reply_batch
 	"omni_crm/channels/telephony/callbacks.py": 1,  # channels.telephony.callbacks.process_missed_call
 	"omni_crm/prospect/importer.py": 1,  # prospect.importer.run_job (V2-03; test Guest: test_prospect_import::TestJobAndAccess)

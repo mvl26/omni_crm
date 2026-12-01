@@ -1,0 +1,190 @@
+{
+ "actions": [],
+ "creation": "2026-11-26 15:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "title",
+  "content_item",
+  "campaign",
+  "phien_ban",
+  "col1",
+  "trang_thai",
+  "ly_do",
+  "luu_luc",
+  "so_tep",
+  "so_tep_bo_qua",
+  "sec_tep",
+  "tep",
+  "sec_ky_thuat",
+  "object_key",
+  "kid",
+  "co_json",
+  "dau_van_tay",
+  "loi_gan_nhat",
+  "noi_dung_json"
+ ],
+ "fields": [
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "label": "Tiêu đề bài",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "content_item",
+   "fieldtype": "Link",
+   "label": "Bài đăng",
+   "options": "Omni Content Item",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "campaign",
+   "fieldtype": "Link",
+   "label": "Chiến dịch",
+   "options": "Omni Campaign",
+   "read_only": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "phien_ban",
+   "fieldtype": "Int",
+   "label": "Phiên bản",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "col1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "trang_thai",
+   "fieldtype": "Select",
+   "label": "Trạng thái",
+   "options": "Chờ lưu\nĐã lưu",
+   "default": "Chờ lưu",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "ly_do",
+   "fieldtype": "Data",
+   "label": "Lý do lưu",
+   "read_only": 1
+  },
+  {
+   "fieldname": "luu_luc",
+   "fieldtype": "Datetime",
+   "label": "Lưu lúc",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "so_tep",
+   "fieldtype": "Int",
+   "label": "Số tệp đã lưu",
+   "read_only": 1
+  },
+  {
+   "fieldname": "so_tep_bo_qua",
+   "fieldtype": "Int",
+   "label": "Số tệp bỏ qua",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sec_tep",
+   "fieldtype": "Section Break",
+   "label": "Tệp của bài"
+  },
+  {
+   "fieldname": "tep",
+   "fieldtype": "Table",
+   "label": "Tệp",
+   "options": "Omni Content Archive File",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sec_ky_thuat",
+   "fieldtype": "Section Break",
+   "label": "Kỹ thuật",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "object_key",
+   "fieldtype": "Data",
+   "label": "Khóa object JSON (crm-luu-tru)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "kid",
+   "fieldtype": "Data",
+   "label": "Khóa chủ (kid)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "co_json",
+   "fieldtype": "Int",
+   "label": "Cỡ JSON (byte)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "dau_van_tay",
+   "fieldtype": "Data",
+   "label": "Dấu nội dung bài",
+   "read_only": 1
+  },
+  {
+   "fieldname": "loi_gan_nhat",
+   "fieldtype": "Small Text",
+   "label": "Lỗi gần nhất",
+   "read_only": 1
+  },
+  {
+   "fieldname": "noi_dung_json",
+   "fieldtype": "Long Text",
+   "label": "Bản chụp bài (JSON)",
+   "read_only": 1
+  }
+ ],
+ "autoname": "hash",
+ "title_field": "title",
+ "in_create": 1,
+ "track_changes": 0,
+ "search_fields": "title,content_item",
+ "description": "Bản lưu của bài ĐÃ ĐĂNG (mã hóa MYE1 trên bucket crm-luu-tru). Bấm Mở bản lưu để giải mã và xem. Hệ thống tự ghi, không ai sửa hay xóa.",
+ "permissions": [
+  {
+   "role": "Marketing Manager",
+   "read": 1,
+   "report": 1
+  },
+  {
+   "role": "Marketing User",
+   "read": 1,
+   "report": 1
+  },
+  {
+   "role": "Omni Admin",
+   "read": 1,
+   "report": 1
+  },
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1
+  }
+ ],
+ "modified": "2026-11-26 15:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Omni CRM",
+ "name": "Omni Content Archive",
+ "owner": "Administrator",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}
