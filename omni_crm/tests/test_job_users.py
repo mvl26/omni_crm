@@ -21,12 +21,19 @@ APP = Path(__file__).resolve().parent.parent
 
 # Điểm vào của job -> tệp chứa lời gọi enqueue. Thêm job mới = thêm dòng ở đây và test chạy bằng Guest bên dưới.
 ENQUEUE_SITES = {
-	"omni_crm/ingest/gateway.py": 1,  # pipeline.worker.process_identity
+	# pipeline.worker.process_identity; script.gather.run (bot kịch bản, gom tin: do webhook đẩy ra, test Guest bên dưới)
+	"omni_crm/ingest/gateway.py": 2,
 	"omni_crm/pipeline/outbound.py": 1,  # pipeline.outbound.send_outbound
 	"omni_crm/bot/analyze.py": 1,  # bot.analyze.analyze_batch
 	"omni_crm/bot/reply.py": 1,  # bot.reply.reply_batch
 	"omni_crm/channels/telephony/callbacks.py": 1,  # channels.telephony.callbacks.process_missed_call
 	"omni_crm/prospect/importer.py": 1,  # prospect.importer.run_job (V2-03; test Guest: test_prospect_import::TestJobAndAccess)
+	# Job do người dùng đã đăng nhập hoặc tác vụ theo lịch đẩy ra (không phải webhook), chạy bằng người đó / Administrator:
+	"omni_crm/script/brain.py": 1,  # script.brain.sync_document (doc_event của Omni Script Node)
+	"omni_crm/marketing/kb.py": 1,  # marketing.kb.index_document (người sửa tài liệu Kho tri thức)
+	"omni_crm/marketing/planner.py": 1,  # marketing.planner.run_turn (người chat với trợ lý marketing)
+	"omni_crm/marketing/api.py": 1,  # marketing.scoring.score_item (API, người dùng bấm chấm điểm bài)
+	"omni_crm/marketing/publisher/dispatch.py": 1,  # marketing.publisher.run.publish_target (lịch dispatch_due)
 }
 
 
@@ -51,6 +58,12 @@ class TestJobsRunAsGuest(OutboundTestCase):
 	def test_process_identity_as_guest(self):
 		frappe.set_user("Guest")
 		self.assertIn(worker.process_identity("Zalo OA:khong-co-ai", debounce_seconds=0), ("idle", "done"))
+
+	def test_script_gather_as_guest(self):
+		from omni_crm.script import gather
+
+		frappe.set_user("Guest")
+		self.assertIn(gather.run("Zalo OA:khong-co-ai"), ("idle", "done"))
 
 	def test_bot_jobs_as_guest_do_not_raise_permission_error(self):
 		frappe.set_user("Guest")
