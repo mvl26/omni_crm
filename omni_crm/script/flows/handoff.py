@@ -182,7 +182,7 @@ def _lead_label(lead: str | None) -> str:
 
 def _assign_lead(lead: str, user: str) -> bool:
 	"""Giao cuộc trò chuyện (Lead) cho `user` bằng assign_to của Frappe; đã được giao thì bỏ qua."""
-	from frappe.desk.form import assign_to
+	from omni_crm.utils.frappe_compat import assign_to_add
 
 	if frappe.db.exists(
 		"ToDo",
@@ -191,14 +191,13 @@ def _assign_lead(lead: str, user: str) -> bool:
 		return False
 	try:
 		with flags.omni_bot(), tasks.as_admin():
-			assign_to.add(
+			assign_to_add(
 				{
 					"assign_to": [user],
 					"doctype": LEAD,
 					"name": lead,
 					"description": _("Khách cần gặp nhân viên (bot kịch bản)"),
-				},
-				ignore_permissions=True,
+				}
 			)
 		return True
 	except Exception:
