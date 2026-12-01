@@ -13,6 +13,7 @@ hai bucket `crm-luu-tru` và `crm-files` đã tạo sẵn. Khóa chủ trong tes
 from __future__ import annotations
 
 import base64
+import copy
 import io
 import json
 import os
@@ -335,6 +336,73 @@ def ensure_user(email: str, roles: list[str]) -> None:
 		frappe.db.commit()
 
 
+# Các hook của khối ADR 0037 mà them_hooks_kho_tep.py (spd/docs/40 mục 10) nối vào hooks.py trên máy CRM. Repo cố ý
+# không có khối đó, nên trên CI hay bench mới không có hook nào trong số này. Lịch cron của khối không cần cho test.
+HOOK_KHO_TEP = {
+	"override_doctype_class": {"File": ["omni_crm.kho_tep.tep_file.OmniKhoFile"]},
+	"doc_events": {"Omni Content Item": {"on_update": ["omni_crm.kho_tep.luu_bai.on_item_update"]}},
+	"page_renderer": ["omni_crm.kho_tep.tep_lead_deal.KhoTepRenderer"],
+}
+
+
+def _hook_con_thieu(get_hooks) -> dict:
+	"""Phần của HOOK_KHO_TEP chưa có trong hooks đang nạp (máy đã nối khối thì không thiếu gì)."""
+	thieu = {}
+	for hook, them in HOOK_KHO_TEP.items():
+		co = get_hooks(hook)
+		if isinstance(them, list):
+			con = [p for p in them if p not in (co or [])]
+		else:
+			con = {}
+			for key, val in them.items():
+				dang_co = (co or {}).get(key) or ([] if isinstance(val, list) else {})
+				if isinstance(val, list):
+					moi = [p for p in val if p not in dang_co]
+				else:
+					moi = {ev: [p for p in ps if p not in (dang_co.get(ev) or [])] for ev, ps in val.items()}
+					moi = {ev: ps for ev, ps in moi.items() if ps}
+				if moi:
+					con[key] = moi
+		if con:
+			thieu[hook] = con
+	return thieu
+
+
+def gan_hook_kho_tep(case: FrappeTestCase) -> None:
+	"""Gắn tạm các hook ADR 0037 còn thiếu vào kết quả `frappe.get_hooks` (đường Frappe đọc hook thật: lớp File,
+	doc_events, page_renderer) cho tới hết test; không ghi gì vào hooks.py hay cache hook trên redis."""
+	goc = frappe.get_hooks
+	thieu = _hook_con_thieu(goc)
+	if not thieu:
+		return
+
+	def get_hooks(hook=None, default="_KEEP_DEFAULT_LIST", app_name=None):
+		out = goc(hook, default, app_name)
+		if app_name not in (None, "omni_crm"):
+			return out
+		if hook is None:
+			out = frappe._dict(copy.deepcopy(dict(out)))
+			for name, them in thieu.items():
+				frappe.append_hook(out, name, copy.deepcopy(them))
+			return out
+		if hook not in thieu:
+			return out
+		kieu = dict if isinstance(thieu[hook], dict) else list
+		tam = {hook: copy.deepcopy(out) if isinstance(out, kieu) else kieu()}
+		frappe.append_hook(tam, hook, copy.deepcopy(thieu[hook]))
+		return tam[hook]
+
+	def xoa_cache_hook():
+		frappe.controllers.get(frappe.local.site, {}).pop("File", None)  # lớp File đã nạp
+		frappe.local.doc_events_hooks = None  # frappe.get_doc_hooks() nạp lại
+
+	patcher = mock.patch.object(frappe, "get_hooks", get_hooks)
+	patcher.start()
+	case.addCleanup(xoa_cache_hook)
+	case.addCleanup(patcher.stop)
+	xoa_cache_hook()
+
+
 class KhoCase(FrappeTestCase):
 	"""Cấu hình kho trong thư mục tạm, khóa chủ ngẫu nhiên, kho giả."""
 
@@ -342,6 +410,7 @@ class KhoCase(FrappeTestCase):
 
 	def setUp(self):
 		frappe.set_user("Administrator")
+		gan_hook_kho_tep(self)
 		cleanup()
 		self.dir = tempfile.mkdtemp(prefix="tm337-")
 		self.addCleanup(shutil.rmtree, self.dir, True)
