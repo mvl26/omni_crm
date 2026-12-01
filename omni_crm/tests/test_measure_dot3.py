@@ -91,9 +91,19 @@ class TestMeasureDot3(FrappeTestCase):
 		self.assertEqual(self.quality()["decided"], before["decided"])
 
 	def test_prefix_excludes_test_leads(self):
+		# Chỉ đếm dữ liệu test này tạo: tiền tố riêng có phần ngẫu nhiên, và Lead mang tên riêng (không lấy số
+		# CRM-LEAD-... của bộ đếm). Chạy cả bộ, test khác xóa Lead bằng delete_doc (bộ đếm lùi lại) nhưng để sót nháp
+		# trỏ tới tên cũ; Lead mới nhận lại tên đó thì "thừa hưởng" nháp sót và bị đếm thành 2. Tên Lead viết hoa, tiền
+		# tố viết thường: vẫn kiểm việc so tiền tố không phân biệt hoa thường như trước.
+		prefix = f"md3x{frappe.generate_hash(length=10)}"
+		doc = frappe.get_doc({"doctype": "CRM Lead", "first_name": f"{prefix.upper()} Khach"})
+		doc.flags.ignore_permissions = True
+		with mock.patch("frappe.enqueue"):
+			doc.insert(set_name=f"TEST-{prefix.upper()}")
+		self.lead = doc.name
 		self.draft()
 		with_all = self.quality(())["drafts_created"]
-		without = self.quality(("md3",))["drafts_created"]
+		without = self.quality((prefix,))["drafts_created"]
 		self.assertEqual(with_all - without, 1)
 
 	def test_serious_errors_counts_critical_wrong_with_note_and_auto_wrong(self):
