@@ -23,6 +23,7 @@ from frappe.utils import cint, get_datetime, now_datetime
 from omni_crm.bot import ai_client
 from omni_crm.bot.context import escape_tags, mask_pii
 from omni_crm.bot.prompts.loader import load_prompt, render
+from omni_crm.utils import business_hours as bh
 
 PROMPT_NAME = "script_understand"
 PROMPT_VERSION = "v1"
@@ -163,11 +164,8 @@ def now_line(now=None, hours_text: str = "") -> str:
 
 
 def _hours_text() -> str:
-	try:
-		raw = frappe.get_cached_doc("Omni Settings").get("business_hours")
-		return " ".join(str(raw or "").split())[:200]
-	except Exception:
-		return ""
+	"""Giờ làm việc nguyên văn cho dòng thời gian; đọc qua `utils.business_hours` (nơi duy nhất đọc cài đặt này)."""
+	return bh.hours_text(200)
 
 
 def conversation(identity: str, batch_id: str | None, limit: int = MAX_MESSAGES) -> tuple[list[str], list[str]]:

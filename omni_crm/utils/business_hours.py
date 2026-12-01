@@ -76,6 +76,25 @@ def _holidays() -> frozenset[date]:
 	return parse_holidays(raw)
 
 
+def load_config() -> tuple[dict[int, tuple[time, time]], frozenset[date]]:
+	"""`(giờ làm việc, ngày nghỉ lễ)` đã phân tích từ Omni Settings, đọc một lần; đọc lỗi thì giờ mặc định, không ngày lễ."""
+	try:
+		doc = frappe.get_cached_doc("Omni Settings")
+		raw_hours, raw_holidays = doc.get("business_hours"), doc.get("holidays")
+	except Exception:
+		raw_hours, raw_holidays = None, None
+	return parse_hours(raw_hours), parse_holidays(raw_holidays)
+
+
+def hours_text(limit: int = 200) -> str:
+	"""Giờ làm việc nguyên văn trong Omni Settings (gọn khoảng trắng, tối đa `limit` ký tự) để đưa vào câu lệnh AI; lỗi -> ""."""
+	try:
+		raw = frappe.get_cached_doc("Omni Settings").get("business_hours")
+		return " ".join(str(raw or "").split())[:limit]
+	except Exception:
+		return ""
+
+
 def _window(day: date, hours: dict, holidays: frozenset[date]) -> tuple[time, time] | None:
 	return None if day in holidays else hours.get(day.weekday())
 
