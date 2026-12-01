@@ -237,7 +237,7 @@ class TestWebhookEndToEnd(ZaloTestCase):
 		from types import SimpleNamespace
 
 		frappe.local.request = SimpleNamespace(
-			method="POST", content_length=len(raw), get_data=lambda: raw, headers=headers
+			method="POST", content_length=len(raw), get_data=lambda: raw, headers=headers, host="omni.test"
 		)
 		frappe.local.form_dict = frappe._dict(ch=ch or self.channel.name)
 		frappe.local.response = frappe._dict()
