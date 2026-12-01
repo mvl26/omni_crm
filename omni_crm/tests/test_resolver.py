@@ -308,9 +308,15 @@ class TestDealAndCreate(IdentityTestCase):
 				"external_id": "x@td105.example",
 			}
 		).insert(ignore_permissions=True)
-		with mock.patch("crm.fcrm.doctype.crm_lead.crm_lead.has_gravatar") as gr:
+		# crm 1.73 gọi has_gravatar (đã import vào crm_lead) khi Lead có email; crm bản mới bỏ hẳn gravatar khỏi CRM Lead:
+		# giả cả hai đường (create=True khi crm_lead không còn tên đó), không đường nào được gọi.
+		with (
+			mock.patch("crm.fcrm.doctype.crm_lead.crm_lead.has_gravatar", create=True) as gr,
+			mock.patch("frappe.utils.has_gravatar") as gr_frappe,
+		):
 			name = lead_bridge.create_lead_for_identity(ident.name, {"email": "x@td105.example"})
 		gr.assert_not_called()
+		gr_frappe.assert_not_called()
 		self.assertEqual(
 			frappe.db.get_value("CRM Lead", name, ["email", "omni_email_norm"], as_dict=True),
 			{"email": "x@td105.example", "omni_email_norm": "x@td105.example"},
