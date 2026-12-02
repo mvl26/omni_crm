@@ -177,6 +177,8 @@ def kb_overview() -> dict[str, Any]:
 		"categories": [{**c, "document_count": counts.get(c.name, 0)} for c in cats],
 		"uncategorized": counts.get("", 0),
 		"documents": docs,
+		# Nút xóa tài liệu trên /crm: theo quyền delete của DocType (Marketing Manager, Omni Admin, System Manager)
+		"can_delete": bool(frappe.has_permission(kb.DOCUMENT, "delete")),
 	}
 
 

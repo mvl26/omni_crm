@@ -1,0 +1,67 @@
+diff --git a/frontend/src/pages/marketing/MarketingKB.vue b/frontend/src/pages/marketing/MarketingKB.vue
+--- a/frontend/src/pages/marketing/MarketingKB.vue
++++ b/frontend/src/pages/marketing/MarketingKB.vue
+@@ -78,6 +78,7 @@
+                     </td>
+                     <td class="text-right">
+                       <Button size="sm" variant="ghost" icon="refresh-cw" title="Lập chỉ mục lại" @click="reindex(doc)" />
++                      <Button v-if="canDelete" size="sm" variant="ghost" theme="red" icon="trash-2" title="Xóa tài liệu" @click="askRemove(doc)" />
+                     </td>
+                   </tr>
+                 </tbody>
+@@ -148,6 +149,24 @@
+       </template>
+     </Dialog>
+ 
++    <Dialog v-model="showRemove" :options="{ title: 'Xóa tài liệu' }">
++      <template #body-content>
++        <p class="text-p-base text-ink-gray-8">
++          Xóa tài liệu <b>{{ removing?.title }}</b> khỏi Kho tri thức?
++        </p>
++        <p class="mt-2 text-p-sm text-ink-gray-5">
++          Tệp nguồn và các đoạn đã lập chỉ mục bị xóa theo, không khôi phục được. AI và bot sẽ không còn dùng tài liệu này.
++          Nếu chỉ muốn tạm ngừng dùng, hãy tắt công tắc "Dùng".
++        </p>
++      </template>
++      <template #actions>
++        <div class="flex w-full gap-2">
++          <Button class="flex-1" label="Hủy" @click="showRemove = false" />
++          <Button class="flex-1" variant="solid" theme="red" label="Xóa" :loading="deleting" @click="remove" />
++        </div>
++      </template>
++    </Dialog>
++
+     <Dialog v-model="showCat" :options="{ title: 'Thêm danh mục' }">
+       <template #body-content>
+         <div class="flex flex-col gap-3">
+@@ -201,6 +220,30 @@
+   }
+ }
+ 
++// Xóa tài liệu: chỉ người có quyền xóa (Marketing Manager, Omni Admin, System Manager); hỏi lại trước khi xóa
++const canDelete = computed(() => Boolean(kb.data?.can_delete))
++const showRemove = ref(false)
++const removing = ref(null)
++const deleting = ref(false)
++function askRemove(doc) {
++  removing.value = doc
++  showRemove.value = true
++}
++async function remove() {
++  if (!removing.value) return
++  deleting.value = true
++  try {
++    await call('frappe.client.delete', { doctype: 'Omni KB Document', name: removing.value.name })
++    toast.success('Đã xóa tài liệu')
++    showRemove.value = false
++    kb.reload()
++  } catch (e) {
++    toast.error(errorText(e))
++  } finally {
++    deleting.value = false
++  }
++}
++
+ const showUpload = ref(false)
+ const saving = ref(false)
+ const up = reactive({})
