@@ -6,6 +6,7 @@
  "field_order": [
   "sec_store",
   "enabled",
+  "content_on_s3",
   "endpoint_url",
   "bucket",
   "prefix",
@@ -29,6 +30,13 @@
    "label": "Lưu ảnh bài marketing trên kho S3",
    "default": "0",
    "description": "Bật: ảnh mới chuyển sang MinIO ngay khi lưu bài và bị xoá khỏi đĩa; ảnh cũ chuyển dần mỗi giờ (phút 47). Bấm Kiểm kho ảnh S3 trước khi bật. Tắt: ảnh mới ở lại đĩa như cũ, ảnh đã chuyển vẫn đọc từ MinIO."
+  },
+  {
+   "fieldname": "content_on_s3",
+   "fieldtype": "Check",
+   "label": "Lưu nội dung bài marketing trên kho S3",
+   "default": "0",
+   "description": "Bật: caption, ghi chú điểm, trang đích và chú thích ảnh của bài ghi lên MinIO khi lưu bài; database chỉ giữ chỉ mục (ADR 0036). MinIO ngừng thì không mở, sửa, đăng được bài. Tắt: bài lưu lần tới ghi nội dung về database; bài chưa lưu lại vẫn đọc từ MinIO."
   },
   {
    "fieldname": "endpoint_url",
@@ -84,7 +92,7 @@
   }
  ],
  "issingle": 1,
- "modified": "2026-11-18 14:00:00.000000",
+ "modified": "2026-12-02 15:00:00.000000",
  "modified_by": "Administrator",
  "module": "Omni CRM",
  "name": "Omni Media Storage",

@@ -5,7 +5,7 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import getdate, nowdate
 
-from omni_crm.marketing import rules
+from omni_crm.marketing import rules, s3_content
 
 
 def ensure_campaign_utm(campaign: str) -> str:
@@ -23,6 +23,36 @@ def ensure_campaign_utm(campaign: str) -> str:
 
 
 class OmniContentItem(Document):
+	# ---- ADR 0036: nội dung bài trên kho S3, database chỉ giữ chỉ mục
+	def load_from_db(self):
+		super().load_from_db()
+		s3_content.hydrate(self)
+
+	def before_save(self) -> None:
+		s3_content.before_save(self)
+
+	def db_insert(self, *args, **kwargs) -> None:
+		with s3_content.stripped(self):
+			super().db_insert(*args, **kwargs)
+
+	def db_update(self) -> None:
+		with s3_content.stripped(self):
+			super().db_update()
+
+	def save_version(self) -> None:
+		if not self.get(s3_content.KEY_FIELD):
+			return super().save_version()
+		with s3_content.hidden(self, self._doc_before_save):
+			super().save_version()
+
+	def after_delete(self) -> None:
+		# Frappe chép cả document vào `tabDeleted Document` sau bước này: bỏ phần chữ đã ở kho S3 (object vẫn giữ)
+		if self.get(s3_content.KEY_FIELD):
+			for field in s3_content.CONTENT_FIELDS:
+				self.set(field, None)
+			for row in self.get(s3_content.CHILD_TABLE) or []:
+				row.set(s3_content.CHILD_FIELD, None)
+
 	def before_insert(self) -> None:
 		self.status = rules.I_DRAFT
 		self.approved_by = None
