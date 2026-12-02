@@ -13,7 +13,8 @@ Quyết định kiến trúc: ADR 0028. Khảo sát: `docs/marketing_hub_plan.md
 | `Omni Publish Log` | `target`, `attempt_no`, `outcome` (success / error / dry_run), `http_status`, `started_at`, `finished_at`, `error_type`, `message` |
 | `Omni Campaign` (thêm) | `objective`, `audience`, `key_message`, `landing_page`; trạng thái thêm `Đã hủy`, `Có lỗi`; `utm_campaign` unique, tự sinh `slug-mmyy` khi tạo bài đầu tiên |
 | CRM Lead (thêm) | `omni_content_item` (Bài đăng nguồn), `omni_funnel_stage` |
-| `Omni Media Storage` (Single, ADR 0033) | `enabled` (0), `endpoint_url`, `bucket` (crm-media), `prefix` (omni-content-item/), `region`, `access_key`, `secret_key` (Password), `verify_tls` (1), `ca_bundle` |
+| `Omni Media Storage` (Single, ADR 0033) | `enabled` (0), `endpoint_url`, `bucket` (crm-media), `prefix` (omni-content-item/), `region`, `access_key`, `secret_key` (Password), `verify_tls` (1), `ca_bundle`; `content_on_s3` (0, ADR 0036) |
+| `Omni Content Item` (thêm, ADR 0036) | `content_key`, `content_hash`: con trỏ tới object nội dung của bài trên kho S3 |
 | File (thêm, ADR 0033) | `omni_s3_key`: khóa object của ảnh bài đã chuyển sang kho S3 |
 
 ## Vai trò
@@ -43,6 +44,19 @@ Trang đích luôn chuẩn hóa thành thư mục có `/` cuối, vì nginx bỏ
 - `hub_disabled`: ẩn Marketing Hub.
 - `dry_run`: không gọi API đăng bài. Chưa lưu cấu hình thì coi là bật. `Omni Settings.sandbox_mode` cũng tính.
 - `monthly_ai_budget` (USD/tháng): 0 = tắt mọi lời gọi AI marketing.
+
+## Nội dung bài trên kho S3 (ADR 0036)
+
+- Bật `Omni Media Storage.content_on_s3`: lưu bài thì `caption`, `quality_note`, `landing_page`, `media_items[].alt_text`
+  ghi thành object JSON `omni-content-item/<bài>/content/<giờ>-<hash>.json`; database chỉ giữ chỉ mục (tiêu đề, chiến
+  dịch, trạng thái, điểm, lịch) và `content_key`. Mỗi lần sửa là một object mới; object cũ là lịch sử.
+- MinIO lỗi: không lưu được bài (báo người soạn); không mở được bài; bài đến giờ đăng thử lại sau 1, 5, 15 phút.
+- Mã đọc nội dung phải qua `frappe.get_doc`; đọc cột bằng `frappe.db.get_value` / `get_all` sẽ ra rỗng.
+- Tắt công tắc: bài lưu lần tới ghi nội dung về database; bài chưa lưu lại vẫn đọc từ MinIO.
+- Chuyển bài cũ: `bench --site <site> execute omni_crm.marketing.s3_content.push_all --kwargs "{'dry_run': 0}"`
+  (bỏ `--kwargs` để chỉ đếm).
+- Quay lui: tắt công tắc rồi `bench --site <site> execute omni_crm.marketing.s3_content.pull_back --kwargs "{'dry_run': 0}"`.
+- Đếm: `bench --site <site> execute omni_crm.marketing.s3_content.pending_count`.
 
 ## Kho ảnh S3 (ADR 0033)
 
