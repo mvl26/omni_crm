@@ -20,3 +20,15 @@ content", mỗi lịch demo là một dòng trong ô ngày, bấm vào mở Lead
   commit của người khác), nên KHÔNG đặt tên `NNNN-*.patch` và không áp được lên crm sạch.
 - Áp tay sau 0001/0002, tại `apps/crm`: `git apply <đường dẫn>/demo-calendar.patch`, rồi `build.sh`.
 - Gỡ: `git apply -R <đường dẫn>/demo-calendar.patch`, rồi build lại.
+
+## `export-campaign.patch` (nút "Xuất Excel" ở trang chiến dịch)
+
+Thêm nút **Xuất Excel** vào trang `/crm/marketing/campaigns/<chiến dịch>`: tải tệp `.xlsx` gồm nội dung từng bài, lịch
+đăng, link bài và ảnh nhúng (`omni_crm.marketing.api.export_campaign`, đọc nội dung và ảnh từ kho MinIO, ADR 0036).
+
+- Sửa một tệp: `frontend/src/pages/marketing/MarketingCampaign.vue` (tệp do 0002 tạo). Tạo trên bản của 0002 ngày
+  2026-12-02; để ở `extra/` để không phải gỡ và áp lại 0002 trên máy chủ.
+- Áp tay sau 0002, tại `apps/crm`: `git apply <đường dẫn>/export-campaign.patch`, rồi `build.sh`.
+- Gỡ: `git apply -R <đường dẫn>/export-campaign.patch`, rồi build lại.
+- Chưa build thì vẫn tải được tệp bằng địa chỉ
+  `/api/method/omni_crm.marketing.api.export_campaign?name=<tên chiến dịch>` khi đã đăng nhập.

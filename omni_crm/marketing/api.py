@@ -300,6 +300,20 @@ def campaign_detail(name: str) -> dict[str, Any]:
 
 
 @frappe.whitelist()
+def export_campaign(name: str) -> None:
+	"""Nút "Xuất Excel" của chiến dịch: tải tệp .xlsx gồm nội dung từng bài, lịch đăng, link bài, kèm ảnh. Chỉ đọc."""
+	_require_editor()
+	from omni_crm.marketing import export
+
+	if not name or not frappe.db.exists("Omni Campaign", name):
+		frappe.throw(_("Không tìm thấy chiến dịch"), frappe.DoesNotExistError)
+	data = export.campaign_data(name)
+	frappe.local.response.filename = export.filename(data["campaign"])
+	frappe.local.response.filecontent = export.to_xlsx(data)
+	frappe.local.response.type = "binary"
+
+
+@frappe.whitelist()
 def item_detail(name: str) -> dict[str, Any]:
 	"""Trang bài đăng: nội dung, nền tảng (trạng thái, link theo dõi, link bài), nhật ký đăng."""
 	_require_editor()
