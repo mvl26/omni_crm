@@ -6,6 +6,10 @@ Mỗi dòng một khóa object, đối chiếu object trong bucket (dưới thư
 - Thiếu trên MinIO: File trỏ tới khóa không còn object (ảnh của bài không hiện, đăng bài lỗi "Không tìm thấy ảnh").
 - Mồ côi: object không File nào dùng (tốn chỗ; IT xem rồi xóa bằng `mc rm` nếu chắc chắn không cần).
 
+Object nội dung bài (ADR 0036, `.../content/<...>.json`) đối chiếu với `Omni Content Item.content_key`:
+- Khớp: bản hiện hành của bài. Thiếu trên MinIO: bài trỏ tới object không còn (không mở, không đăng được).
+- Bản nội dung cũ: bản trước của bài, hoặc nội dung của bài đã xóa (lịch sử, không phải rác).
+
 Không có nút sửa hay xóa. Chỉ Omni Admin, System Manager (bảng vai trò của báo cáo, kiểm lại trong `execute`).
 Ảnh xem qua `/omni-media/...` (CRM đọc từ MinIO), không cần đường tới MinIO.
 """
@@ -18,11 +22,11 @@ import frappe
 from frappe import _
 from frappe.utils import flt, get_system_timezone
 
-from omni_crm.marketing import s3_media
+from omni_crm.marketing import s3_content, s3_media
 
 ROLES = ("Omni Admin", "System Manager")
-OK, MISSING, ORPHAN = "Khớp", "Thiếu trên MinIO", "Mồ côi"
-STATUSES = (OK, MISSING, ORPHAN)
+OK, MISSING, ORPHAN, OLD = "Khớp", "Thiếu trên MinIO", "Mồ côi", "Bản nội dung cũ"
+STATUSES = (OK, MISSING, ORPHAN, OLD)
 LIMIT = 10000
 
 
@@ -118,8 +122,54 @@ def _usage(urls: list[str]) -> dict[str, int]:
 	return count
 
 
+def _content_rows(by_key: dict[str, dict]) -> list[dict]:
+	"""Dòng của object nội dung bài (ADR 0036): bản hiện hành, bản cũ, và con trỏ tới object không còn."""
+	pointers = dict(
+		frappe.get_all(
+			s3_media.ITEM,
+			filters={s3_content.KEY_FIELD: ["is", "set"]},
+			fields=[s3_content.KEY_FIELD, "name"],
+			as_list=True,
+		)
+	)
+	keys = sorted({k for k in by_key if s3_content.is_content_key(k)} | set(pointers))
+	names = {pointers.get(k) or _item_of(k) for k in keys} - {None}
+	titles = dict(
+		frappe.get_all(s3_media.ITEM, filters={"name": ["in", list(names)]}, fields=["name", "title"], as_list=True)
+	) if names else {}
+	out = []
+	for key in keys:
+		obj, item = by_key.get(key), pointers.get(key) or _item_of(key)
+		if key in pointers and obj:
+			status, note = OK, _("Nội dung bài (bản hiện hành)")
+		elif key in pointers:
+			status, note = MISSING, _("Bài không mở được và không đăng được")
+		elif item in titles:
+			status, note = OLD, _("Bản trước của bài (lịch sử sửa)")
+		else:
+			status, note, item = OLD, _("Bài {0} đã xóa; nội dung giữ lại").format(item or "?"), None
+		out.append(
+			{
+				"status": status,
+				"content_item": item,
+				"title": titles.get(item) if item else None,
+				"file": None,
+				"file_name": None,
+				"used": 0,
+				"view_url": None,
+				"size_kb": flt(obj["size"] / 1024, 1) if obj else None,
+				"modified": _local_time(obj.get("modified")) if obj else None,
+				"key": key,
+				"note": note,
+			}
+		)
+	return out
+
+
 def build_rows(objects: list[dict]) -> list[dict]:
 	by_key = {o["key"]: o for o in objects}
+	content_rows = _content_rows(by_key)
+	by_key = {k: o for k, o in by_key.items() if not s3_content.is_content_key(k)}
 	files = _files_by_key()
 	keys = sorted(set(by_key) | set(files))
 	urls = [f.file_url for rows in files.values() for f in rows if f.file_url]
@@ -173,7 +223,8 @@ def build_rows(objects: list[dict]) -> list[dict]:
 				"note": "; ".join(notes),
 			}
 		)
-	order = {s: i for i, s in enumerate((MISSING, ORPHAN, OK))}
+	out += content_rows
+	order = {s: i for i, s in enumerate((MISSING, ORPHAN, OK, OLD))}
 	out.sort(key=lambda r: (order[r["status"]], r["content_item"] or "", r["key"]))
 	return out
 
@@ -197,6 +248,13 @@ def report_summary(rows: list[dict], objects: list[dict]) -> list[dict]:
 			"label": _(ORPHAN),
 			"datatype": "Int",
 			"indicator": "Orange" if counts[ORPHAN] else "Green",
+		},
+		{"value": counts[OLD], "label": _(OLD), "datatype": "Int", "indicator": "Gray"},
+		{
+			"value": s3_content.pending_count()["in_db"] if s3_content.enabled() else 0,
+			"label": _("Bài còn nội dung trong database"),
+			"datatype": "Int",
+			"indicator": "Orange" if s3_content.enabled() and s3_content.pending_count()["in_db"] else "Green",
 		},
 		{
 			"value": pending["on_disk"],

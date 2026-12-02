@@ -5,7 +5,7 @@ frappe.query_reports["Kho ảnh MinIO"] = {
 			fieldname: "status",
 			label: __("Trạng thái"),
 			fieldtype: "Select",
-			options: "\nKhớp\nThiếu trên MinIO\nMồ côi",
+			options: "\nKhớp\nThiếu trên MinIO\nMồ côi\nBản nội dung cũ",
 		},
 		{
 			fieldname: "content_item",
@@ -22,7 +22,7 @@ frappe.query_reports["Kho ảnh MinIO"] = {
 		}
 		const out = default_formatter(value, row, column, data);
 		if (column.fieldname === "status" && data) {
-			const color = { "Khớp": "green", "Thiếu trên MinIO": "red", "Mồ côi": "orange" }[data.status];
+			const color = { "Khớp": "green", "Thiếu trên MinIO": "red", "Mồ côi": "orange", "Bản nội dung cũ": "gray" }[data.status];
 			return color ? `<span class="indicator-pill ${color}">${out}</span>` : out;
 		}
 		return out;
