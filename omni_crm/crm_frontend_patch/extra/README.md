@@ -21,9 +21,9 @@ content", mỗi lịch demo là một dòng trong ô ngày, bấm vào mở Lead
 - Áp tay sau 0001/0002, tại `apps/crm`: `git apply <đường dẫn>/demo-calendar.patch`, rồi `build.sh`.
 - Gỡ: `git apply -R <đường dẫn>/demo-calendar.patch`, rồi build lại.
 
-## `export-campaign.patch` (nút "Xuất Excel" ở trang chiến dịch)
+## `export-campaign.patch` (nút "Xuất Excel" và "Xuất Word" ở trang chiến dịch)
 
-Thêm nút **Xuất Excel** vào trang `/crm/marketing/campaigns/<chiến dịch>`: tải tệp `.xlsx` gồm nội dung từng bài, lịch
+Thêm nút **Xuất Excel** và **Xuất Word** vào trang `/crm/marketing/campaigns/<chiến dịch>`: tải tệp `.xlsx` / `.docx` gồm nội dung từng bài, lịch
 đăng, link bài và ảnh nhúng (`omni_crm.marketing.api.export_campaign`, đọc nội dung và ảnh từ kho MinIO, ADR 0036).
 
 - Sửa một tệp: `frontend/src/pages/marketing/MarketingCampaign.vue` (tệp do 0002 tạo). Tạo trên bản của 0002 ngày
@@ -31,4 +31,4 @@ Thêm nút **Xuất Excel** vào trang `/crm/marketing/campaigns/<chiến dịch
 - Áp tay sau 0002, tại `apps/crm`: `git apply <đường dẫn>/export-campaign.patch`, rồi `build.sh`.
 - Gỡ: `git apply -R <đường dẫn>/export-campaign.patch`, rồi build lại.
 - Chưa build thì vẫn tải được tệp bằng địa chỉ
-  `/api/method/omni_crm.marketing.api.export_campaign?name=<tên chiến dịch>` khi đã đăng nhập.
+  `/api/method/omni_crm.marketing.api.export_campaign?name=<tên chiến dịch>&fmt=xlsx` (hoặc `fmt=docx`) khi đã đăng nhập.

@@ -58,12 +58,14 @@ Trang đích luôn chuẩn hóa thành thư mục có `/` cuối, vì nginx bỏ
 - Quay lui: tắt công tắc rồi `bench --site <site> execute omni_crm.marketing.s3_content.pull_back --kwargs "{'dry_run': 0}"`.
 - Đếm: `bench --site <site> execute omni_crm.marketing.s3_content.pending_count`.
 
-## Xuất chiến dịch ra Excel
+## Xuất chiến dịch ra Excel hoặc Word
 
-- Nút **Xuất Excel** ở trang chiến dịch trên `/crm` (bản vá `crm_frontend_patch/extra/export-campaign.patch`), hoặc địa
-  chỉ `/api/method/omni_crm.marketing.api.export_campaign?name=<tên chiến dịch>`. Quyền: như các trang Marketing Hub.
+- Nút **Xuất Excel** / **Xuất Word** ở trang chiến dịch trên `/crm` (bản vá `crm_frontend_patch/extra/export-campaign.patch`), hoặc địa
+  chỉ `/api/method/omni_crm.marketing.api.export_campaign?name=<tên chiến dịch>&fmt=xlsx|docx`. Quyền: như các trang Marketing Hub.
 - Tệp 2 trang: "Chien dich" (thông tin chung) và "Bai dang" (mỗi bài một dòng: tiêu đề, trạng thái, kênh và lịch đăng,
   caption, trang đích, link bài đã đăng, liên kết tệp; tối đa 4 ảnh nhúng dạng thu nhỏ). `marketing/export.py`.
+- Tệp Word (`python-docx`, khai báo trong `pyproject.toml`): bảng thông tin chiến dịch, rồi mỗi bài một mục gồm trạng
+  thái, lịch đăng, caption, liên kết và tối đa 10 ảnh rộng 12 cm.
 - Nội dung và ảnh đọc từ MinIO: MinIO ngừng thì báo lỗi, không xuất tệp thiếu nội dung; riêng ảnh không đọc được thì
   ô ghi "(không tải được ảnh)". Video và PDF chỉ có liên kết.
 

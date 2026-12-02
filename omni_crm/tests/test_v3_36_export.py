@@ -109,3 +109,48 @@ class TestExportApi(ExportCase):
 				api.export_campaign(campaign)
 		finally:
 			frappe.set_user("Administrator")
+
+
+class TestWord(ExportCase):
+	def word(self, campaign: str):
+		from docx import Document
+
+		return Document(io.BytesIO(export.to_docx(export.campaign_data(campaign))))
+
+	def text(self, doc) -> str:
+		cells = [c.text for t in doc.tables for r in t.rows for c in r.cells]
+		return "\n".join([p.text for p in doc.paragraphs] + cells)
+
+	def test_content_and_images(self):
+		name = self.offloaded_item(extra=1)
+		self.target(name, "Đã lên lịch")
+		campaign = self.campaign_of(name)
+		doc = self.word(campaign)
+		text = self.text(doc)
+		self.assertIn(frappe.db.get_value("Omni Campaign", campaign, "campaign_name"), text)
+		self.assertIn("1. Bài thử ảnh", text)
+		self.assertIn(CAPTION, text)
+		self.assertIn("Đã lên lịch", text)
+		self.assertIn("/omni-media/", text)
+		self.assertEqual(len(doc.inline_shapes), 2)
+
+	def test_missing_image_and_no_image(self):
+		name = self.offloaded_item()
+		for key in [k for k in self.s3.objects if not s3_content.is_content_key(k)]:
+			del self.s3.objects[key]
+		doc = self.word(self.campaign_of(name))
+		self.assertEqual(len(doc.inline_shapes), 0)
+		self.assertIn("không tải được ảnh", self.text(doc))
+		self.assertIn(CAPTION, self.text(doc))
+
+	def test_api_formats(self):
+		name = self.item()
+		campaign = self.campaign_of(name)
+		api.export_campaign(campaign, fmt="docx")
+		res = frappe.local.response
+		self.assertTrue(res.filename.endswith(".docx"))
+		self.assertEqual(res.filecontent[:2], b"PK")
+		api.export_campaign(campaign)
+		self.assertTrue(frappe.local.response.filename.endswith(".xlsx"))
+		with self.assertRaises(frappe.ValidationError):
+			api.export_campaign(campaign, fmt="pdf")
