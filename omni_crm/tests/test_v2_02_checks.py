@@ -138,6 +138,17 @@ EXPECTED_WHITELISTED = {
 		"forward_targets",  # ADR 0027 đợt 2: chỉ đọc, Lead Messenger người dùng được sửa
 		"forward",  # ADR 0027 đợt 2: 1 tin Page đã gửi tới MỘT Lead khác/lần, qua mọi guard của Lead nhận
 	},  # ADR 0023: tab Messenger, 1 Lead/1 khách mỗi lần gửi
+	# ADR 0038: tab Bình luận và trang theo bài; mỗi lần ghi chạm MỘT bình luận của MỘT khách, qua guard của tin ra
+	"api/facebook_comment.py": {
+		"tab_state",
+		"get_comments",
+		"reply",
+		"private_reply",
+		"set_hidden",
+		"list_posts",  # chỉ đọc, quản lý
+		"get_post",  # chỉ đọc, quản lý
+		"reload_post",  # đọc lại bài và bình luận từ Meta, quản lý; không gửi gì
+	},
 	# ADR 0028: nút Connect Facebook Page, chỉ Omni Admin; không gửi tin, không trả dữ liệu khách hay token
 	"api/meta_connect.py": {"start", "callback", "pages", "subscribe"},
 	"identity/duplicates.py": {"dismiss", "merge"},
