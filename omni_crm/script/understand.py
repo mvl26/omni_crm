@@ -316,6 +316,23 @@ def _squash(value: object) -> str:
 	return "".join(c for c in text if unicodedata.category(c) != "Mn")
 
 
+_PHONE = re.compile(r"(?<!\d)(?:\+?84|0)(?:[\s.\-]?\d){9,10}(?!\d)")
+_PLACE = re.compile(
+	r"(?<![\wÀ-ỹ])(?:địa chỉ|đ/c|số nhà|ấp|xã|phường|quận|huyện|tỉnh|thôn|xóm|tổ|ngõ|ngách|hẻm|thị trấn|thành phố|tp)(?![\wÀ-ỹ])",
+	re.I,
+)
+
+
+def looks_like_contact(name: str | None) -> bool:
+	"""Chuỗi là số điện thoại hoặc địa chỉ (khách gửi nơi nhận hàng) chứ không phải tên mặt hàng — thuần (K23)."""
+	text = " ".join(str(name or "").split())
+	if not text:
+		return False
+	if _PHONE.search(text):
+		return True
+	return len(set(m.group(0).lower() for m in _PLACE.finditer(text))) >= 2 or bool(re.match(r"\s*(?:địa chỉ|đ/c)\b", text, re.I))
+
+
 def clean(raw: dict | None, said: str) -> dict:
 	"""Bản đọc hiểu đã kiểm bằng code (thuần). `said` = mọi lời khách đã viết (lượt này + lịch sử): tên hàng, hãng, đơn vị,
 	quy cách phải là nguyên văn một đoạn trong đó, không thì bỏ mặt hàng ấy. Mã lạ → KHONG_RO / CHUA_RO."""
@@ -336,7 +353,7 @@ def clean(raw: dict | None, said: str) -> dict:
 	goods = []
 	for g in slots.get("mat_hang") or []:
 		name = " ".join(str((g or {}).get("ten") or "").split()) if isinstance(g, dict) else ""
-		if name and _squash(name) in source:
+		if name and _squash(name) in source and not looks_like_contact(name):
 			item = {"ten": name}
 			qty = g.get("so_luong")
 			if isinstance(qty, int | float) and not isinstance(qty, bool) and re.search(rf"(?<!\d){int(qty)}(?!\d)", re.sub(r"[.,](?=\d{{3}})", "", said)):
