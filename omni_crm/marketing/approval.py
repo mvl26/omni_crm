@@ -4,6 +4,7 @@
 - Duyệt: Chờ duyệt -> Đã lên lịch, chỉ Marketing Manager, điểm >= ngưỡng, có >= 1 nền tảng, giờ đăng chưa quá cửa sổ
   đăng muộn. Mọi nền tảng -> Đã lên lịch, sinh idempotency_key và tracking_url. Thiết lập tắt "Bắt buộc duyệt" thì
   Marketing User cũng duyệt được và duyệt thẳng từ Nháp (vẫn cần điểm và nền tảng).
+- Duyệt bài đầu tiên: chiến dịch đang Nháp tự sang Đang chạy (trạng thái khác giữ nguyên).
 - Hủy: nền tảng chưa đăng -> Đã hủy; bài theo trạng thái tổng hợp.
 """
 
@@ -19,6 +20,8 @@ from omni_crm.marketing import settings as mk_settings
 ITEM = "Omni Content Item"
 TARGET = "Omni Content Target"
 CAMPAIGN = "Omni Campaign"
+CAMPAIGN_DRAFT = "Nháp"
+CAMPAIGN_RUNNING = "Đang chạy"
 PLACEHOLDER = "[cần bổ sung]"
 NEED_IMAGE = {"fb_photo": 1, "fb_multi_photo": 2, "zalo_article": 1, "zalo_video": 1, "zalo_pdf_link": 1}
 # Định dạng cần tệp đăng kèm (ADR 0035): ô của bài phải có tệp trước khi duyệt
@@ -146,7 +149,14 @@ def approve(item: str) -> str:
 			last_error="",
 		)
 	_set_item_status(doc, rules.I_SCHEDULED, approved_by=frappe.session.user, approved_at=now_datetime())
+	_start_campaign(campaign)
 	return doc.status
+
+
+def _start_campaign(campaign) -> None:
+	"""Chiến dịch còn Nháp thì sang Đang chạy khi có bài được duyệt; trạng thái khác (Tạm dừng...) giữ nguyên."""
+	if campaign.status == CAMPAIGN_DRAFT:
+		frappe.db.set_value(CAMPAIGN, campaign.name, "status", CAMPAIGN_RUNNING)
 
 
 def cancel(item: str) -> str:

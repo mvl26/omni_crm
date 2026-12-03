@@ -17,6 +17,10 @@ Quyết định kiến trúc: ADR 0028. Khảo sát: `docs/marketing_hub_plan.md
 | `Omni Content Item` (thêm, ADR 0036) | `content_key`, `content_hash`: con trỏ tới object nội dung của bài trên kho S3 |
 | File (thêm, ADR 0033) | `omni_s3_key`: khóa object của ảnh bài đã chuyển sang kho S3 |
 
+Trạng thái chiến dịch (03/12/2026): chiến dịch do AI lập tạo ở Nháp. Khi một bài của chiến dịch được duyệt
+(`approval.approve`), chiến dịch đang Nháp tự sang Đang chạy; trạng thái khác (Tạm dừng, Kết thúc, Đã hủy, Có lỗi) giữ
+nguyên. Chưa có bước tự chuyển sang Kết thúc: người dùng đổi tay.
+
 ## Vai trò
 
 | Vai trò | Được làm |
