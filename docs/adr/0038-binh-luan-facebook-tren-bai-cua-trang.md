@@ -116,7 +116,8 @@ A1, B1, C1, D1, E1; D2 đủ ba chế độ, D3 bot tự gửi (mục "Người 
 3. **Trường mới trên `Omni Inbound Message`:**
    - `fb_post` (Link `Omni Facebook Post`);
    - `fb_comment_state` (Select: Hiện / Đã ẩn / Khách đã gỡ) và `fb_comment_state_at`;
-   - `fb_private_reply_at`, `fb_private_reply_by`.
+   - `fb_comment_edited_at` (khách sửa bình luận);
+   - `fb_private_reply` (Link tin nhắn riêng đã xếp, người gửi là `sent_by` của tin đó) và `fb_private_reply_at`.
 
    `reply_to_mid` dùng lại cho `parent_id` khi bình luận trả lời một bình luận khác.
 4. **Trường mới trên `Omni Outbound Message`:** `message_kind` thêm "Trả lời bình luận" và "Nhắn riêng";
@@ -167,6 +168,28 @@ A1, B1, C1, D1, E1; D2 đủ ba chế độ, D3 bot tự gửi (mục "Người 
 - Trước khi được duyệt: Meta chỉ gửi bình luận của người có vai trò trên app (tester) và có thể không gửi `from`. Video
   đợt 2 quay bằng tài khoản tester, như đợt 1.
 - Khi dùng AI soạn trả lời bình luận, hồ sơ đợt 2 khai Anthropic như đợt 1 (Data Handling, chính sách quyền riêng tư).
-- Danh sách loại kênh viết cứng phải thêm "Facebook Comment": `DEFAULT_SOURCE_MAP`, `_DEFAULT_NAME_RE`,
-  `communication_type_for`, `CHANNEL_MAX_CHARS`, `care_log.CHANNELS`, `monitoring/alerts.py`, `api/customer.py`.
+- Danh sách loại kênh viết cứng đã thêm "Facebook Comment": `DEFAULT_SOURCE_MAP`, `_DEFAULT_NAME_RE`,
+  `communication_type_for` ("Chat", không hiện ở Hoạt động), `CHANNEL_MAX_CHARS` (600 ký tự), `auto_send.AUTO_CHANNELS`.
+  `care_log.CHANNELS`, `monitoring/alerts.py`, `api/customer.py` chỉ có nhánh riêng cho Zalo nên không cần sửa (bình luận
+  vào nhãn "Khác" của phiên chăm sóc).
 - Mọi `frappe.enqueue` mới được đăng ký ở `tests/test_job_users.py` và có test chạy bằng Guest (ADR 0006).
+
+## Triển khai (03/12/2026, nhánh `feat/binh-luan-facebook`)
+
+- Nhận: `intake_files/mapper.py` (`_comment`, `comment_action_of`), `intake_files/runner.py` (`ingest_comment`),
+  `channels/facebook_comment/comments.py` (lưu, sửa/ẩn/hiện/gỡ, bình luận đích, nhắn riêng).
+- Gửi: `channels/facebook_comment/adapter.py`, `client.py` (lỗi thiếu quyền nói rõ quyền nào). `queue_outbound` điền
+  bình luận đích và loại tin (`_comment_target`), `extra_fields` / `_extras_of` mang `message_kind`.
+- Bài: `channels/facebook_comment/posts.py` (job `fetch_post`, nút **Tải lại** nạp bình luận webhook chưa đưa về, gắn
+  `nap_lai` để bot không tự trả lời).
+- Bot: `reply.is_comment_batch` (bỏ bot kịch bản, công tắc riêng, khối `<kenh_binh_luan_cong_khai>` trong lời nhắn cho
+  AI), `auto_send._common_checks` (Auto của bình luận), D3 ở `channels/facebook_comment/private_reply.py` (gọi sau phân
+  tích, hoặc sau lượt khi bot phân tích tắt).
+- API: `api/facebook_comment.py`. Giao diện: `crm_frontend_patch/0003-binh-luan-facebook.patch` (tab **Bình luận**,
+  trang `/crm/binh-luan`); `apply.sh` kiểm các patch theo chuỗi vì 0003 sửa cùng tệp với 0001 và 0002.
+- Connect Page: `FIELD_SCOPES` (`leadgen` cần `leads_retrieval`, `feed` cần `pages_read_user_content`).
+- Kiểm: `tests/test_facebook_comment.py` (32 test), vitest `facebookComment.test.js` (10 test).
+- Còn lại trước khi bật trên yhct: Meta duyệt quyền đợt 2 (`pages_read_engagement`, `pages_read_user_content`,
+  `pages_manage_engagement`); bấm Connect Page bằng cấu hình Login có các quyền đó để đăng ký `feed`; tạo lại token
+  System User; triển khai miyano-intake có kind `facebook_comment` và thêm vào `omni_intake_kinds`; tạo kênh
+  "Facebook Comment" rồi mới bật `fb_comment_enabled` (bot và nhắn riêng tự động bật sau, từng bước).
