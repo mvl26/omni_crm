@@ -229,3 +229,8 @@ def post_batch_hooks(batch_id: str, lead: str | None) -> None:
 		if not analyze.enqueue_analyze(batch_id, lead):
 			scoring.on_batch_done(batch_id, lead)  # không qua bot (cuộc gọi, bot tắt): chấm điểm ngay (D2-06)
 			reply.enqueue_reply(batch_id, lead)  # bot phân tích tắt: soạn trả lời ngầm thẳng từ đây (D2-07)
+			# ADR 0038 D3: nhắn riêng chỉ theo lời khách khi không có bot phân tích (tự bắt lỗi)
+			if flags.fb_comment_private_reply_mode() == "Auto":
+				from omni_crm.channels.facebook_comment import private_reply
+
+				private_reply.on_batch(batch_id, lead)
