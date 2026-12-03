@@ -189,7 +189,16 @@ A1, B1, C1, D1, E1; D2 đủ ba chế độ, D3 bot tự gửi (mục "Người 
   trang `/crm/binh-luan`); `apply.sh` kiểm các patch theo chuỗi vì 0003 sửa cùng tệp với 0001 và 0002.
 - Connect Page: `FIELD_SCOPES` (`leadgen` cần `leads_retrieval`, `feed` cần `pages_read_user_content`).
 - Kiểm: `tests/test_facebook_comment.py` (32 test), vitest `facebookComment.test.js` (10 test).
-- Còn lại trước khi bật trên yhct: Meta duyệt quyền đợt 2 (`pages_read_engagement`, `pages_read_user_content`,
-  `pages_manage_engagement`); bấm Connect Page bằng cấu hình Login có các quyền đó để đăng ký `feed`; tạo lại token
-  System User; triển khai miyano-intake có kind `facebook_comment` và thêm vào `omni_intake_kinds`; tạo kênh
-  "Facebook Comment" rồi mới bật `fb_comment_enabled` (bot và nhắn riêng tự động bật sau, từng bước).
+- Thứ tự đưa lên yhct (video đợt 2 phải quay trên yhct nên tính năng chạy ở mức thử TRƯỚC khi nộp đợt 2):
+  1. Hồ sơ App Review đợt 1 có kết quả. Trong lúc đợt 1 đang xét không triển khai, không sửa Webhooks, cấu hình
+     Login đang dùng hay trang chính sách.
+  2. Triển khai omni_crm và miyano-intake (`deploy/yhct`) lên yhct; gói lấy từ bản chụp máy chủ mới; mọi công tắc tắt.
+  3. Tạo lại token System User có thêm `pages_read_engagement`, `pages_read_user_content`, `pages_manage_engagement`
+     (Standard Access đủ cho Page của Miyano và tài khoản có vai trò trong app, cần thử); Webhooks của app tích `feed`;
+     chính sách quyền riêng tư thêm mục bình luận.
+  4. Kênh messenger-mvl dùng cấu hình Login 7 quyền (3 quyền đợt 1, 3 quyền đợt 2, `business_management`), Connect
+     Page để đăng ký `feed`; thêm `facebook_comment` vào `omni_intake_kinds`; tạo kênh "Facebook Comment"; bật
+     `fb_comment_enabled` với bot Draft, nhắn riêng Manual.
+  5. Quay video, nộp đợt 2.
+  6. Meta duyệt đợt 2 thì bình luận của người không có vai trò trong app mới vào CRM; khi đó mới bật bot Auto và nhắn
+     riêng tự động, từng bước.
