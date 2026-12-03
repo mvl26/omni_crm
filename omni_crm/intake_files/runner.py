@@ -5,7 +5,8 @@ Cấu hình qua site_config (hạ tầng, không thêm trường vào DocType):
 - `omni_intake_channels` (tùy chọn): {"Telephony": "<Omni Channel>", "Web Form": "..."}. Vắng thì dùng kênh DUY NHẤT
   đang bật của loại đó; không có hoặc có nhiều hơn một thì file giữ nguyên trong inbox (không đoán).
 - `omni_intake_kinds` (tùy chọn): danh sách loại cần nạp, mặc định `["email"]`; các giá trị: `email` (thư mục `gmail`),
-  `call` (`voice`), `web_form` (`web_form`), `messenger` (`messenger`). Thư mục không nằm trong danh sách thì không đọc, không đụng.
+  `call` (`voice`), `web_form` (`web_form`), `messenger` (`messenger`), `facebook_comment` (`facebook_comment`). Thư mục
+  không nằm trong danh sách thì không đọc, không đụng.
 - Email không cần khai: thư vào Email Account có `email_id` trùng hộp thư của file (`source.account`).
 
 Nếu người dùng chạy bench KHÔNG có quyền ghi vào spool (chỉ đọc), file không bị di chuyển: tiến trình ghi dấu "đã xử lý"
@@ -18,6 +19,8 @@ file hỏng sang `dead_crm/` kèm tệp `.loi.txt`; loại tin CRM chưa hỗ tr
 Messenger (ADR 0022): tin của Page khác `meta_page_id` của kênh bị bỏ; echo của chính tin CRM đã gửi (`app_id` = `meta_app_id`)
 bị bỏ; đính kèm được chép vào File riêng tư trước khi lưu tin. Tin cũ đã bị cất/ghi dấu trước khi có kênh: nạp bù bằng
 `backfill` (bỏ qua dấu Redis và cửa sổ ngày, an toàn nhờ chống trùng).
+Bình luận Facebook (ADR 0038): thêm công tắc `Omni Settings.fb_comment_enabled`; tắt thì file giữ nguyên trong inbox.
+Sửa/ẩn/hiện/gỡ cập nhật bình luận đã có; câu Trang trả lời gắn vào khách của bình luận cha.
 Chạy lại an toàn: chống trùng bằng `dedupe_key` của cổng (cùng khóa với đường trực tiếp).
 
 Hai nơi gọi `run`: cron mỗi phút (lưới an toàn) và `kick` do tiến trình `watcher` đẩy ngay khi thấy file mới. Mỗi lúc chỉ
@@ -44,7 +47,13 @@ from omni_crm.ingest import gateway
 from omni_crm.intake_files import attachments, mapper
 from omni_crm.pipeline.retry import is_transient, redact
 
-KIND_DIRS = {"email": "gmail", "call": "voice", "web_form": "web_form", "messenger": "messenger"}
+KIND_DIRS = {
+	"email": "gmail",
+	"call": "voice",
+	"web_form": "web_form",
+	"messenger": "messenger",
+	"facebook_comment": "facebook_comment",  # ADR 0038
+}
 DEFAULT_KINDS = ("email",)
 DEFAULT_DAYS = 3
 DONE_TTL = 14 * 86400
@@ -183,6 +192,8 @@ def ingest_envelope(env: Any) -> str:
 		names = [gateway.save_inbound(e) for e in events]
 	elif mapped.channel_type == mapper.MESSENGER:
 		return ingest_messenger(env, mapped, channel)
+	elif mapped.channel_type == mapper.FB_COMMENT:
+		return ingest_comment(env, mapped, channel)
 	else:
 		mapped = mapper.with_channel(env, mapped, channel)
 		if mapped.skip:
@@ -218,6 +229,33 @@ def ingest_messenger(env: dict, mapped: mapper.Mapped, channel: str) -> str:
 	if reply_to:  # ADR 0027: khách (hoặc Page) trả lời một tin cụ thể
 		frappe.db.set_value("Omni Inbound Message", name, "reply_to_mid", reply_to, update_modified=False)
 	return "moi"
+
+
+def ingest_comment(env: dict, mapped: mapper.Mapped, channel: str) -> str:
+	"""Một sự kiện bình luận (ADR 0038): lọc Page, bình luận mới qua cổng, hành động cập nhật bình luận đã có."""
+	from omni_crm import flags
+	from omni_crm.channels.facebook_comment import comments
+
+	if not flags.fb_comment_enabled():
+		return "thieu_kenh"  # công tắc tắt: giữ file trong inbox, bật lên thì nạp
+	channel_doc = frappe.get_cached_doc("Omni Channel", channel)
+	page = str((env.get("source") or {}).get("account") or "")
+	own_page = str(channel_doc.get("meta_page_id") or "").strip()
+	if own_page and page and page != own_page:
+		return "bo_qua"
+	if mapped.comment_action:
+		value = mapper.comment_value(env)
+		return comments.apply_action(
+			channel,
+			mapped.comment_action,
+			str(value.get("comment_id") or ""),
+			(env.get("content") or {}).get("text"),
+			mapper._dt(env.get("occurred_at")) or mapper._dt(env.get("received_at")),
+		)
+	mapped = mapper.with_channel(env, mapped, channel)
+	if mapped.skip or mapped.event is None:
+		return "bo_qua"
+	return comments.save(channel, mapped.event)
 
 
 def ingest_reaction(env: dict, channel: str) -> str:

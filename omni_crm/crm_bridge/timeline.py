@@ -27,6 +27,7 @@ COMMUNICATION = "Communication"
 EMAIL = "Email"
 ZALO = "Zalo OA"
 MESSENGER = "Meta Messenger"
+FB_COMMENT = "Facebook Comment"
 # Sự kiện có nội dung hội thoại để hiện trên dòng thời gian (follow/unfollow/user_info... không hiện).
 TIMELINE_EVENTS = {"message", "oa_echo", "form_lead"}
 SUBJECT_LEN = 80
@@ -142,6 +143,8 @@ def communication_type_for(channel_type: str | None) -> str:
 		return "Chat"
 	if channel_type == MESSENGER and not flags.messenger_in_activity_enabled():
 		return "Chat"  # ADR 0023: tin Messenger ở tab Messenger và Hộp thư
+	if channel_type == FB_COMMENT:
+		return "Chat"  # ADR 0038: bình luận ở tab Bình luận và trang Bình luận theo bài
 	return "Communication"
 
 

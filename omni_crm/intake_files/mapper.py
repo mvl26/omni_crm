@@ -8,6 +8,8 @@ nên không cần DocType mới. Chống trùng dùng đúng `dedupe_key` của 
 - form landing: sha1(event_key) làm submission_id (giống relay của miyano-intake);
 - Messenger (ADR 0022): phần sau "messenger:" của event_key (mid của Meta; Send API trả đúng mã này nên echo của tin
   ta gửi trùng khóa với Omni Outbound Message).
+- Bình luận Facebook (ADR 0038): `comment_id` của Meta (đăng trả lời qua Graph trả đúng mã này nên echo của bình luận
+  ta đăng trùng `external_message_id` với Omni Outbound Message).
 """
 
 from __future__ import annotations
@@ -54,6 +56,7 @@ class Mapped:
 	)
 	skip: str | None = None
 	reaction: bool = False  # ADR 0027: sự kiện khách thả/bỏ cảm xúc Messenger, không phải tin mới
+	comment_action: str | None = None  # ADR 0038: sửa/ẩn/hiện/gỡ bình luận đã có
 
 
 def _dt(value: Any) -> datetime | None:
@@ -292,6 +295,87 @@ def reaction_of(env: dict) -> dict | None:
 	}
 
 
+FB_COMMENT = "Facebook Comment"
+COMMENT_PREFIX = "facebook_comment:"
+COMMENT_ACTIONS = ("edited", "hide", "unhide", "remove")
+COMMENT_MEDIA_NAMES = {"photo": "Ảnh trong bình luận", "video": "Video trong bình luận"}
+
+
+def comment_value(env: dict) -> dict:
+	"""`value` gốc của sự kiện `feed` (intake ghi ở `raw.change.value`); {} nếu thiếu."""
+	value = ((env.get("raw") or {}).get("change") or {}).get("value")
+	return value if isinstance(value, dict) else {}
+
+
+def comment_action_of(env: dict) -> str:
+	"""Hành động trên bình luận đã có (`edited`/`hide`/`unhide`/`remove`) theo khóa intake; rỗng nếu là bình luận mới."""
+	key = str(env.get("event_key") or "")
+	parts = key[len(COMMENT_PREFIX) :].split(":") if key.startswith(COMMENT_PREFIX) else []
+	return parts[1] if len(parts) >= 2 and parts[1] in COMMENT_ACTIONS else ""
+
+
+def _comment(env: dict, channel: str) -> Mapped:
+	"""Bình luận mới trên bài của Trang -> InboundEvent kênh Facebook Comment (ADR 0038).
+
+	- Khách bình luận -> `message`; mã người viết (`from.id`) là `external_sender_id`.
+	- Trang bình luận (nhân viên trả lời trên Facebook, hoặc bản CRM vừa đăng) -> `oa_echo`, `external_sender_id` để rỗng:
+	  runner điền mã người viết của bình luận cha (bình luận Trang trả lời), không có thì bỏ.
+	- Meta không gửi `from` -> `ignored`: vẫn lưu theo bài, không tạo Lead.
+	`sender_profile` giữ `post_id`, `parent_id` (khác `post_id` khi trả lời một bình luận) và tên người viết.
+	"""
+	value = comment_value(env)
+	comment_id = str(value.get("comment_id") or "")[:140]
+	post_id = str(value.get("post_id") or "")[:140]
+	if not comment_id or not post_id:
+		return Mapped(skip=SKIP_EMPTY)
+	echo = env.get("direction") == "out"
+	sender = env.get("sender") or {}
+	author = "" if echo else str(sender.get("value") or "")
+	content = env.get("content") or {}
+	text = str(content.get("text") or "")[:MAX_TEXT] or None
+	attachments = [  # Meta chỉ gửi đường dẫn ảnh/video của bình luận; intake không tải về
+		{
+			"type": "image" if a.get("type") == "photo" else str(a.get("type") or "file"),
+			"url": str(a.get("url") or "")[:1000],
+			"name": COMMENT_MEDIA_NAMES.get(str(a.get("type") or ""), "Tệp đính kèm"),
+		}
+		for a in content.get("attachments") or []
+		if isinstance(a, dict) and a.get("url")
+	]
+	if echo:
+		event_type = ECHO
+	elif not author:
+		event_type = "ignored"
+	else:
+		event_type = "message"
+	if event_type == "message" and not text and not attachments:
+		return Mapped(skip=SKIP_EMPTY)
+	parent = str(value.get("parent_id") or "")[:140]
+	profile = {
+		"page_id": str((env.get("source") or {}).get("account") or ""),
+		"post_id": post_id,
+		"parent_id": parent if parent and parent != post_id else "",
+	}
+	if author:
+		profile["fb_user_id"] = author
+	name = sender.get("display_name")
+	if name and not echo:
+		profile["display_name"] = str(name)[:140]
+	event = InboundEvent(
+		channel=channel,
+		channel_type=FB_COMMENT,
+		event_type=event_type,
+		external_message_id=comment_id,
+		external_sender_id=author or f"post:{post_id}",
+		received_at=_dt(env.get("occurred_at")) or _dt(env.get("received_at")) or datetime.now(),
+		text=text,
+		attachments=attachments,
+		sender_profile=profile,
+		raw={"intake": env},
+	)
+	return Mapped(FB_COMMENT, event)
+
+
 def map_envelope(env: Any) -> Mapped:
 	"""Phân loại và ánh xạ một envelope. `channel` thật được gắn sau (cần tra DB) bằng `with_channel`."""
 	if not isinstance(env, dict) or str(env.get("schema")) != SCHEMA:
@@ -309,6 +393,8 @@ def map_envelope(env: Any) -> Mapped:
 		return Mapped(MESSENGER)
 	if kind == "reaction" and env.get("channel") == "messenger":
 		return Mapped(MESSENGER, reaction=True)
+	if kind == "comment" and env.get("channel") == "facebook_comment":
+		return Mapped(FB_COMMENT, comment_action=comment_action_of(env) or None)
 	return Mapped(skip=SKIP_NO_CHANNEL_TYPE)  # Instagram, v.v.
 
 
@@ -318,4 +404,6 @@ def with_channel(env: dict, mapped: Mapped, channel: str) -> Mapped:
 		return _call(env, channel)
 	if mapped.channel_type == MESSENGER:
 		return _messenger(env, channel)
+	if mapped.channel_type == FB_COMMENT and not mapped.comment_action:
+		return _comment(env, channel)
 	return mapped

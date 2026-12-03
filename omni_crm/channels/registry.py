@@ -22,6 +22,7 @@ _LAZY_MODULES: dict[str, str] = {
 	"Google Lead Form": "omni_crm.channels.google_leads.adapter",  # V2-05
 	"Web Form": "omni_crm.channels.web_form.adapter",  # V2-05
 	"Meta Messenger": "omni_crm.channels.meta_messenger.adapter",  # ADR 0022
+	"Facebook Comment": "omni_crm.channels.facebook_comment.adapter",  # ADR 0038
 }
 
 

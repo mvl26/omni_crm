@@ -29,6 +29,7 @@ ENQUEUE_SITES = {
 	"omni_crm/prospect/importer.py": 1,  # prospect.importer.run_job (V2-03; test Guest: test_prospect_import::TestJobAndAccess)
 	"omni_crm/crm_bridge/fast_email.py": 1,  # crm_bridge.fast_email.send (test Guest: test_fast_email)
 	"omni_crm/intake_files/runner.py": 1,  # intake_files.runner.run qua kick (test Guest: test_intake_files_integration)
+	"omni_crm/channels/facebook_comment/posts.py": 1,  # ADR 0038: posts.fetch_post (test Guest: test_facebook_comment)
 }
 
 

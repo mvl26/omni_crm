@@ -154,6 +154,7 @@ OUTBOUND_CREATORS = {
 	"api/inbox.py",
 	"channels/zalo/worker_hooks.py",
 	"channels/meta_messenger/worker_hooks.py",  # ADR 0022: ghi echo (tin nhân viên đã gửi), một tin một Lead
+	"channels/facebook_comment/worker_hooks.py",  # ADR 0038: câu Trang trả lời trên Facebook, một tin một Lead
 	"pipeline/outbound.py",
 	"channels/zalo/phone_request.py",  # V3-07: thẻ xin số, mỗi lần MỘT định danh (hẹn theo lô tin vừa Done)
 }
