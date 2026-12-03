@@ -336,8 +336,9 @@ class TestMetaConnect(FrappeTestCase):
 		with mock.patch("requests.request", side_effect=graph):
 			out = connect.subscribe(session, PAGE)
 		self.assertNotIn("leadgen", graph.subscribed)
-		self.assertTrue(set(connect.PAGE_FIELDS) - {"leadgen"} <= set(graph.subscribed))
-		self.assertEqual(out["missing"], ["leadgen"])
+		self.assertNotIn("feed", graph.subscribed)  # ADR 0038: feed cũng cần quyền riêng
+		self.assertTrue(set(connect.PAGE_FIELDS) - {"leadgen", "feed"} <= set(graph.subscribed))
+		self.assertEqual(out["missing"], ["leadgen", "feed"])
 
 	def test_thieu_leadgen_co_leads_retrieval(self):
 		_state, session = self.login()
@@ -345,6 +346,16 @@ class TestMetaConnect(FrappeTestCase):
 		with mock.patch("requests.request", side_effect=graph):
 			out = connect.subscribe(session, PAGE)
 		self.assertIn("leadgen", graph.subscribed)
+		self.assertEqual(out["missing"], ["feed"])  # cấu hình đợt 1 không xin pages_read_user_content
+
+	def test_feed_chi_khi_co_pages_read_user_content(self):
+		"""ADR 0038: cấu hình đăng nhập đợt 2 (có pages_read_user_content) thì Page được đăng ký thêm `feed`."""
+		_state, session = self.login()
+		scopes = ["pages_manage_metadata", "leads_retrieval", "pages_read_user_content"]
+		graph = Graph(before=["messages"], grants={"scopes": scopes})
+		with mock.patch("requests.request", side_effect=graph):
+			out = connect.subscribe(session, PAGE)
+		self.assertIn("feed", graph.subscribed)
 		self.assertEqual(out["missing"], [])
 
 	def test_chi_thieu_leadgen_va_khong_co_quyen_thi_khong_gui(self):

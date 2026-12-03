@@ -60,8 +60,11 @@ PAGE_FIELDS = (
 	"messaging_referrals",
 	"standby",
 	"leadgen",
+	"feed",  # ADR 0038: bình luận trên bài của Trang; chỉ đăng ký khi lượt đăng nhập có pages_read_user_content
 )
 PAGE_SCOPES = ("pages_show_list", "pages_manage_metadata", "pages_messaging")  # ba quyền của cấu hình
+# Trường chỉ đăng ký khi lượt đăng nhập có quyền tương ứng (cấu hình đợt 1 không xin các quyền này)
+FIELD_SCOPES = {"leadgen": "leads_retrieval", "feed": "pages_read_user_content"}
 
 
 def redirect_uri() -> str:
@@ -407,19 +410,21 @@ def _fields_to_send(
 	miyano-intake đăng ký bằng token System User. Vì danh sách gửi lên THAY danh sách cũ, nên:
 	- Page đã có đủ trường: không gửi (gửi lại cũng bị từ chối vì có `leadgen`);
 	- Page chưa có `leadgen` và lượt đăng nhập không có `leads_retrieval`: gửi các trường còn lại, `leadgen` báo thiếu;
+	  `feed` (ADR 0038) cũng vậy với quyền `pages_read_user_content` (FIELD_SCOPES), nên cấu hình đợt 1 chạy như cũ;
 	- Page đã có `leadgen` nhưng thiếu trường khác: phải gửi kèm `leadgen` để không làm mất nó; thiếu quyền thì
 	  Meta từ chối và `_graph` báo nguyên văn, không trường nào bị gỡ.
 	"""
 	missing = [f for f in wanted if f not in before]
 	if not missing:
 		return None
-	if "leadgen" in missing:
+	gated = [f for f in missing if f in FIELD_SCOPES]
+	if gated:
 		app_id, secret, _config = _app(doc)
 		scopes, _targets = _grants(client, app_id, secret, user_token)
-		if "leads_retrieval" not in scopes:
-			wanted = [f for f in wanted if f != "leadgen"]
-			if not [f for f in wanted if f not in before]:
-				return None
+		drop = {f for f in gated if FIELD_SCOPES[f] not in scopes}
+		wanted = [f for f in wanted if f not in drop]
+		if not [f for f in wanted if f not in before]:
+			return None
 	return wanted
 
 
