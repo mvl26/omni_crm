@@ -178,8 +178,9 @@
    "fieldname": "message_kind",
    "fieldtype": "Select",
    "label": "Loại tin",
-   "options": "\nCS 48h\nCS ngoai 48h\nZBS Template",
-   "read_only": 1
+   "options": "\nCS 48h\nCS ngoai 48h\nZBS Template\nTrả lời bình luận\nNhắn riêng",
+   "read_only": 1,
+   "description": "Kênh Facebook Comment (ADR 0038): \"Trả lời bình luận\" đăng thành bình luận con dưới bình luận của khách; \"Nhắn riêng\" gửi một tin Messenger tới người bình luận (private reply)."
   },
   {
    "fieldname": "purpose",
@@ -220,6 +221,7 @@
   },
   {
    "fieldname": "reply_to_mid",
+   "search_index": 1,
    "fieldtype": "Data",
    "label": "Trả lời tin (mã tin Meta)",
    "length": 140,

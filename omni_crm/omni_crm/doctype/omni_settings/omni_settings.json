@@ -109,6 +109,12 @@
   "zalo_quota_cycle_end",
   "zalo_media_send_enabled",
   "messenger_media_send_enabled",
+  "sec_fb_comment",
+  "fb_comment_enabled",
+  "fb_comment_bot_mode",
+  "col_fb_comment",
+  "fb_comment_private_reply_mode",
+  "fb_comment_private_reply_text",
   "sec_release_gate",
   "q1_allowed",
   "q11_allowed",
@@ -745,6 +751,46 @@
    "label": "Bật gửi ảnh / tệp qua Messenger",
    "default": "0",
    "description": "Tắt (mặc định): tab Messenger không có nút đính kèm, máy chủ từ chối gửi tệp. Bật: sale gửi ảnh (JPG/PNG/GIF), video (MP4), âm thanh (MP3/M4A) và tệp (PDF, Word, Excel, CSV, TXT, ZIP) tối đa 25 MB, trong 24 giờ kể từ tin cuối của khách (ADR 0023)."
+  },
+  {
+   "fieldname": "sec_fb_comment",
+   "fieldtype": "Section Break",
+   "label": "Bình luận Facebook (ADR 0038)",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "fb_comment_enabled",
+   "fieldtype": "Check",
+   "label": "Bật bình luận Facebook trong CRM",
+   "default": "0",
+   "description": "Tắt (mặc định): không nạp bình luận từ file của miyano-intake (file giữ nguyên để nạp sau), ẩn tab Bình luận và trang Bình luận Facebook, máy chủ từ chối trả lời, ẩn, nhắn riêng. Cần thêm `facebook_comment` vào site_config `omni_intake_kinds` và một Omni Channel loại Facebook Comment đang bật."
+  },
+  {
+   "fieldname": "fb_comment_bot_mode",
+   "fieldtype": "Select",
+   "label": "Bot trả lời bình luận",
+   "options": "Off\nDraft\nAuto",
+   "default": "Off",
+   "description": "Off: bot không soạn trả lời bình luận. Draft: bot soạn nháp, nhân viên bấm Đăng ở tab Bình luận. Auto: bot đăng ngay câu trả lời công khai, qua đủ chốt chặn của tự gửi (khóa hạ tầng `omni_auto_send_allowed`, giờ hoạt động, nhân viên đã trả lời thì dừng). Câu trả lời ngắn, lấy từ Kho tri thức, không hỏi thông tin cá nhân công khai."
+  },
+  {
+   "fieldname": "col_fb_comment",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "fb_comment_private_reply_mode",
+   "fieldtype": "Select",
+   "label": "Nhắn riêng cho người bình luận",
+   "options": "Off\nManual\nAuto",
+   "default": "Manual",
+   "description": "Off: không ai nhắn riêng được. Manual (mặc định): nhân viên bấm Nhắn riêng trên từng bình luận. Auto: thêm việc bot tự gửi câu mở đầu dưới đây cho bình luận hỏi giá hoặc sản phẩm (theo bot phân tích). Meta chỉ cho một tin, trong 7 ngày kể từ lúc bình luận; khách trả lời thì hội thoại chuyển sang tab Messenger."
+  },
+  {
+   "fieldname": "fb_comment_private_reply_text",
+   "fieldtype": "Small Text",
+   "label": "Câu mở đầu nhắn riêng",
+   "default": "Chào anh/chị, Miyano Việt Nam đã nhận bình luận của anh/chị. Anh/chị cần tư vấn hoặc báo giá sản phẩm nào, cứ nhắn lại ở đây để nhân viên hỗ trợ ngay ạ.",
+   "description": "Bot dùng câu này khi tự nhắn riêng; nhân viên được sửa trước khi gửi."
   },
   {
    "fieldname": "sec_release_gate",

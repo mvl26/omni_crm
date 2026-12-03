@@ -18,6 +18,8 @@ class OmniChannel(Document):
 			self.validate_telephony()
 		if self.channel_type == "Meta Messenger" and self.enabled and not (self.meta_page_id or "").strip():
 			frappe.throw(_("Kênh Messenger đang bật phải có Page ID"), title=_("Thiếu cấu hình"))
+		if self.channel_type == "Facebook Comment" and self.enabled and not (self.meta_page_id or "").strip():
+			frappe.throw(_("Kênh bình luận Facebook đang bật phải có Page ID"), title=_("Thiếu cấu hình"))
 		if (self.zalo_cs_free_hours or 0) < 0 or (self.zalo_cs_max_days or 0) < 0:
 			frappe.throw(_("Khung gửi tin Zalo không được âm"))
 		if (self.zalo_cs_paid_quota_month or 0) < 0:
