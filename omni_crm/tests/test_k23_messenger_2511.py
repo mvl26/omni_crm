@@ -86,3 +86,30 @@ class TestStaffIsTalking(FlowCase):  # lỗ hổng 1
 		finally:
 			frappe.conf.pop(STAFF_CONF, None)
 		self.assertGreater(len(self.sent()), before)
+
+
+class TestAckOnePerLine(FrappeTestCase):
+	"""03/12 (người phụ trách): câu xác nhận nhiều mặt hàng viết mỗi mặt hàng một dòng cho dễ nhìn."""
+
+	ITEMS = "ỐNG SERUM TCBIO, TĂM BÔNG TCBIO, ỐNG NƯỚC TIỂU VÔ KHUẨN TCBIO"
+	QTY = "ỐNG SERUM: 1 THÙNG; TĂM BÔNG: 30 GÓI; ỐNG NƯỚC TIỂU VÔ KHUẨN: 1000 ỐNG"
+
+	def test_many_goods_are_listed_one_per_line(self):
+		from omni_crm.script.flows import collect
+
+		text = collect.ack_text([("items", self.ITEMS), ("quantity", self.QTY), ("need_by", "Trong 1 tuần")])
+		self.assertEqual(
+			text,
+			"3 mặt hàng:\n1. ỐNG SERUM TCBIO: 1 THÙNG\n2. TĂM BÔNG TCBIO: 30 GÓI\n3. ỐNG NƯỚC TIỂU VÔ KHUẨN TCBIO: 1000 ỐNG\nThời gian cần hàng Trong 1 tuần",
+		)
+
+	def test_lines_already_recorded_are_used(self):
+		from omni_crm.script.flows import collect
+
+		lines = [{"ten": "bơm tiêm 5ml", "sl": "200 hộp"}, {"ten": "găng tay", "sl": ""}]
+		self.assertEqual(collect.ack_text([("quantity", "bơm tiêm 5ml: 200 hộp")], lines), "2 mặt hàng:\n1. bơm tiêm 5ml: 200 hộp\n2. găng tay")
+
+	def test_one_good_stays_on_one_line(self):
+		from omni_crm.script.flows import collect
+
+		self.assertEqual(collect.ack_text([("items", "bơm kim tiêm"), ("quantity", "30 cái")]), "mặt hàng bơm kim tiêm; số lượng 30 cái")
