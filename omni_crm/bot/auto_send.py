@@ -53,6 +53,8 @@ MIN_RATE_PCT = 95
 MAX_EDIT_RATIO = 0.1
 COMPLAINT_HOURS = 24
 COMPLAINT_INTENT = "Khiếu nại"
+# Kênh bot được tự gửi (bình luận: ADR 0038, công tắc fb_comment_bot_mode)
+AUTO_CHANNELS = ("Zalo OA", "Facebook Comment")
 HANDOFF_RECENT_HOURS = 24  # cửa sổ "hiện tại" của ngắt mạch Handoff; nền = 14 ngày liền trước cửa sổ này
 HANDOFF_BASELINE_DAYS = 14
 HANDOFF_FACTOR = 2
@@ -520,12 +522,18 @@ def _common_checks(row: Any, now: datetime, group_row: Any | None = None) -> str
 		return "khoa_ha_tang"
 	if not _group_on(row, group_row):
 		return "nhom_tat"
-	if flags.bot_reply_mode() != "Draft":
+	channel = (
+		frappe.db.get_value(CHANNEL, row.channel, ["channel_type", "outbound_enabled"], as_dict=True)
+		if row.channel
+		else None
+	)
+	comment = bool(channel) and channel.channel_type == reply.FB_COMMENT
+	# ADR 0038: bình luận theo công tắc riêng (Auto mới tự gửi); Zalo theo công tắc bot trả lời chung (Draft)
+	if (flags.fb_comment_bot_mode() != "Auto") if comment else (flags.bot_reply_mode() != "Draft"):
 		return "che_do_bot"
 	if not row.identity or not row.channel or not row.lead:
 		return "thieu_dinh_danh"
-	channel = frappe.db.get_value(CHANNEL, row.channel, ["channel_type", "outbound_enabled"], as_dict=True)
-	if not channel or channel.channel_type != "Zalo OA" or not cint(channel.outbound_enabled):
+	if not channel or channel.channel_type not in AUTO_CHANNELS or not cint(channel.outbound_enabled):
 		return "kenh"
 	last = (reply._batch_messages(row.batch_id) or [None])[-1]
 	if not last or last.event_type != "message" or last.identity != row.identity:

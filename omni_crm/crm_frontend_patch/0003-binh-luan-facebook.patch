@@ -1,0 +1,996 @@
+diff --git a/frontend/src/components/Activities/Activities.vue b/frontend/src/components/Activities/Activities.vue
+index f412fd4..5ec2125 100644
+--- a/frontend/src/components/Activities/Activities.vue
++++ b/frontend/src/components/Activities/Activities.vue
+@@ -22,6 +22,12 @@
+     :doctype="doctype"
+     :docname="docname"
+   />
++  <CommentsTab
++    v-else-if="title == 'FacebookComments'"
++    :key="'fbcomments' + doctype + docname"
++    :doctype="doctype"
++    :docname="docname"
++  />
+   <AssistantTab
+     v-else-if="title == 'Assistant'"
+     :key="'assistant' + doctype + docname"
+@@ -488,6 +494,7 @@ import WhatsAppArea from '@/components/Activities/WhatsAppArea.vue'
+ import WhatsAppBox from '@/components/Activities/WhatsAppBox.vue'
+ import ZaloTab from '@/components/Activities/ZaloTab.vue'
+ import MessengerTab from '@/components/Activities/MessengerTab.vue'
++import CommentsTab from '@/components/Activities/CommentsTab.vue'
+ import AssistantTab from '@/components/Activities/AssistantTab.vue'
+ import LoadingIndicator from '@/components/Icons/LoadingIndicator.vue'
+ import EmptyState from '@/components/ListViews/EmptyState.vue'
+diff --git a/frontend/src/components/Activities/ActivityHeader.vue b/frontend/src/components/Activities/ActivityHeader.vue
+index 2c99202..782d025 100644
+--- a/frontend/src/components/Activities/ActivityHeader.vue
++++ b/frontend/src/components/Activities/ActivityHeader.vue
+@@ -60,6 +60,7 @@
+     </div>
+     <div v-else-if="title == 'Zalo'" />
+     <div v-else-if="title == 'Messenger'" />
++    <div v-else-if="title == 'FacebookComments'" />
+     <div v-else-if="title == 'Assistant'" />
+     <Dropdown v-else :options="defaultActions" @click.stop>
+       <template #default="{ open }">
+diff --git a/frontend/src/components/Activities/CommentsTab.vue b/frontend/src/components/Activities/CommentsTab.vue
+new file mode 100644
+index 0000000..7cc5056
+--- /dev/null
++++ b/frontend/src/components/Activities/CommentsTab.vue
+@@ -0,0 +1,133 @@
++<template>
++  <!-- Tab "Bình luận" (omni_crm ADR 0038): bình luận của khách trên các bài của Trang, nhóm theo bài -->
++  <div class="flex h-full min-h-0 flex-col overflow-y-auto px-3 pb-3 sm:px-10">
++    <div
++      v-if="data.loading && !data.data"
++      class="flex items-center justify-center gap-3 py-10 text-ink-gray-4"
++    >
++      <LoadingIndicator class="h-5 w-5" />
++      <span>{{ __('Loading...') }}</span>
++    </div>
++    <div
++      v-else-if="data.error"
++      class="py-10 text-center text-base text-ink-red-3"
++    >
++      {{ __('Không tải được bình luận. Thử tải lại trang.') }}
++    </div>
++    <div
++      v-else-if="!posts.length"
++      class="py-10 text-center text-base text-ink-gray-5"
++    >
++      {{ __('Khách này chưa bình luận trên bài nào của Trang.') }}
++    </div>
++    <template v-else>
++      <div
++        v-if="data.data?.refused"
++        class="mt-3 rounded bg-surface-red-1 px-3 py-2 text-sm text-ink-red-4"
++      >
++        {{
++          __(
++            'Người này đã từ chối nhận liên hệ (hoặc đã bị xóa dữ liệu): không trả lời từ hệ thống.',
++          )
++        }}
++      </div>
++      <div v-for="post in posts" :key="post.post_id" class="mt-4">
++        <div class="mb-2 flex items-start gap-3">
++          <img
++            v-if="facebookUrl(post.full_picture)"
++            :src="facebookUrl(post.full_picture)"
++            referrerpolicy="no-referrer"
++            class="h-12 w-12 shrink-0 rounded object-cover"
++            alt=""
++          />
++          <div class="min-w-0 flex-1">
++            <div class="text-base font-medium text-ink-gray-9">
++              {{ postTitle(post) }}
++            </div>
++            <div class="flex flex-wrap gap-x-3 text-xs text-ink-gray-5">
++              <span v-if="post.created_time">{{
++                __('Đăng {0}', [formatAt(post.created_time)])
++              }}</span>
++              <a
++                v-if="facebookUrl(post.permalink_url)"
++                :href="facebookUrl(post.permalink_url)"
++                target="_blank"
++                rel="noopener noreferrer"
++                class="text-ink-blue-3 hover:underline"
++                >{{ __('Xem bài trên Facebook') }}</a
++              >
++              <span v-if="post.fetch_error" class="text-ink-red-3">{{
++                post.fetch_error
++              }}</span>
++            </div>
++          </div>
++        </div>
++        <CommentThread
++          :comments="post.comments"
++          :max-chars="data.data?.max_chars || 6000"
++          :private-text="data.data?.private_text || ''"
++          :sandbox="Boolean(data.data?.sandbox)"
++          @changed="reload"
++        />
++      </div>
++    </template>
++  </div>
++</template>
++
++<script setup>
++import { LoadingIndicator, createResource } from 'frappe-ui'
++import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
++import CommentThread from '@/components/FacebookComment/CommentThread.vue'
++import { globalStore } from '@/stores/global'
++import { ZALO_EVENT } from '@/utils/zaloThread'
++import {
++  FB_COMMENT_POLL_MS,
++  facebookUrl,
++  formatAt,
++  isCommentUpdate,
++  postTitle,
++} from '@/utils/facebookComment'
++
++const props = defineProps({
++  doctype: { type: String, required: true },
++  docname: { type: String, required: true },
++})
++const { $socket } = globalStore()
++
++const data = createResource({
++  url: 'omni_crm.api.facebook_comment.get_comments',
++  makeParams: () => ({ doctype: props.doctype, name: props.docname }),
++  auto: true,
++})
++const posts = computed(() => data.data?.posts || [])
++
++function reload() {
++  data.reload()
++}
++
++let timer = null
++let poll = null
++function onUpdate(payload) {
++  if (!isCommentUpdate(payload, data.data?.lead)) return
++  clearTimeout(timer)
++  timer = setTimeout(reload, 500)
++}
++
++onMounted(() => {
++  $socket?.on(ZALO_EVENT, onUpdate)
++  poll = setInterval(() => {
++    if (!document.hidden) reload()
++  }, FB_COMMENT_POLL_MS)
++})
++
++onBeforeUnmount(() => {
++  $socket?.off(ZALO_EVENT, onUpdate)
++  clearInterval(poll)
++  clearTimeout(timer)
++})
++
++watch(
++  () => [props.doctype, props.docname],
++  () => reload(),
++)
++</script>
+diff --git a/frontend/src/components/FacebookComment/CommentThread.vue b/frontend/src/components/FacebookComment/CommentThread.vue
+new file mode 100644
+index 0000000..6e3413d
+--- /dev/null
++++ b/frontend/src/components/FacebookComment/CommentThread.vue
+@@ -0,0 +1,221 @@
++<template>
++  <!-- Danh sách bình luận của một bài (omni_crm ADR 0038): bình luận của khách, câu Trang trả lời, nút thao tác -->
++  <div class="flex flex-col gap-3">
++    <div
++      v-for="c in comments"
++      :key="c.name"
++      class="rounded-lg border border-outline-gray-2 px-3 py-2"
++      :class="c.state === STATE_REMOVED ? 'opacity-60' : ''"
++    >
++      <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
++        <span class="font-semibold text-ink-gray-9">{{ c.author }}</span>
++        <router-link
++          v-if="showLead && c.lead"
++          :to="{ name: 'Lead', params: { leadId: c.lead } }"
++          class="text-ink-blue-3 hover:underline"
++          >{{ c.lead_name || c.lead }}</router-link
++        >
++        <span class="text-xs text-ink-gray-5">{{ formatAt(c.at) }}</span>
++        <span v-if="c.edited_at" class="text-xs italic text-ink-gray-5">{{
++          __('đã sửa')
++        }}</span>
++        <Badge
++          v-if="stateBadge(c.state)"
++          :label="__(stateBadge(c.state).label)"
++          :theme="stateBadge(c.state).theme"
++          size="sm"
++        />
++        <span v-if="c.reloaded" class="text-xs text-ink-gray-5">{{
++          __('nạp lại')
++        }}</span>
++      </div>
++      <div
++        v-if="c.text"
++        class="mt-1 whitespace-pre-wrap break-words text-base text-ink-gray-8"
++      >
++        {{ c.text }}
++      </div>
++      <div v-if="c.attachments?.length" class="mt-1 flex flex-wrap gap-2">
++        <a
++          v-for="(a, i) in c.attachments"
++          :key="i"
++          :href="facebookUrl(a.url) || undefined"
++          target="_blank"
++          rel="noopener noreferrer"
++          class="text-sm text-ink-blue-3 hover:underline"
++          >📎 {{ a.name || __('Tệp đính kèm') }}</a
++        >
++      </div>
++      <!-- Câu Trang đã trả lời (từ CRM hoặc trên Facebook) -->
++      <div
++        v-for="r in c.replies"
++        :key="r.doctype + r.name"
++        class="ml-4 mt-2 rounded bg-blue-50 px-2 py-1 text-base"
++      >
++        <div class="text-xs text-ink-gray-5">
++          {{ r.sender }} · {{ formatAt(r.at) }}
++          <span
++            v-if="replyStatus(r)"
++            :class="
++              r.status === 'Failed' || r.status === 'Blocked'
++                ? 'text-ink-red-3'
++                : ''
++            "
++          >
++            · {{ __(replyStatus(r)) }}</span
++          >
++        </div>
++        <div class="whitespace-pre-wrap break-words text-ink-gray-8">
++          {{ r.text }}
++        </div>
++      </div>
++      <div
++        v-if="privateReplyLabel(c)"
++        class="ml-4 mt-1 text-xs text-ink-gray-6"
++      >
++        ✉ {{ __(privateReplyLabel(c)) }}
++      </div>
++      <!-- Nút thao tác -->
++      <div
++        v-if="commentActions(c).length"
++        class="mt-2 flex flex-wrap items-center gap-2"
++      >
++        <Button
++          v-for="a in commentActions(c)"
++          :key="a.key"
++          size="sm"
++          :variant="open[c.name] === a.key ? 'solid' : 'subtle'"
++          :label="__(a.label)"
++          :disabled="busy[c.name]"
++          @click="onAction(c, a.key)"
++        />
++      </div>
++      <!-- Ô soạn trả lời công khai / nhắn riêng -->
++      <div v-if="open[c.name]" class="mt-2 flex flex-col gap-2">
++        <div class="text-xs text-ink-gray-6">
++          {{
++            open[c.name] === 'private'
++              ? __(
++                  'Nhắn riêng qua Messenger: Meta chỉ cho MỘT tin cho mỗi bình luận, trong 7 ngày.',
++                )
++              : __('Trả lời công khai: ai xem bài cũng đọc được.')
++          }}
++        </div>
++        <Textarea
++          v-model="drafts[c.name]"
++          :rows="3"
++          :placeholder="
++            open[c.name] === 'private'
++              ? privateText || __('Lời nhắn riêng')
++              : __('Viết câu trả lời…')
++          "
++        />
++        <div class="flex items-center gap-2">
++          <Button
++            variant="solid"
++            size="sm"
++            :label="
++              open[c.name] === 'private'
++                ? __('Gửi tin riêng')
++                : __('Đăng trả lời')
++            "
++            :loading="busy[c.name]"
++            :disabled="!canSend(c)"
++            @click="submit(c)"
++          />
++          <Button size="sm" :label="__('Hủy')" @click="close(c)" />
++          <span v-if="sandbox" class="text-xs text-ink-gray-5">{{
++            __('Chế độ thử: không gửi thật lên Facebook')
++          }}</span>
++        </div>
++      </div>
++    </div>
++  </div>
++</template>
++
++<script setup>
++import { Badge, Button, Textarea, toast } from 'frappe-ui'
++import { reactive } from 'vue'
++import { commentAction } from '@/composables/facebookComment'
++import {
++  STATE_REMOVED,
++  canSubmitReply,
++  commentActions,
++  errorMessage,
++  facebookUrl,
++  formatAt,
++  privateReplyLabel,
++  replyStatus,
++  stateBadge,
++} from '@/utils/facebookComment'
++
++const props = defineProps({
++  comments: { type: Array, default: () => [] },
++  maxChars: { type: Number, default: 6000 },
++  privateText: { type: String, default: '' },
++  sandbox: { type: Boolean, default: false },
++  showLead: { type: Boolean, default: false },
++})
++const emit = defineEmits(['changed'])
++
++const open = reactive({})
++const drafts = reactive({})
++const busy = reactive({})
++
++function close(c) {
++  delete open[c.name]
++  delete drafts[c.name]
++}
++
++function canSend(c) {
++  if (busy[c.name]) return false
++  // nhắn riêng để trống thì máy chủ dùng câu mở đầu đã cấu hình
++  if (open[c.name] === 'private')
++    return !drafts[c.name] || canSubmitReply(drafts[c.name], props.maxChars)
++  return canSubmitReply(drafts[c.name], props.maxChars)
++}
++
++async function run(c, key, text = '') {
++  busy[c.name] = true
++  try {
++    await commentAction(key, c.name, text)
++    toast.success(
++      key === 'hide'
++        ? __('Đã ẩn bình luận trên Trang')
++        : key === 'unhide'
++          ? __('Đã hiện lại bình luận')
++          : __('Đã xếp gửi'),
++    )
++    close(c)
++    emit('changed')
++  } catch (e) {
++    toast.error(errorMessage(e))
++  } finally {
++    busy[c.name] = false
++  }
++}
++
++function onAction(c, key) {
++  if (key === 'hide' || key === 'unhide') {
++    const ask =
++      key === 'hide'
++        ? __(
++            'Ẩn bình luận này trên Trang? Người viết và bạn bè của họ vẫn thấy.',
++          )
++        : __('Hiện lại bình luận này trên Trang?')
++    if (window.confirm(ask)) run(c, key)
++    return
++  }
++  if (open[c.name] === key) {
++    close(c)
++    return
++  }
++  open[c.name] = key
++  drafts[c.name] = ''
++}
++
++function submit(c) {
++  if (!canSend(c)) return
++  run(c, open[c.name], (drafts[c.name] || '').trim())
++}
++</script>
+diff --git a/frontend/src/components/Layouts/AppSidebar.vue b/frontend/src/components/Layouts/AppSidebar.vue
+index 40df44b..47f2b61 100644
+--- a/frontend/src/components/Layouts/AppSidebar.vue
++++ b/frontend/src/components/Layouts/AppSidebar.vue
+@@ -160,6 +160,8 @@ import LucideCalendarDays from '~icons/lucide/calendar-days'
+ import LucideChartColumn from '~icons/lucide/chart-column'
+ import LucideBookOpen from '~icons/lucide/book-open'
+ import { canViewMarketing } from '@/composables/marketingHub'
++import LucideMessageSquareText from '~icons/lucide/message-square-text'
++import { fbCommentManager } from '@/composables/facebookComment'
+ import CRMLogo from '@/components/Icons/CRMLogo.vue'
+ import InviteIcon from '@/components/Icons/InviteIcon.vue'
+ import ConvertIcon from '@/components/Icons/ConvertIcon.vue'
+@@ -292,6 +294,13 @@ const allViews = computed(() => {
+       ],
+     })
+   }
++  if (fbCommentManager.value) {
++    _views[0].views.push({
++      label: 'Bình luận Facebook',
++      icon: markRaw(LucideMessageSquareText),
++      to: 'Facebook Comments',
++    })
++  }
+   if (getPublicViews().length) {
+     _views.push({
+       name: 'Public Views',
+diff --git a/frontend/src/composables/facebookComment.js b/frontend/src/composables/facebookComment.js
+new file mode 100644
+index 0000000..d2f76e8
+--- /dev/null
++++ b/frontend/src/composables/facebookComment.js
+@@ -0,0 +1,36 @@
++// Bình luận Facebook (omni_crm ADR 0038): tab "Bình luận" trên Lead/Deal và trang "Bình luận theo bài" (chỉ quản lý).
++// Không có omni_crm (hoặc bản cũ chưa có API) thì lời gọi lỗi và mọi thứ ẩn, CRM chạy như cũ.
++import { call, createResource } from 'frappe-ui'
++import { ref } from 'vue'
++
++export const fbCommentEnabled = ref(false)
++export const fbCommentManager = ref(false)
++
++createResource({
++  url: 'omni_crm.api.facebook_comment.tab_state',
++  cache: 'Omni Facebook Comment Tab',
++  auto: true,
++  onSuccess: (data) => {
++    fbCommentEnabled.value = Boolean(data?.enabled)
++    fbCommentManager.value = Boolean(data?.manager)
++  },
++  onError: () => {
++    fbCommentEnabled.value = false
++    fbCommentManager.value = false
++  },
++})
++
++const API = 'omni_crm.api.facebook_comment.'
++
++/** Một thao tác trên MỘT bình luận (tên Omni Inbound Message): trả lời, nhắn riêng, ẩn/hiện. */
++export function commentAction(key, comment, text = '') {
++  if (key === 'reply') return call(API + 'reply', { comment, text })
++  if (key === 'private') return call(API + 'private_reply', { comment, text })
++  if (key === 'hide') return call(API + 'set_hidden', { comment, hidden: 1 })
++  if (key === 'unhide') return call(API + 'set_hidden', { comment, hidden: 0 })
++  return Promise.reject(new Error('Thao tác không hợp lệ'))
++}
++
++export function reloadPost(post) {
++  return call(API + 'reload_post', { post })
++}
+diff --git a/frontend/src/pages/Deal.vue b/frontend/src/pages/Deal.vue
+index 83d0736..48f28d0 100644
+--- a/frontend/src/pages/Deal.vue
++++ b/frontend/src/pages/Deal.vue
+@@ -351,6 +351,7 @@ import NoteIcon from '@/components/Icons/NoteIcon.vue'
+ import WhatsAppIcon from '@/components/Icons/WhatsAppIcon.vue'
+ import ZaloIcon from '@/components/Icons/ZaloIcon.vue'
+ import MessengerIcon from '@/components/Icons/MessengerIcon.vue'
++import CommentsTabIcon from '~icons/lucide/message-square-text'
+ import IndicatorIcon from '@/components/Icons/IndicatorIcon.vue'
+ import LinkIcon from '@/components/Icons/LinkIcon.vue'
+ import ArrowUpRightIcon from '@/components/Icons/ArrowUpRightIcon.vue'
+@@ -383,6 +384,7 @@ import { useDocument } from '@/data/document'
+ import { whatsappEnabled } from '@/composables/whatsapp'
+ import { zaloEnabled } from '@/composables/zalo'
+ import { messengerEnabled } from '@/composables/messenger'
++import { fbCommentEnabled } from '@/composables/facebookComment'
+ import { callEnabled } from '@/composables/telephony'
+ import { useBroadcast } from '@/composables/useBroadcast'
+ import {
+@@ -617,6 +619,12 @@ const tabs = computed(() => {
+       icon: MessengerIcon,
+       condition: () => messengerEnabled.value,
+     },
++    {
++      name: 'FacebookComments',
++      label: __('Bình luận'),
++      icon: CommentsTabIcon,
++      condition: () => fbCommentEnabled.value,
++    },
+   ]
+   return tabOptions.filter((tab) => (tab.condition ? tab.condition() : true))
+ })
+diff --git a/frontend/src/pages/FacebookComments.vue b/frontend/src/pages/FacebookComments.vue
+new file mode 100644
+index 0000000..d7ef260
+--- /dev/null
++++ b/frontend/src/pages/FacebookComments.vue
+@@ -0,0 +1,189 @@
++<template>
++  <!-- Trang "Bình luận theo bài" (omni_crm ADR 0038), chỉ quản lý: bài có bình luận bên trái, bình luận của bài bên phải -->
++  <div class="flex h-full flex-col overflow-hidden">
++    <LayoutHeader>
++      <template #left-header>
++        <div class="text-lg font-medium text-ink-gray-8">
++          {{ __('Bình luận Facebook') }}
++        </div>
++      </template>
++    </LayoutHeader>
++    <div
++      v-if="!fbCommentManager"
++      class="p-10 text-center text-base text-ink-gray-5"
++    >
++      {{ __('Chỉ quản lý được xem bình luận theo bài.') }}
++    </div>
++    <div v-else class="flex min-h-0 flex-1">
++      <div class="w-80 shrink-0 overflow-y-auto border-r border-outline-gray-2">
++        <div
++          v-if="postList.loading && !postList.data"
++          class="flex justify-center py-6"
++        >
++          <LoadingIndicator class="h-5 w-5" />
++        </div>
++        <div v-else-if="!postRows.length" class="p-4 text-sm text-ink-gray-5">
++          {{ __('Chưa có bài nào có bình luận.') }}
++        </div>
++        <button
++          v-for="p in postRows"
++          :key="p.post_id"
++          type="button"
++          class="flex w-full gap-2 border-b border-outline-gray-1 px-3 py-2 text-left hover:bg-surface-gray-2"
++          :class="selected === p.post_id ? 'bg-surface-gray-2' : ''"
++          @click="selected = p.post_id"
++        >
++          <img
++            v-if="facebookUrl(p.full_picture)"
++            :src="facebookUrl(p.full_picture)"
++            referrerpolicy="no-referrer"
++            class="h-10 w-10 shrink-0 rounded object-cover"
++            alt=""
++          />
++          <div class="min-w-0 flex-1">
++            <div class="line-clamp-2 text-sm text-ink-gray-9">
++              {{ postTitle(p, 90) }}
++            </div>
++            <div class="text-xs text-ink-gray-5">
++              {{ __('{0} bình luận', [p.comment_count]) }}
++              <span v-if="p.last_comment_at">
++                · {{ formatAt(p.last_comment_at) }}</span
++              >
++            </div>
++          </div>
++        </button>
++        <div v-if="hasMore" class="p-2">
++          <Button
++            class="w-full"
++            size="sm"
++            :label="__('Xem thêm')"
++            @click="page += 1"
++          />
++        </div>
++      </div>
++      <div class="min-w-0 flex-1 overflow-y-auto px-6 py-4">
++        <div v-if="!selected" class="text-base text-ink-gray-5">
++          {{ __('Chọn một bài để xem bình luận.') }}
++        </div>
++        <template v-else-if="post.data">
++          <div class="mb-3 flex items-start gap-3">
++            <img
++              v-if="facebookUrl(post.data.full_picture)"
++              :src="facebookUrl(post.data.full_picture)"
++              referrerpolicy="no-referrer"
++              class="h-20 w-20 shrink-0 rounded object-cover"
++              alt=""
++            />
++            <div class="min-w-0 flex-1">
++              <div
++                class="whitespace-pre-wrap break-words text-base text-ink-gray-9"
++              >
++                {{ post.data.message || postTitle(post.data) }}
++              </div>
++              <div class="mt-1 flex flex-wrap gap-x-3 text-xs text-ink-gray-5">
++                <span v-if="post.data.created_time">{{
++                  __('Đăng {0}', [formatAt(post.data.created_time)])
++                }}</span>
++                <a
++                  v-if="facebookUrl(post.data.permalink_url)"
++                  :href="facebookUrl(post.data.permalink_url)"
++                  target="_blank"
++                  rel="noopener noreferrer"
++                  class="text-ink-blue-3 hover:underline"
++                  >{{ __('Xem bài trên Facebook') }}</a
++                >
++                <span v-if="post.data.fetch_error" class="text-ink-red-3">{{
++                  post.data.fetch_error
++                }}</span>
++              </div>
++            </div>
++            <Button
++              size="sm"
++              :label="__('Tải lại từ Facebook')"
++              :loading="reloading"
++              @click="onReload"
++            />
++          </div>
++          <CommentThread
++            :comments="post.data.comments"
++            :max-chars="post.data.max_chars || 6000"
++            :private-text="post.data.private_text || ''"
++            :sandbox="Boolean(post.data.sandbox)"
++            show-lead
++            @changed="refresh"
++          />
++        </template>
++        <div v-else-if="post.loading" class="flex justify-center py-6">
++          <LoadingIndicator class="h-5 w-5" />
++        </div>
++      </div>
++    </div>
++  </div>
++</template>
++
++<script setup>
++import { Button, LoadingIndicator, createResource, toast } from 'frappe-ui'
++import { computed, ref, watch } from 'vue'
++import LayoutHeader from '@/components/LayoutHeader.vue'
++import CommentThread from '@/components/FacebookComment/CommentThread.vue'
++import { fbCommentManager, reloadPost } from '@/composables/facebookComment'
++import {
++  errorMessage,
++  facebookUrl,
++  formatAt,
++  postTitle,
++} from '@/utils/facebookComment'
++
++const PAGE_LENGTH = 20
++const page = ref(1)
++const selected = ref('')
++const reloading = ref(false)
++
++const postList = createResource({
++  url: 'omni_crm.api.facebook_comment.list_posts',
++  makeParams: () => ({ page: 1, page_length: PAGE_LENGTH * page.value }),
++  auto: true,
++})
++const postRows = computed(() => postList.data?.posts || [])
++const hasMore = computed(
++  () => (postList.data?.total || 0) > postRows.value.length,
++)
++
++const post = createResource({
++  url: 'omni_crm.api.facebook_comment.get_post',
++  makeParams: () => ({ post: selected.value }),
++})
++
++watch(page, () => postList.reload())
++watch(selected, (value) => {
++  if (value) post.reload()
++})
++watch(postRows, (rows) => {
++  if (!selected.value && rows.length) selected.value = rows[0].post_id
++})
++
++function refresh() {
++  post.reload()
++  postList.reload()
++}
++
++async function onReload() {
++  reloading.value = true
++  try {
++    const stats = await reloadPost(selected.value)
++    if (stats?.loi_binh_luan) toast.error(stats.loi_binh_luan)
++    else
++      toast.success(
++        __('Đã đọc {0} bình luận, nạp mới {1}', [
++          stats?.doc_duoc || 0,
++          stats?.moi || 0,
++        ]),
++      )
++    refresh()
++  } catch (e) {
++    toast.error(errorMessage(e))
++  } finally {
++    reloading.value = false
++  }
++}
++</script>
+diff --git a/frontend/src/pages/Lead.vue b/frontend/src/pages/Lead.vue
+index b7b7cdf..0b0c1a6 100644
+--- a/frontend/src/pages/Lead.vue
++++ b/frontend/src/pages/Lead.vue
+@@ -254,6 +254,7 @@ import NoteIcon from '@/components/Icons/NoteIcon.vue'
+ import WhatsAppIcon from '@/components/Icons/WhatsAppIcon.vue'
+ import ZaloIcon from '@/components/Icons/ZaloIcon.vue'
+ import MessengerIcon from '@/components/Icons/MessengerIcon.vue'
++import CommentsTabIcon from '~icons/lucide/message-square-text'
+ import AssistantIcon from '~icons/lucide/bot'
+ import IndicatorIcon from '@/components/Icons/IndicatorIcon.vue'
+ import CameraIcon from '@/components/Icons/CameraIcon.vue'
+@@ -284,6 +285,7 @@ import { useDocument } from '@/data/document'
+ import { whatsappEnabled } from '@/composables/whatsapp'
+ import { zaloEnabled } from '@/composables/zalo'
+ import { messengerEnabled } from '@/composables/messenger'
++import { fbCommentEnabled } from '@/composables/facebookComment'
+ import { assistantEnabled } from '@/composables/assistant'
+ import {
+   leadContactBusy,
+@@ -482,6 +484,12 @@ const tabs = computed(() => {
+       icon: MessengerIcon,
+       condition: () => messengerEnabled.value,
+     },
++    {
++      name: 'FacebookComments',
++      label: __('Bình luận'),
++      icon: CommentsTabIcon,
++      condition: () => fbCommentEnabled.value,
++    },
+     {
+       name: 'Assistant',
+       label: __('Trợ lý'),
+diff --git a/frontend/src/router.js b/frontend/src/router.js
+index 6547151..4b83078 100644
+--- a/frontend/src/router.js
++++ b/frontend/src/router.js
+@@ -134,6 +134,12 @@ const routes = [
+     name: 'Marketing KB',
+     component: () => import('@/pages/marketing/MarketingKB.vue'),
+   },
++  // Bình luận Facebook theo bài (omni_crm ADR 0038), chỉ quản lý
++  {
++    path: '/binh-luan',
++    name: 'Facebook Comments',
++    component: () => import('@/pages/FacebookComments.vue'),
++  },
+   {
+     path: '/welcome',
+     name: 'Welcome',
+diff --git a/frontend/src/utils/facebookComment.js b/frontend/src/utils/facebookComment.js
+new file mode 100644
+index 0000000..13118f0
+--- /dev/null
++++ b/frontend/src/utils/facebookComment.js
+@@ -0,0 +1,119 @@
++// Bình luận Facebook trên bài của Trang (omni_crm ADR 0038): hàm thuần dùng chung cho tab "Bình luận" và trang theo bài.
++// Máy chủ (omni_crm.api.facebook_comment) quyết định quyền và trạng thái nút; ở đây chỉ hiển thị cho đúng và an toàn.
++
++export const FB_COMMENT_POLL_MS = 30000
++export const STATE_VISIBLE = 'Hiện'
++export const STATE_HIDDEN = 'Đã ẩn'
++export const STATE_REMOVED = 'Khách đã gỡ'
++export const KIND_PRIVATE = 'Nhắn riêng'
++export const FACEBOOK_HOSTS = ['facebook.com', 'fb.com', 'fbcdn.net']
++export const FB_COMMENT_CHANNEL = 'Facebook Comment'
++
++/** Tín hiệu realtime `omni_inbox_update` ({lead, channels}) có liên quan tới bình luận của Lead đang mở không. */
++export function isCommentUpdate(payload, lead) {
++  if (!payload || !lead || payload.lead !== lead) return false
++  const channels = payload.channels
++  return (
++    !Array.isArray(channels) ||
++    !channels.length ||
++    channels.includes(FB_COMMENT_CHANNEL)
++  )
++}
++
++/** URL https thuộc Facebook (đúng host hoặc tên miền con); không thì chuỗi rỗng. */
++export function facebookUrl(value) {
++  let url
++  try {
++    url = new URL(String(value || ''))
++  } catch {
++    return ''
++  }
++  if (url.protocol !== 'https:') return ''
++  const host = url.hostname.toLowerCase()
++  const ok = FACEBOOK_HOSTS.some((h) => host === h || host.endsWith('.' + h))
++  return ok ? url.href : ''
++}
++
++/** Nhãn và màu của trạng thái bình luận trên Facebook. */
++export function stateBadge(state) {
++  if (state === STATE_HIDDEN)
++    return { label: 'Đã ẩn trên Trang', theme: 'orange' }
++  if (state === STATE_REMOVED) return { label: 'Khách đã gỡ', theme: 'red' }
++  return null
++}
++
++/** Nhãn trạng thái của một câu trả lời / tin nhắn riêng do CRM gửi. */
++export function replyStatus(item) {
++  if (!item) return ''
++  if (item.sandbox) return 'Chế độ thử: chưa gửi thật'
++  if (item.status === 'Queued') return 'Đang gửi…'
++  if (item.status === 'Failed')
++    return 'Gửi lỗi' + (item.error ? ': ' + item.error : '')
++  if (item.status === 'Blocked')
++    return 'Bị chặn' + (item.error ? ': ' + item.error : '')
++  return ''
++}
++
++/** Các nút thao tác của một bình luận theo cờ máy chủ trả (`can_reply`, `can_private_reply`, `can_hide`). */
++export function commentActions(comment) {
++  if (!comment) return []
++  const out = []
++  if (comment.can_reply) out.push({ key: 'reply', label: 'Trả lời' })
++  if (comment.can_private_reply)
++    out.push({ key: 'private', label: 'Nhắn riêng' })
++  if (comment.can_hide) {
++    out.push(
++      comment.state === STATE_HIDDEN
++        ? { key: 'unhide', label: 'Hiện lại' }
++        : { key: 'hide', label: 'Ẩn' },
++    )
++  }
++  return out
++}
++
++/** Dòng tóm tắt nhắn riêng đã gửi cho một bình luận (rỗng nếu chưa). */
++export function privateReplyLabel(comment) {
++  const p = comment?.private_reply
++  if (!p) return ''
++  if (p.status === 'Sent')
++    return p.sandbox ? 'Đã nhắn riêng (chế độ thử)' : 'Đã nhắn riêng'
++  if (p.status === 'Queued') return 'Đang nhắn riêng…'
++  return 'Nhắn riêng không gửi được'
++}
++
++/** Tiêu đề rút gọn của bài: chữ đầu bài (tối đa `limit` ký tự) hoặc mã bài. */
++export function postTitle(post, limit = 120) {
++  const text = String(post?.message || '')
++    .replace(/\s+/g, ' ')
++    .trim()
++  if (!text) return post?.post_id ? 'Bài ' + post.post_id : 'Bài chưa đọc được'
++  return text.length > limit ? text.slice(0, limit - 1) + '…' : text
++}
++
++/** Thời điểm máy chủ trả ("YYYY-MM-DD HH:mm:ss[.ffffff]") thành chuỗi ngắn tiếng Việt; lỗi thì trả nguyên văn. */
++export function formatAt(value) {
++  if (!value) return ''
++  const d = new Date(String(value).replace(' ', 'T'))
++  if (isNaN(d)) return String(value)
++  return d.toLocaleString('vi-VN', {
++    hour12: false,
++    day: '2-digit',
++    month: '2-digit',
++    year: 'numeric',
++    hour: '2-digit',
++    minute: '2-digit',
++  })
++}
++
++/** Có gửi được câu trả lời không: chữ không trống và không quá giới hạn. */
++export function canSubmitReply(text, maxChars) {
++  const value = String(text || '').trim()
++  return value.length > 0 && (!maxChars || value.length <= maxChars)
++}
++
++/** Thông báo cho người dùng từ lỗi `call()` của frappe-ui (thông điệp máy chủ nếu có). */
++export function errorMessage(err, fallback = 'Có lỗi, thử lại sau') {
++  const messages = err?.messages
++  if (Array.isArray(messages) && messages.length) return String(messages[0])
++  return String(err?.message || fallback)
++}
+diff --git a/frontend/tests/unit/facebookComment.test.js b/frontend/tests/unit/facebookComment.test.js
+new file mode 100644
+index 0000000..daf6447
+--- /dev/null
++++ b/frontend/tests/unit/facebookComment.test.js
+@@ -0,0 +1,115 @@
++import { describe, expect, it } from 'vitest'
++import {
++  STATE_HIDDEN,
++  STATE_REMOVED,
++  canSubmitReply,
++  commentActions,
++  errorMessage,
++  facebookUrl,
++  formatAt,
++  isCommentUpdate,
++  postTitle,
++  privateReplyLabel,
++  replyStatus,
++  stateBadge,
++} from '@/utils/facebookComment'
++
++describe('facebookUrl', () => {
++  it('chỉ nhận https thuộc Facebook', () => {
++    expect(facebookUrl('https://www.facebook.com/123/posts/456')).toBe(
++      'https://www.facebook.com/123/posts/456',
++    )
++    expect(facebookUrl('https://scontent.xx.fbcdn.net/a.jpg')).toContain(
++      'fbcdn.net',
++    )
++    expect(facebookUrl('http://facebook.com/x')).toBe('')
++    expect(facebookUrl('https://facebook.com.evil.test/x')).toBe('')
++    expect(facebookUrl('javascript:alert(1)')).toBe('')
++    expect(facebookUrl('')).toBe('')
++  })
++})
++
++describe('trạng thái', () => {
++  it('nhãn bình luận ẩn / gỡ', () => {
++    expect(stateBadge(STATE_HIDDEN).label).toBe('Đã ẩn trên Trang')
++    expect(stateBadge(STATE_REMOVED).theme).toBe('red')
++    expect(stateBadge('Hiện')).toBeNull()
++  })
++
++  it('trạng thái câu trả lời', () => {
++    expect(replyStatus({ status: 'Sent', sandbox: true })).toBe(
++      'Chế độ thử: chưa gửi thật',
++    )
++    expect(replyStatus({ status: 'Queued' })).toBe('Đang gửi…')
++    expect(replyStatus({ status: 'Failed', error: 'thiếu quyền' })).toBe(
++      'Gửi lỗi: thiếu quyền',
++    )
++    expect(replyStatus({ status: 'Sent' })).toBe('')
++  })
++
++  it('nhắn riêng', () => {
++    expect(privateReplyLabel({ private_reply: { status: 'Sent' } })).toBe(
++      'Đã nhắn riêng',
++    )
++    expect(
++      privateReplyLabel({ private_reply: { status: 'Sent', sandbox: true } }),
++    ).toContain('chế độ thử')
++    expect(privateReplyLabel({ private_reply: null })).toBe('')
++  })
++})
++
++describe('commentActions', () => {
++  it('theo cờ máy chủ', () => {
++    const keys = (c) => commentActions(c).map((a) => a.key)
++    expect(
++      keys({ can_reply: true, can_private_reply: true, can_hide: true }),
++    ).toEqual(['reply', 'private', 'hide'])
++    expect(keys({ can_hide: true, state: STATE_HIDDEN })).toEqual(['unhide'])
++    expect(keys({})).toEqual([])
++    expect(keys(null)).toEqual([])
++  })
++})
++
++describe('hiển thị', () => {
++  it('tiêu đề bài', () => {
++    expect(postTitle({ message: '  Máy   rửa tay  ' })).toBe('Máy rửa tay')
++    expect(postTitle({ post_id: 'p_1' })).toBe('Bài p_1')
++    expect(postTitle({ message: 'a'.repeat(200) }, 10)).toHaveLength(10)
++  })
++
++  it('giờ', () => {
++    expect(formatAt('')).toBe('')
++    expect(formatAt('khong-phai-gio')).toBe('khong-phai-gio')
++    expect(formatAt('2026-12-03 10:05:00.123')).toContain('10:05')
++  })
++
++  it('gửi được khi có chữ và không quá dài', () => {
++    expect(canSubmitReply('  ', 10)).toBe(false)
++    expect(canSubmitReply('Dạ', 10)).toBe(true)
++    expect(canSubmitReply('x'.repeat(11), 10)).toBe(false)
++  })
++
++  it('thông điệp lỗi', () => {
++    expect(errorMessage({ messages: ['Khách đã gỡ bình luận'] })).toBe(
++      'Khách đã gỡ bình luận',
++    )
++    expect(errorMessage({ message: 'x' })).toBe('x')
++    expect(errorMessage(null)).toBe('Có lỗi, thử lại sau')
++  })
++})
++
++describe('isCommentUpdate', () => {
++  it('đúng Lead và có kênh bình luận', () => {
++    expect(
++      isCommentUpdate({ lead: 'L1', channels: ['Facebook Comment'] }, 'L1'),
++    ).toBe(true)
++    expect(isCommentUpdate({ lead: 'L1', channels: [] }, 'L1')).toBe(true)
++    expect(isCommentUpdate({ lead: 'L1', channels: ['Zalo OA'] }, 'L1')).toBe(
++      false,
++    )
++    expect(
++      isCommentUpdate({ lead: 'L2', channels: ['Facebook Comment'] }, 'L1'),
++    ).toBe(false)
++    expect(isCommentUpdate(null, 'L1')).toBe(false)
++  })
++})

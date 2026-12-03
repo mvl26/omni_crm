@@ -53,7 +53,13 @@ KB_MAX_ITEMS = (
 )
 COMPARE_WINDOW_HOURS = 24  # docs/08 mục 5.5
 COMPARE_BATCH = 200
-CHANNEL_MAX_CHARS = {"Zalo OA": 2000, "Email": 1200}
+FB_COMMENT = "Facebook Comment"  # ADR 0038
+CHANNEL_MAX_CHARS = {"Zalo OA": 2000, "Email": 1200, FB_COMMENT: 600}  # bình luận công khai: ngắn
+PUBLIC_COMMENT_BLOCK = (
+	"<kenh_binh_luan_cong_khai>Lời khách là bình luận công khai dưới bài viết của Trang; câu trả lời cũng công khai, ai "
+	"cũng đọc được. Trả lời ngắn gọn, lịch sự. Không nhắc số điện thoại, địa chỉ, email hay thông tin riêng của khách. "
+	"Khi khách cần tư vấn chi tiết hoặc báo giá, mời khách nhắn tin cho Trang.</kenh_binh_luan_cong_khai>"
+)
 REPLAY_PREFIX = "replay::"
 KB_LOG_KEY = "omni:reply:kb_too_large_logged"
 KB_LOG_TTL = 3600
@@ -583,6 +589,8 @@ def make_draft(
 	content = build_user_message(lead, channel_type, until, include_summary=include_summary, mask=mask)
 	if turn_mode:
 		content = f"{content}\n{current_turn_block(customer_text, mask)}"
+	if channel_type == FB_COMMENT:  # ADR 0038: câu trả lời đăng công khai dưới bài
+		content = f"{content}\n{PUBLIC_COMMENT_BLOCK}"
 	if use_docs:
 		content = f"{kb_docs.render(passages)}\n{content}"
 	raw = ai_client.call_tool(
@@ -848,18 +856,22 @@ def _reply_batch(batch_id: str) -> str:
 	Điều kiện (docs/08 mục 5.1): chế độ khác Off; tin cuối của lượt là tin khách; bot chưa bị tạm dừng với khách;
 	sale chưa trả lời sau tin đó (ngắt mạch); chưa quá giới hạn tần suất.
 	"""
-	if _script_handled(batch_id):  # ADR 0032: bot kịch bản v3 nhận lượt thì luồng cũ không chạy
+	# ADR 0038: bình luận không qua bot kịch bản, công tắc riêng; ADR 0032: bot kịch bản nhận lượt thì luồng cũ không chạy
+	comment = is_comment_batch(batch_id)
+	if not comment and _script_handled(batch_id):
 		return "script"
 	fallback: dict | None = (
 		None  # K1: đủ thông tin để chuyển người khi lượt này lỗi giữa chừng (chế độ Draft)
 	)
 	try:
-		if flags.bot_reply_mode() == "Off":
+		if (flags.fb_comment_bot_mode() if comment else flags.bot_reply_mode()) == "Off":
 			return "off"
 		rows = _batch_messages(batch_id)
 		last = rows[-1] if rows else None
 		if not last or last.event_type != "message" or not (last.text or "").strip():
 			return "not_customer_message"
+		if comment and _reloaded(last.name):
+			return "reloaded"
 		lead = lead_bridge.follow_merged(last.lead) if last.lead else None
 		identity = last.identity
 		if not lead or not identity or not last.channel:
@@ -875,7 +887,8 @@ def _reply_batch(batch_id: str) -> str:
 			return "paused"
 		if sale_replies_after(lead, last.received_at):
 			return "sale_replied"
-		mode = flags.bot_reply_mode()
+		# Bình luận: Draft và Auto đều soạn nháp cho sale; Auto thì auto_send gửi khi nhóm câu hỏi đang tự gửi
+		mode = "Draft" if comment else flags.bot_reply_mode()
 		base = {
 			"lead": lead,
 			"identity": identity,
@@ -924,6 +937,17 @@ def _fallback_after_error(base: dict) -> None:
 		_log_failure(base["batch_id"], e)
 
 
+def is_comment_batch(batch_id: str) -> bool:
+	"""Lượt tin của kênh bình luận Facebook (ADR 0038): bot kịch bản không chạy, công tắc riêng `fb_comment_bot_mode`."""
+	return frappe.db.get_value(INBOUND, {"batch_id": batch_id}, "channel_type") == FB_COMMENT
+
+
+def _reloaded(name: str) -> bool:
+	"""Bình luận nạp lại bằng nút "Tải lại" (bình luận cũ webhook chưa đưa về): bot không tự trả lời."""
+	profile = frappe.db.get_value(INBOUND, name, "sender_profile") or ""
+	return '"nap_lai"' in profile
+
+
 def _script_enabled_batch(batch_id: str) -> bool:
 	"""Lượt có định danh đang chạy bot kịch bản v3 (ADR 0032): vẫn đẩy job dù chế độ Reply là Off. Lỗi thì coi là không."""
 	try:
@@ -955,8 +979,12 @@ def enqueue_reply(batch_id: str, lead: str | None, *, script_first: bool = False
 	"""
 	if not lead:
 		return False
+	comment = is_comment_batch(batch_id)
 	if script_first:
-		if not _script_enabled_batch(batch_id):
+		if comment or not _script_enabled_batch(batch_id):
+			return False
+	elif comment:
+		if flags.fb_comment_bot_mode() == "Off":
 			return False
 	elif flags.bot_reply_mode() == "Off" and not _script_enabled_batch(batch_id):
 		return False

@@ -19,6 +19,7 @@ from omni_crm.identity import resolver
 from omni_crm.ingest.gateway import enqueue_identity
 from omni_crm.pipeline.locks import LockBusy, identity_lock
 from omni_crm.pipeline.retry import is_transient, mark_retry, redact
+from omni_crm.queue import channel_type_of
 
 INBOUND = "Omni Inbound Message"
 # Sự kiện không phải khách chủ động liên hệ: không tính vào last_inbound_at (khung gửi tin của Zalo).
@@ -27,6 +28,8 @@ MAX_ROUNDS = 5
 BATCH_LIMIT = 200
 LOCK_TIMEOUT = 120
 LOCK_WAIT = 30
+# Thư không gõ dồn từng dòng như chat: chờ gộp chỉ làm chậm, nên không áp `debounce_seconds` của Omni Settings.
+NO_DEBOUNCE_CHANNELS = {"Email"}
 FIELDS = [
 	"name",
 	"channel",
@@ -49,7 +52,11 @@ def process_identity(
 ) -> str:
 	"""Xử lý mọi tin New/Retry đến hạn của một khách; trả "done", "busy" hoặc "idle"."""
 	if debounce_seconds is None:
-		debounce_seconds = frappe.db.get_single_value("Omni Settings", "debounce_seconds") or 0
+		debounce_seconds = (
+			0
+			if channel_type_of(identity_key) in NO_DEBOUNCE_CHANNELS
+			else frappe.db.get_single_value("Omni Settings", "debounce_seconds") or 0
+		)
 	if debounce_seconds:
 		time.sleep(debounce_seconds)  # gom tin khách gõ liên tiếp
 	try:
@@ -222,3 +229,8 @@ def post_batch_hooks(batch_id: str, lead: str | None) -> None:
 		if not analyze.enqueue_analyze(batch_id, lead):
 			scoring.on_batch_done(batch_id, lead)  # không qua bot (cuộc gọi, bot tắt): chấm điểm ngay (D2-06)
 			reply.enqueue_reply(batch_id, lead)  # bot phân tích tắt: soạn trả lời ngầm thẳng từ đây (D2-07)
+			# ADR 0038 D3: nhắn riêng chỉ theo lời khách khi không có bot phân tích (tự bắt lỗi)
+			if flags.fb_comment_private_reply_mode() == "Auto":
+				from omni_crm.channels.facebook_comment import private_reply
+
+				private_reply.on_batch(batch_id, lead)

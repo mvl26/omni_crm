@@ -34,7 +34,24 @@
   "batch_id",
   "error_kind",
   "requeue_count",
-  "error_alerted"
+  "error_alerted",
+  "sec_messenger_interact",
+  "reply_to_mid",
+  "reaction_customer",
+  "reaction_customer_at",
+  "col_messenger_interact",
+  "reaction_page",
+  "reaction_page_by",
+  "hidden_at",
+  "hidden_by",
+  "sec_fb_comment",
+  "fb_post",
+  "fb_comment_state",
+  "fb_comment_state_at",
+  "fb_comment_edited_at",
+  "col_fb_comment",
+  "fb_private_reply",
+  "fb_private_reply_at"
  ],
  "fields": [
   {
@@ -208,6 +225,119 @@
    "read_only": 1,
    "no_copy": 1,
    "description": "V21-03: đã nằm trong một cảnh báo gộp của đối soát Meta (không cảnh báo lại mỗi giờ)."
+  },
+  {
+   "fieldname": "sec_messenger_interact",
+   "fieldtype": "Section Break",
+   "label": "Tương tác Messenger (ADR 0027)",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "reply_to_mid",
+   "fieldtype": "Data",
+   "label": "Trả lời tin (mã tin Meta)",
+   "length": 140,
+   "read_only": 1,
+   "description": "Mã tin (mid) mà tin này trả lời (reply một tin cụ thể)."
+  },
+  {
+   "fieldname": "reaction_customer",
+   "fieldtype": "Data",
+   "label": "Khách thả cảm xúc",
+   "length": 32,
+   "read_only": 1
+  },
+  {
+   "fieldname": "reaction_customer_at",
+   "fieldtype": "Datetime",
+   "label": "Lúc khách thả cảm xúc",
+   "read_only": 1
+  },
+  {
+   "fieldname": "col_messenger_interact",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "reaction_page",
+   "fieldtype": "Data",
+   "label": "Page thả cảm xúc",
+   "length": 32,
+   "read_only": 1
+  },
+  {
+   "fieldname": "reaction_page_by",
+   "fieldtype": "Link",
+   "options": "User",
+   "label": "Người thả cảm xúc",
+   "read_only": 1
+  },
+  {
+   "fieldname": "hidden_at",
+   "fieldtype": "Datetime",
+   "label": "Ẩn trong CRM lúc",
+   "read_only": 1,
+   "description": "Thu hồi 1 phía: tin chỉ bị ẩn trong CRM, khách vẫn thấy (Meta không có API thu hồi). Bản ghi gốc giữ nguyên."
+  },
+  {
+   "fieldname": "hidden_by",
+   "fieldtype": "Link",
+   "options": "User",
+   "label": "Người ẩn",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sec_fb_comment",
+   "fieldtype": "Section Break",
+   "label": "Bình luận Facebook (ADR 0038)",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "fb_post",
+   "search_index": 1,
+   "fieldtype": "Link",
+   "label": "Bài Facebook",
+   "options": "Omni Facebook Post",
+   "read_only": 1,
+   "in_standard_filter": 1,
+   "description": "Bài của Trang có bình luận này. Bình luận trả lời một bình luận khác: mã bình luận cha ở 'Trả lời tin (mã tin Meta)'."
+  },
+  {
+   "fieldname": "fb_comment_state",
+   "fieldtype": "Select",
+   "label": "Trạng thái trên Facebook",
+   "options": "\nHiện\nĐã ẩn\nKhách đã gỡ",
+   "read_only": 1
+  },
+  {
+   "fieldname": "fb_comment_state_at",
+   "fieldtype": "Datetime",
+   "label": "Đổi trạng thái lúc",
+   "read_only": 1
+  },
+  {
+   "fieldname": "fb_comment_edited_at",
+   "fieldtype": "Datetime",
+   "label": "Khách sửa lúc",
+   "read_only": 1,
+   "description": "Khách sửa bình luận: nội dung được thay bằng bản mới, bản gốc giữ trong payload gốc."
+  },
+  {
+   "fieldname": "col_fb_comment",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "fb_private_reply",
+   "fieldtype": "Link",
+   "label": "Tin nhắn riêng",
+   "options": "Omni Outbound Message",
+   "read_only": 1,
+   "description": "Tin Messenger đã gửi cho người bình luận (private reply). Meta chỉ cho một tin, trong 7 ngày kể từ lúc bình luận."
+  },
+  {
+   "fieldname": "fb_private_reply_at",
+   "fieldtype": "Datetime",
+   "label": "Nhắn riêng lúc",
+   "read_only": 1
   }
  ],
  "permissions": [
