@@ -1,0 +1,163 @@
+{
+ "actions": [],
+ "creation": "2026-12-03 16:00:00.000000",
+ "modified": "2026-12-03 16:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "module": "Omni CRM",
+ "name": "Omni Facebook Post",
+ "description": "Bài của Trang Facebook có bình luận khách (ADR 0038). Nội dung bài đọc bằng Graph API (pages_read_engagement) khi có bình luận đầu tiên và khi bấm \"Tải lại bình luận\". Không sửa tay.",
+ "sort_field": "last_comment_at",
+ "sort_order": "DESC",
+ "states": [],
+ "autoname": "field:post_id",
+ "naming_rule": "By fieldname",
+ "title_field": "post_id",
+ "search_fields": "message,page_id",
+ "track_changes": 0,
+ "field_order": [
+  "post_id",
+  "page_id",
+  "created_time",
+  "status_type",
+  "col_counts",
+  "comment_count",
+  "last_comment_at",
+  "content_target",
+  "sec_content",
+  "message",
+  "permalink_url",
+  "full_picture",
+  "sec_fetch",
+  "fetched_at",
+  "fetch_error"
+ ],
+ "fields": [
+  {
+   "fieldname": "post_id",
+   "fieldtype": "Data",
+   "label": "Mã bài",
+   "reqd": 1,
+   "unique": 1,
+   "length": 140,
+   "in_list_view": 1,
+   "read_only": 1,
+   "description": "Dạng <page_id>_<post_id> như Meta gửi trong webhook feed."
+  },
+  {
+   "fieldname": "page_id",
+   "fieldtype": "Data",
+   "label": "Page ID",
+   "length": 32,
+   "read_only": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "created_time",
+   "fieldtype": "Datetime",
+   "label": "Đăng lúc",
+   "read_only": 1
+  },
+  {
+   "fieldname": "status_type",
+   "fieldtype": "Data",
+   "label": "Loại bài",
+   "length": 64,
+   "read_only": 1
+  },
+  {
+   "fieldname": "col_counts",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "comment_count",
+   "fieldtype": "Int",
+   "label": "Số bình luận khách đã nạp",
+   "default": "0",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "last_comment_at",
+   "fieldtype": "Datetime",
+   "label": "Bình luận gần nhất",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "content_target",
+   "fieldtype": "Link",
+   "label": "Bài Marketing Hub",
+   "options": "Omni Content Target",
+   "read_only": 1,
+   "description": "Bài do Marketing Hub đăng (khớp mã bài đã đăng), nếu có."
+  },
+  {
+   "fieldname": "sec_content",
+   "fieldtype": "Section Break",
+   "label": "Nội dung bài"
+  },
+  {
+   "fieldname": "message",
+   "fieldtype": "Small Text",
+   "label": "Nội dung",
+   "read_only": 1
+  },
+  {
+   "fieldname": "permalink_url",
+   "fieldtype": "Data",
+   "options": "URL",
+   "length": 1000,
+   "label": "Link bài",
+   "read_only": 1
+  },
+  {
+   "fieldname": "full_picture",
+   "fieldtype": "Small Text",
+   "label": "Ảnh bài (link Meta)",
+   "read_only": 1,
+   "description": "Link ảnh trên máy chủ của Meta, có hạn dùng; tải lại bài để có link mới."
+  },
+  {
+   "fieldname": "sec_fetch",
+   "fieldtype": "Section Break",
+   "label": "Lần đọc gần nhất",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "fetched_at",
+   "fieldtype": "Datetime",
+   "label": "Đọc từ Meta lúc",
+   "read_only": 1
+  },
+  {
+   "fieldname": "fetch_error",
+   "fieldtype": "Small Text",
+   "label": "Lỗi lần đọc gần nhất",
+   "read_only": 1
+  }
+ ],
+ "permissions": [
+  {
+   "role": "Omni Admin",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "share": 1
+  },
+  {
+   "role": "Sales Manager",
+   "read": 1,
+   "report": 1
+  },
+  {
+   "role": "Sales User",
+   "read": 1
+  }
+ ]
+}

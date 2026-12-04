@@ -124,6 +124,35 @@ EXPECTED_WHITELISTED = {
 		"request_phone",  # V3-07: thẻ xin số cho 1 Lead/lần, chỉ trong 48 giờ, chưa có số
 		"send_attachment",  # V3-09: 1 ảnh/tệp của chính Lead tới 1 khách/lần, qua mọi guard của send_zalo
 	},  # V3-01: tab Zalo, 1 Lead/1 khách mỗi lần gửi
+	"api/messenger_tab.py": {
+		"tab_state",
+		"get_conversation",
+		"send",
+		"send_attachment",  # ADR 0023: 1 ảnh/tệp của chính Lead tới 1 khách/lần, qua mọi guard của send_messenger
+		"get_templates",  # ADR 0026: chỉ đọc, điền mẫu tin nhắn cho 1 Lead, không gửi
+		"send_sticker",  # ADR 0027: 1 sticker tới 1 khách/lần, qua mọi guard của send_messenger
+		"react",  # ADR 0027: cảm xúc lên 1 tin của 1 Lead (sender_action, không tạo tin)
+		"hide_message",  # ADR 0027: ẩn 1 tin trong CRM (thu hồi 1 phía), không gửi gì
+		"sticker_packs",  # ADR 0027: chỉ đọc kho sticker của Meta
+		"sticker_pack",
+		"sticker_search",
+		"send_voice",  # ADR 0027 đợt 2: 1 bản ghi âm (đổi MP3) tới 1 khách/lần, qua mọi guard của send_messenger
+		"forward_targets",  # ADR 0027 đợt 2: chỉ đọc, Lead Messenger người dùng được sửa
+		"forward",  # ADR 0027 đợt 2: 1 tin Page đã gửi tới MỘT Lead khác/lần, qua mọi guard của Lead nhận
+	},  # ADR 0023: tab Messenger, 1 Lead/1 khách mỗi lần gửi
+	# ADR 0038: tab Bình luận và trang theo bài; mỗi lần ghi chạm MỘT bình luận của MỘT khách, qua guard của tin ra
+	"api/facebook_comment.py": {
+		"tab_state",
+		"get_comments",
+		"reply",
+		"private_reply",
+		"set_hidden",
+		"list_posts",  # chỉ đọc, quản lý
+		"get_post",  # chỉ đọc, quản lý
+		"reload_post",  # đọc lại bài và bình luận từ Meta, quản lý; không gửi gì
+	},
+	# ADR 0028: nút Connect Facebook Page, chỉ Omni Admin; không gửi tin, không trả dữ liệu khách hay token
+	"api/meta_connect.py": {"start", "callback", "pages", "subscribe"},
 	"identity/duplicates.py": {"dismiss", "merge"},
 	"api/lead_contact.py": {
 		"state",
@@ -137,6 +166,8 @@ BULK_NAME = re.compile(r"bulk|broadcast|mass|blast|newsletter|campaign_send|send
 OUTBOUND_CREATORS = {
 	"api/inbox.py",
 	"channels/zalo/worker_hooks.py",
+	"channels/meta_messenger/worker_hooks.py",  # ADR 0022: ghi echo (tin nhân viên đã gửi), một tin một Lead
+	"channels/facebook_comment/worker_hooks.py",  # ADR 0038: câu Trang trả lời trên Facebook, một tin một Lead
 	"pipeline/outbound.py",
 	"channels/zalo/phone_request.py",  # V3-07: thẻ xin số, mỗi lần MỘT định danh (hẹn theo lô tin vừa Done)
 }

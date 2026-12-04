@@ -206,6 +206,92 @@ def lead_contact_button_enabled() -> bool:
 	return not (row and cint(row[0][0]))
 
 
+def _single_flag(field: str) -> int | None:
+	"""Giá trị Check của Omni Settings đọc thẳng `tabSingles` (Single không áp default JSON); None nếu chưa lưu, lỗi đọc ném ra."""
+	row = frappe.db.sql(
+		"select value from `tabSingles` where doctype = 'Omni Settings' and field = %s", (field,)
+	)
+	return cint(row[0][0]) if row else None
+
+
+def messenger_tab_enabled() -> bool:
+	"""Có hiện tab "Messenger" trong trang Lead/Deal không (ADR 0023). Cực tính NGƯỢC (`messenger_tab_disabled`):
+	chưa lưu hoặc 0 = hiện, 1 = ẩn. Lỗi đọc = ẩn."""
+	try:
+		return not _single_flag("messenger_tab_disabled")
+	except Exception:
+		return False
+
+
+def messenger_in_activity_enabled() -> bool:
+	"""Có ghi tin Messenger mới vào tab Hoạt động/Email không (ADR 0023). Mặc định TẮT: chỉ giá trị 1 mới bật. Lỗi đọc = tắt."""
+	try:
+		return bool(_single_flag("messenger_in_activity_enabled"))
+	except Exception:
+		return False
+
+
+def messenger_media_send_enabled() -> bool:
+	"""Có cho sale gửi ảnh/tệp qua Messenger không (ADR 0023). Mặc định TẮT. Lỗi đọc = tắt."""
+	try:
+		return bool(_single_flag("messenger_media_send_enabled"))
+	except Exception:
+		return False
+
+
+FB_COMMENT_BOT_MODES = ("Off", "Draft", "Auto")
+FB_COMMENT_PRIVATE_MODES = ("Off", "Manual", "Auto")
+FB_COMMENT_PRIVATE_TEXT = (
+	"Chào anh/chị, Miyano Việt Nam đã nhận bình luận của anh/chị. Anh/chị cần tư vấn hoặc báo giá sản phẩm nào, "
+	"cứ nhắn lại ở đây để nhân viên hỗ trợ ngay ạ."
+)
+
+
+def _single_text(field: str) -> str | None:
+	"""Giá trị chữ của Omni Settings đọc thẳng `tabSingles` (Single không áp default JSON); None nếu chưa lưu."""
+	row = frappe.db.sql(
+		"select value from `tabSingles` where doctype = 'Omni Settings' and field = %s", (field,)
+	)
+	return str(row[0][0]) if row and row[0][0] is not None else None
+
+
+def fb_comment_enabled() -> bool:
+	"""Công tắc tổng của bình luận Facebook (ADR 0038): nạp, tab, trả lời, ẩn, nhắn riêng. Mặc định TẮT, lỗi đọc = tắt."""
+	try:
+		return bool(_single_flag("fb_comment_enabled"))
+	except Exception:
+		return False
+
+
+def fb_comment_bot_mode() -> str:
+	"""Off / Draft / Auto của bot trả lời bình luận (ADR 0038). Chưa lưu, giá trị lạ hoặc lỗi đọc = Off."""
+	try:
+		value = _single_text("fb_comment_bot_mode")
+	except Exception:
+		return "Off"
+	return value if value in FB_COMMENT_BOT_MODES else "Off"
+
+
+def fb_comment_private_reply_mode() -> str:
+	"""Off / Manual / Auto của nhắn riêng cho người bình luận (ADR 0038). Chưa lưu = Manual; giá trị lạ hoặc lỗi = Off."""
+	try:
+		value = _single_text("fb_comment_private_reply_mode")
+	except Exception:
+		return "Off"
+	if value is None:
+		return "Manual"
+	return value if value in FB_COMMENT_PRIVATE_MODES else "Off"
+
+
+def fb_comment_private_reply_text() -> str:
+	"""Câu mở đầu bot dùng khi tự nhắn riêng (ADR 0038); chưa lưu hoặc rỗng thì dùng câu mặc định."""
+	try:
+		value = (_single_text("fb_comment_private_reply_text") or "").strip()
+	except Exception:
+		value = ""
+	return value or FB_COMMENT_PRIVATE_TEXT
+
+
 def zalo_in_activity_enabled() -> bool:
 	"""Có ghi tin Zalo OA mới vào tab Hoạt động/Email của Lead/Deal không (V3-02, ADR 0017). Mặc định TẮT (tin Zalo
 	chỉ ở tab Zalo và Hộp thư): Single không áp default JSON nên "chưa từng lưu" = không có hàng = tắt, và lưu 0 cũng
