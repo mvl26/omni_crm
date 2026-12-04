@@ -25,6 +25,8 @@ ROOT = pathlib.Path(omni_crm.__file__).parent
 # trả dữ liệu khách không kiểm quyền không.
 EXPECTED_WHITELISTED = {
 	"api/media.py": {"check_storage"},  # ADR 0033: nút Kiểm kho ảnh S3 (Omni Admin)
+	# ADR 0037: kho tệp mã hóa; kiểm kho và trạng thái chỉ Omni Admin, xem bản lưu/tệp bản lưu kiểm quyền đọc MỘT bản lưu
+	"kho_tep/api.py": {"kiem_kho", "trang_thai", "xem_ban_luu", "tai_tep_ban_luu"},
 	"api/script.py": {  # ADR 0032 (bot kịch bản v3): MỘT Lead mỗi lần gọi; bot_status kiểm quyền đọc, còn lại POST + quyền ghi Lead
 		"bot_status",
 		"return_to_bot",

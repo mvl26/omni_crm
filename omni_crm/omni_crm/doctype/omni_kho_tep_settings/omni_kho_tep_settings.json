@@ -1,0 +1,103 @@
+{
+ "actions": [],
+ "creation": "2026-11-26 15:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "sec_luu_bai",
+  "luu_bai_bat",
+  "chi_chuyen_bai_da_duyet",
+  "col_luu_bai",
+  "sec_tep",
+  "tep_bat",
+  "giu_ban_ma_tren_may",
+  "mo_pdf_tren_trinh_duyet",
+  "col_tep",
+  "ghi_chu"
+ ],
+ "fields": [
+  {
+   "fieldname": "sec_luu_bai",
+   "fieldtype": "Section Break",
+   "label": "Lưu bài đã đăng (bucket crm-luu-tru)",
+   "description": "Chỉ bài ĐÃ ĐĂNG (ít nhất một nền tảng Đăng thành công thật, không tính Chế độ thử) mới được lưu: nội dung chữ và tệp, mã hóa MYE1. Bài nháp không bao giờ được lưu. Sửa sau khi đăng thì thêm phiên bản. Xem bản lưu: danh sách Omni Content Archive. Tài liệu spd/docs/40."
+  },
+  {
+   "fieldname": "luu_bai_bat",
+   "fieldtype": "Check",
+   "label": "Lưu bài đã đăng lên kho (mã hóa)",
+   "default": "0"
+  },
+  {
+   "fieldname": "chi_chuyen_bai_da_duyet",
+   "fieldtype": "Check",
+   "label": "Ảnh và tệp của bài chỉ lên kho ảnh crm-media khi bài đã được duyệt",
+   "default": "1",
+   "description": "Bật (khuyến nghị): bài Nháp, Chờ duyệt, Đã hủy giữ ảnh trên máy CRM; khi Marketing Manager duyệt (lên lịch) thì ảnh, video, PDF mới chuyển lên crm-media để Facebook/Zalo tải. Tắt: như cũ (ADR 0033), ảnh chuyển ngay khi lưu bài nháp."
+  },
+  {
+   "fieldname": "col_luu_bai",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "sec_tep",
+   "fieldtype": "Section Break",
+   "label": "Tệp đính kèm CRM Lead / CRM Deal (bucket crm-files)",
+   "description": "Tệp người dùng đính kèm Lead/Deal (ô Đính kèm của /crm, thư, ghi chú, thanh Đính kèm của Desk) đi thẳng vào kho mã hóa, không ghi lên đĩa site. Không chặn theo loại tệp (chốt 26/11/2026): tệp có thể chứa hoặc chạy mã chỉ tải về, qua trang cảnh báo. Tệp tab Messenger/Zalo gửi khách và ảnh đại diện Lead KHÔNG đi kho (giữ như cũ). Mở tệp: phải đăng nhập và có quyền xem Lead/Deal."
+  },
+  {
+   "fieldname": "tep_bat",
+   "fieldtype": "Check",
+   "label": "Tệp mới của Lead/Deal lưu vào kho (mã hóa)",
+   "default": "0"
+  },
+  {
+   "fieldname": "giu_ban_ma_tren_may",
+   "fieldtype": "Check",
+   "label": "Giữ thêm một bản mã trên máy CRM (ngoài thư mục site)",
+   "default": "1",
+   "description": "Bản thứ hai, chỉ là bản mã, ở LOCAL_DIR của /etc/miyano-kho-tep/crm.conf; không bao giờ phát cho người dùng. Khi MinIO hay mạng văn phòng ngừng: tệp vẫn mở được và tải lên được, job đẩy bù lên MinIO."
+  },
+  {
+   "fieldname": "mo_pdf_tren_trinh_duyet",
+   "fieldtype": "Check",
+   "label": "Mở PDF ngay trên trình duyệt",
+   "default": "1",
+   "description": "Tắt nếu trình duyệt không hiện được PDF (do CSP sandbox): PDF sẽ tải về."
+  },
+  {
+   "fieldname": "col_tep",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "ghi_chu",
+   "fieldtype": "Small Text",
+   "label": "Cấu hình máy chủ",
+   "read_only": 1,
+   "default": "Địa chỉ MinIO, tài khoản và khóa chủ KHÔNG nằm ở đây và không nằm trong site_config.json: đọc từ /etc/miyano-kho-tep/crm.conf và /etc/miyano-kho-tep/crm.kek trên máy chủ CRM."
+  }
+ ],
+ "issingle": 1,
+ "permissions": [
+  {
+   "role": "Omni Admin",
+   "read": 1,
+   "write": 1,
+   "create": 1
+  },
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1
+  }
+ ],
+ "modified": "2026-11-27 09:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Omni CRM",
+ "name": "Omni Kho Tep Settings",
+ "owner": "Administrator",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}
