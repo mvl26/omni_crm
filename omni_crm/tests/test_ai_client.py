@@ -7,7 +7,10 @@ from unittest import mock
 
 import anthropic
 import frappe
-import httpx
+
+# anthropic 2.x (pyproject: >=2.3.0,<3) dùng gói httpx2 và không kéo theo httpx: bench mới (CI) không có httpx.
+# Lỗi giả của SDK dựng bằng đúng thư viện HTTP mà SDK dùng.
+import httpx2 as httpx
 from frappe.tests.utils import FrappeTestCase
 
 from omni_crm.bot import ai_client
