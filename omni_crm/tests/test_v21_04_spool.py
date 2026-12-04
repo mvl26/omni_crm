@@ -43,7 +43,12 @@ def request_of(body: bytes, good_mac: bool = True):
 		"Cookie": "sid=khong-duoc-vao-spool",
 	}
 	return SimpleNamespace(
-		method="POST", content_length=len(body), get_data=lambda: body, headers=headers, args={"ch": NAME}
+		method="POST",
+		content_length=len(body),
+		get_data=lambda: body,
+		headers=headers,
+		args={"ch": NAME},
+		host="omni.test",  # crm bản mới đọc host của request khi dựng link Notification Log
 	)
 
 

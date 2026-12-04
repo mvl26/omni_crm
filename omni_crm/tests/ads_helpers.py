@@ -195,8 +195,14 @@ def graph_router(lead=None, ad=None, disclaimer=None, calls=None, fail=None):
 def call_webhook(fn, raw: bytes, headers=None, method="POST", args=None, ip="10.9.9.9"):
 	"""Gọi hàm webhook với request giả; trả (kết quả, mã HTTP). enqueue được giả để không đẩy vào Redis."""
 	args = args or {}
+	# host: crm bản mới dựng link trong Notification Log bằng get_url(), đọc host của request đang chạy
 	frappe.local.request = SimpleNamespace(
-		method=method, content_length=len(raw), get_data=lambda: raw, headers=headers or {}, args=args
+		method=method,
+		content_length=len(raw),
+		get_data=lambda: raw,
+		headers=headers or {},
+		args=args,
+		host="omni.test",
 	)
 	frappe.local.request_ip = ip
 	frappe.local.form_dict = frappe._dict(args)

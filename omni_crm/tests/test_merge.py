@@ -66,8 +66,9 @@ class TestMergeLeads(IdentityTestCase):
 				{
 					"doctype": "CRM Call Log",
 					"id": "TD105-call-1",
-					"from": "a",
-					"to": "b",
+					# crm bản mới đặt from/to là ô Phone (kiểm số hợp lệ): dùng số test thay cho "a", "b"
+					"from": e164(98),
+					"to": e164(99),
 					"type": "Incoming",
 					"status": "Completed",
 					"reference_doctype": "CRM Lead",

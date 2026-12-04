@@ -421,13 +421,25 @@ def get_side(lead: str) -> dict[str, Any]:
 	lead = _readable(lead)
 	deal = lead_bridge.get_deal_for_lead(lead)
 	refs = [lead] + ([deal] if deal else [])
+	# Việc còn mở trước, rồi việc đã xong/hủy; mỗi nhóm theo hạn. Hai truy vấn thay cho order_by
+	# "status in (...) asc": Frappe 15 bản mới (đã gặp ở 15.128.0) không cho biểu thức đó trong order_by.
+	fields = ["name", "title", "status", "due_date", "assigned_to", "priority"]
+	closed = ["Done", "Canceled"]
 	tasks = frappe.get_all(
 		"CRM Task",
-		filters={"reference_docname": ["in", refs]},
-		fields=["name", "title", "status", "due_date", "assigned_to", "priority"],
-		order_by="status in ('Done', 'Canceled') asc, due_date asc",
+		filters={"reference_docname": ["in", refs], "status": ["not in", closed]},
+		fields=fields,
+		order_by="due_date asc",
 		limit_page_length=30,
 	)
+	if len(tasks) < 30:
+		tasks += frappe.get_all(
+			"CRM Task",
+			filters={"reference_docname": ["in", refs], "status": ["in", closed]},
+			fields=fields,
+			order_by="due_date asc",
+			limit_page_length=30 - len(tasks),
+		)
 	names = _names([t.assigned_to for t in tasks])
 	# get_list (áp permission_query_conditions): chỉ cặp mà người dùng đọc được CẢ hai Lead, vì `reason` có thể lộ SĐT/tên Lead kia
 	candidates = frappe.get_list(

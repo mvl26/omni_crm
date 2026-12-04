@@ -20,6 +20,7 @@ def fake_request(
 		content_length=len(body) if length is None else length,
 		get_data=lambda: body,
 		headers=headers,
+		host="omni.test",  # crm bản mới đọc host của request khi dựng link Notification Log
 	)
 
 
