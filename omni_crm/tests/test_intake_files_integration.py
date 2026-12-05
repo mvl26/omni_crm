@@ -72,6 +72,9 @@ def cleanup():
 	frappe.db.delete("Omni Duplicate Candidate", {"lead_a": ["in", lead_list]})
 	frappe.db.delete("Omni Duplicate Candidate", {"lead_b": ["in", lead_list]})
 	frappe.db.delete("Omni Identity", {"name": ["in", idents or [""]]})
+	# Định danh Web Form có khóa băm (không chứa PREFIX): xóa theo Lead. Sót lại thì trỏ tới tên Lead đã xóa; delete_doc
+	# lùi bộ đếm dãy số nên Lead tạo sau (module khác) lấy lại đúng tên đó và "thừa kế" định danh (vd bot đang tạm dừng).
+	frappe.db.delete("Omni Identity", {"lead": ["in", lead_list]})
 	for lead in leads:
 		frappe.delete_doc("CRM Lead", lead, force=True, ignore_permissions=True, delete_permanently=True)
 	for name in channels:
