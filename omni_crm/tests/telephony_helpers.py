@@ -94,6 +94,8 @@ def fake_request(payload, args: dict | None = None, headers: dict | None = None,
 	body = payload if isinstance(payload, bytes) else json.dumps(payload, ensure_ascii=False).encode()
 	return SimpleNamespace(
 		method=method,
+		# Frappe 15 bản mới (15.128.0) đọc request.path trong assign_to (CRM Task của crm tự giao việc khi tạo)
+		path="/api/method/omni_crm.api.webhooks.telephony_event",
 		content_length=len(body),
 		get_data=lambda: body,
 		headers={SIGN_HEADER: SIGN_VALUE} if headers is None else headers,

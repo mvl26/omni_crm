@@ -10,7 +10,7 @@ import functools
 import re
 import unicodedata
 
-from omni_crm.identity.normalize import strip_accents
+from omni_crm.identity.normalize import drop_chars, strip_accents
 
 # Cyrillic/Hy Lạp/chữ lạ trông giống Latin (đã hạ chữ thường trước khi tra).
 _HOMOGLYPHS = str.maketrans(
@@ -36,7 +36,8 @@ def _clean_str(text: str) -> str:
 	if not text:
 		return ""
 	t = unicodedata.normalize("NFKC", text)
-	t = "".join(c for c in t if unicodedata.category(c) not in ("Cf", "Cc") or c in "\n\t ")
+	# bỏ ký tự loại Cf/Cc trừ xuống dòng, tab, dấu cách; xét các ký tự khác nhau của chuỗi, không duyệt từng ký tự
+	t = drop_chars(t, {c for c in set(t) if c not in "\n\t " and unicodedata.category(c) in ("Cf", "Cc")})
 	t = strip_accents(t.casefold().translate(_HOMOGLYPHS))  # NFD, bỏ dấu kể cả đ -> d, chữ thường
 	return t
 

@@ -22,6 +22,8 @@ DEFAULT_SOURCE_MAP = {
 	"Meta Lead Ads": "Quảng cáo Meta",
 	"Google Lead Form": "Quảng cáo Google",
 	"Web Form": "Website",
+	"Meta Messenger": "Facebook Messenger",  # ADR 0022
+	"Facebook Comment": "Facebook bình luận",  # ADR 0038
 }
 INBOX_ROUTE = "/app/omni-inbox"
 

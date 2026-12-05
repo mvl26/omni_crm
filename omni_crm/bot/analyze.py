@@ -672,6 +672,11 @@ def after_analyze(batch_id: str, lead: str | None) -> None:
 
 	scoring.run_scoring(lead)
 	auto_send.on_analysis(batch_id, lead)  # D3-05: ngắt mạch khiếu nại (tự bắt lỗi)
+	# ADR 0038 D3: nhắn riêng cho bình luận hỏi giá/sản phẩm theo ý định vừa phân tích (tự bắt lỗi)
+	if flags.fb_comment_private_reply_mode() == "Auto":
+		from omni_crm.channels.facebook_comment import private_reply
+
+		private_reply.on_batch(batch_id, lead, intent=reply.analysis_of(batch_id).get("intent"))
 	reply.enqueue_reply(batch_id, lead)
 
 

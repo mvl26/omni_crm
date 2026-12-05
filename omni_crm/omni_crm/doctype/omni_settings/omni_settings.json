@@ -95,7 +95,9 @@
   "meta_requeue_disabled",
   "webhook_spool_disabled",
   "zalo_tab_disabled",
+  "messenger_tab_disabled",
   "zalo_in_activity_enabled",
+  "messenger_in_activity_enabled",
   "lead_contact_button_disabled",
   "sec_zalo_growth",
   "phone_request_enabled",
@@ -106,6 +108,13 @@
   "zalo_quota_total",
   "zalo_quota_cycle_end",
   "zalo_media_send_enabled",
+  "messenger_media_send_enabled",
+  "sec_fb_comment",
+  "fb_comment_enabled",
+  "fb_comment_bot_mode",
+  "col_fb_comment",
+  "fb_comment_private_reply_mode",
+  "fb_comment_private_reply_text",
   "sec_release_gate",
   "q1_allowed",
   "q11_allowed",
@@ -652,11 +661,25 @@
    "description": "Bật: ẩn tab Zalo (bong bóng chat + khung trả lời) trong giao diện CRM. Chưa từng lưu hoặc 0 = hiện (cực tính ngược để lần lưu Omni Settings đầu tiên không vô tình tắt). Hộp thư và dòng thời gian không bị ảnh hưởng."
   },
   {
+   "fieldname": "messenger_tab_disabled",
+   "fieldtype": "Check",
+   "label": "Tắt tab Messenger trong trang Lead/Deal",
+   "default": "0",
+   "description": "Bật: ẩn tab Messenger (bong bóng chat + khung trả lời) trong giao diện CRM (ADR 0023). Chưa từng lưu hoặc 0 = hiện. Hộp thư không bị ảnh hưởng; nên bật thêm 'Hiện tin Messenger mới trong tab Hoạt động/Email' nếu tắt tab."
+  },
+  {
    "fieldname": "zalo_in_activity_enabled",
    "fieldtype": "Check",
    "label": "Hiện tin Zalo mới trong tab Hoạt động/Email",
    "default": "0",
    "description": "Bật: tin Zalo OA GHI MỚI vẫn hiện thành thẻ trong tab Hoạt động/Email của Lead/Deal như trước V3-02. Chưa từng lưu hoặc 0 (mặc định) = ẩn: tin Zalo chỉ ở tab Zalo và Hộp thư. Công tắc này chỉ áp cho tin ghi sau đó; tin cũ đổi bằng lệnh omni_crm.ops.hide_zalo_activity.run (tham số reverse). Email không bị ảnh hưởng."
+  },
+  {
+   "fieldname": "messenger_in_activity_enabled",
+   "fieldtype": "Check",
+   "label": "Hiện tin Messenger mới trong tab Hoạt động/Email",
+   "default": "0",
+   "description": "Bật: tin Messenger GHI MỚI hiện thành thẻ trong tab Hoạt động/Email của Lead/Deal (như ADR 0022). Chưa từng lưu hoặc 0 (mặc định) = ẩn: tin Messenger chỉ ở tab Messenger và Hộp thư (ADR 0023). Tin cũ đổi bằng lệnh omni_crm.ops.hide_messenger_activity.run (tham số reverse)."
   },
   {
    "fieldname": "lead_contact_button_disabled",
@@ -721,6 +744,53 @@
    "label": "Bật gửi ảnh / tệp qua Zalo cho mọi khách",
    "default": "0",
    "description": "Tắt (mặc định): nút đính kèm trên tab Zalo chỉ gửi được tới tài khoản Zalo thử nghiệm ghi cứng trong code, mọi khách khác bị chặn ở tầng gửi. Bật: sale gửi ảnh (JPG/PNG/GIF) và tệp (PDF/DOC/DOCX/CSV) cho mọi khách."
+  },
+  {
+   "fieldname": "messenger_media_send_enabled",
+   "fieldtype": "Check",
+   "label": "Bật gửi ảnh / tệp qua Messenger",
+   "default": "0",
+   "description": "Tắt (mặc định): tab Messenger không có nút đính kèm, máy chủ từ chối gửi tệp. Bật: sale gửi ảnh (JPG/PNG/GIF), video (MP4), âm thanh (MP3/M4A) và tệp (PDF, Word, Excel, CSV, TXT, ZIP) tối đa 25 MB, trong 24 giờ kể từ tin cuối của khách (ADR 0023)."
+  },
+  {
+   "fieldname": "sec_fb_comment",
+   "fieldtype": "Section Break",
+   "label": "Bình luận Facebook (ADR 0038)",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "fb_comment_enabled",
+   "fieldtype": "Check",
+   "label": "Bật bình luận Facebook trong CRM",
+   "default": "0",
+   "description": "Tắt (mặc định): không nạp bình luận từ file của miyano-intake (file giữ nguyên để nạp sau), ẩn tab Bình luận và trang Bình luận Facebook, máy chủ từ chối trả lời, ẩn, nhắn riêng. Cần thêm `facebook_comment` vào site_config `omni_intake_kinds` và một Omni Channel loại Facebook Comment đang bật."
+  },
+  {
+   "fieldname": "fb_comment_bot_mode",
+   "fieldtype": "Select",
+   "label": "Bot trả lời bình luận",
+   "options": "Off\nDraft\nAuto",
+   "default": "Off",
+   "description": "Off: bot không soạn trả lời bình luận. Draft: bot soạn nháp, nhân viên bấm Đăng ở tab Bình luận. Auto: bot đăng ngay câu trả lời công khai, qua đủ chốt chặn của tự gửi (khóa hạ tầng `omni_auto_send_allowed`, giờ hoạt động, nhân viên đã trả lời thì dừng). Câu trả lời ngắn, lấy từ Kho tri thức, không hỏi thông tin cá nhân công khai."
+  },
+  {
+   "fieldname": "col_fb_comment",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "fb_comment_private_reply_mode",
+   "fieldtype": "Select",
+   "label": "Nhắn riêng cho người bình luận",
+   "options": "Off\nManual\nAuto",
+   "default": "Manual",
+   "description": "Off: không ai nhắn riêng được. Manual (mặc định): nhân viên bấm Nhắn riêng trên từng bình luận. Auto: thêm việc bot tự gửi câu mở đầu dưới đây cho bình luận hỏi giá hoặc sản phẩm (theo bot phân tích). Meta chỉ cho một tin, trong 7 ngày kể từ lúc bình luận; khách trả lời thì hội thoại chuyển sang tab Messenger."
+  },
+  {
+   "fieldname": "fb_comment_private_reply_text",
+   "fieldtype": "Small Text",
+   "label": "Câu mở đầu nhắn riêng",
+   "default": "Chào anh/chị, Miyano Việt Nam đã nhận bình luận của anh/chị. Anh/chị cần tư vấn hoặc báo giá sản phẩm nào, cứ nhắn lại ở đây để nhân viên hỗ trợ ngay ạ.",
+   "description": "Bot dùng câu này khi tự nhắn riêng; nhân viên được sửa trước khi gửi."
   },
   {
    "fieldname": "sec_release_gate",

@@ -373,19 +373,20 @@ def assign(lead: str, form_doc) -> list[str]:
 	giữ kết quả Assignment Rule tự chạy lúc tạo Lead (G11). Trả danh sách người phụ trách sau cùng."""
 	from frappe.desk.form import assign_to
 
+	from omni_crm.utils.frappe_compat import assign_to_add
+
 	with _as_admin():
 		owner = form_doc.default_owner if form_doc and form_doc.default_owner else None
 		if owner and frappe.db.get_value("User", owner, "enabled"):
 			if recipients(lead) != [owner]:
 				assign_to.clear(LEAD, lead, ignore_permissions=True)
-				assign_to.add(
+				assign_to_add(
 					{
 						"assign_to": [owner],
 						"doctype": LEAD,
 						"name": lead,
 						"description": _("Lead từ biểu mẫu quảng cáo"),
-					},
-					ignore_permissions=True,
+					}
 				)
 			frappe.db.set_value(LEAD, lead, "lead_owner", owner, update_modified=False)
 		elif form_doc and form_doc.assignment_rule and not recipients(lead):

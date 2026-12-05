@@ -41,8 +41,9 @@ class SignedZaloCase(ZaloTestCase):
 		"""Gọi webhook với payload `data` (ký đúng nếu headers None); trả mã HTTP."""
 		raw = body_of(data)
 		hdr = sign(raw, str(data["timestamp"])) if headers is None else headers
+		# host: crm bản mới dựng link Notification Log bằng get_url() khi job sau đó báo cho sale
 		frappe.local.request = SimpleNamespace(
-			method="POST", content_length=len(raw), get_data=lambda: raw, headers=hdr
+			method="POST", content_length=len(raw), get_data=lambda: raw, headers=hdr, host="omni.test"
 		)
 		frappe.local.form_dict = frappe._dict(ch=self.channel.name)
 		frappe.local.response = frappe._dict()

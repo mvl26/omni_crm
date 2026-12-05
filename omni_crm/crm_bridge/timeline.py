@@ -26,10 +26,15 @@ OUTBOUND = "Omni Outbound Message"
 COMMUNICATION = "Communication"
 EMAIL = "Email"
 ZALO = "Zalo OA"
+MESSENGER = "Meta Messenger"
+FB_COMMENT = "Facebook Comment"
 # Sự kiện có nội dung hội thoại để hiện trên dòng thời gian (follow/unfollow/user_info... không hiện).
 TIMELINE_EVENTS = {"message", "oa_echo", "form_lead"}
 SUBJECT_LEN = 80
 REALTIME_EVENT = "omni_inbox_update"
+# Bộ nghe có sẵn của giao diện CRM (crm/frontend/src/socket.js): nhận khóa đệm rồi tự tải lại tài nguyên đó.
+# Khối hoạt động/email của trang Lead/Deal có khóa ["activity", tên] (components/Activities/Activities.vue).
+REFETCH_EVENT = "refetch_resource"
 
 
 def resolve_target(target: str | None) -> tuple[str, str] | None:
@@ -80,15 +85,36 @@ def _identity_display_name(row: Any) -> str | None:
 	return None
 
 
+LOCAL_FILE_PREFIXES = ("/files/", "/private/files/")
+
+
+def _local_media(att: dict, url: str, label: str) -> str:
+	"""Tệp đã lưu trong File của hệ thống (Messenger, ADR 0022): ảnh/sticker hiện ảnh, video/âm thanh có trình phát."""
+	kind, mime, src = str(att.get("type") or ""), str(att.get("mime") or ""), escape_html(url)
+	link = f'<a href="{src}" target="_blank" rel="noopener">{label}</a>'
+	if kind in ("image", "sticker") or mime.startswith("image/"):
+		return f'<a href="{src}" target="_blank" rel="noopener"><img src="{src}" alt="{label}" style="max-width:240px;max-height:240px"></a>'
+	if kind == "video" or mime.startswith("video/"):
+		return f'<video controls preload="metadata" src="{src}" style="max-width:320px;max-height:240px"></video><br>{link}'
+	if kind == "audio" or mime.startswith("audio/"):
+		return f'<audio controls preload="none" src="{src}"></audio><br>{link}'
+	return f"📎 {link}"
+
+
 def render_text(text: str | None, attachments: list[dict] | None = None) -> str:
-	"""HTML an toàn cho nội dung tin: thoát ký tự, xuống dòng thành <br>, đính kèm là liên kết http(s)."""
+	"""HTML an toàn cho nội dung tin: thoát ký tự, xuống dòng thành <br>, đính kèm là liên kết http(s); tệp đã lưu trong
+	File của hệ thống hiện ảnh/trình phát; tệp không lưu được chỉ ghi tên và lý do."""
 	html = escape_html(text or "").replace("\r\n", "\n").replace("\n", "<br>")
 	links = []
 	for att in attachments or []:
 		url = str(att.get("url") or "")
+		label = escape_html(str(att.get("name") or url))
 		if url.startswith(("http://", "https://")):
-			label = escape_html(str(att.get("name") or url))
 			links.append(f'<a href="{escape_html(url)}" target="_blank" rel="noopener">{label}</a>')
+		elif url.startswith(LOCAL_FILE_PREFIXES):
+			links.append(_local_media(att, url, label))
+		elif att.get("note"):
+			links.append(f"📎 {label} ({escape_html(str(att.get('note')))})")
 	if links:
 		html += "<br>" + "<br>".join(links)
 	return f"<p>{html}</p>"
@@ -115,6 +141,10 @@ def communication_type_for(channel_type: str | None) -> str:
 	`Omni Settings.zalo_in_activity_enabled`; kênh khác (form quảng cáo, web form) giữ "Communication"."""
 	if channel_type == ZALO and not flags.zalo_in_activity_enabled():
 		return "Chat"
+	if channel_type == MESSENGER and not flags.messenger_in_activity_enabled():
+		return "Chat"  # ADR 0023: tin Messenger ở tab Messenger và Hộp thư
+	if channel_type == FB_COMMENT:
+		return "Chat"  # ADR 0038: bình luận ở tab Bình luận và trang Bình luận theo bài
 	return "Communication"
 
 
@@ -274,6 +304,7 @@ def append_outbound(target: str | None, outbound: str | Any) -> str | None:
 			"is_sandbox",
 			"attachment_kind",
 			"attachment_name",
+			"sticker_id",
 		],
 		as_dict=True,
 	)
@@ -283,6 +314,8 @@ def append_outbound(target: str | None, outbound: str | Any) -> str | None:
 		from omni_crm.channels.zalo.media_out import display_text
 
 		row.text = display_text(row.text, row.attachment_kind, row.attachment_name)
+	elif row.sticker_id and not row.text:  # ADR 0027: tin sticker Messenger
+		row.text = _("[Sticker]")
 	channel_type = frappe.db.get_value("Omni Channel", row.channel, "channel_type") or ""
 	if channel_type == EMAIL:
 		return None
@@ -331,6 +364,23 @@ def notify(lead: str | None, channel_types: list[str] | None = None) -> None:
 		pass
 	for user in filter(None, users):
 		frappe.publish_realtime(REALTIME_EVENT, payload, user=user, after_commit=True)
+	refresh_activity(lead)
+
+
+def refresh_activity(lead: str) -> None:
+	"""Trang Lead (và Deal của nó) đang mở tự tải lại khối hoạt động/email, không phải F5.
+
+	Gửi vào phòng riêng của tài liệu: chỉ trình duyệt đang mở đúng tài liệu đó (Frappe kiểm quyền đọc khi đăng ký
+	phòng) mới nhận. Tin chỉ có khóa đệm; trình duyệt tự gọi API có kiểm quyền để tải lại.
+	"""
+	targets = [(LEAD, lead)]
+	deal = lead_bridge.get_deal_for_lead(lead)
+	if deal:
+		targets.append((DEAL, deal))
+	for doctype, name in targets:
+		frappe.publish_realtime(
+			REFETCH_EVENT, {"cache_key": ["activity", name]}, doctype=doctype, docname=name, after_commit=True
+		)
 
 
 def conversation_turns(lead: str, until: Any = None) -> list[dict]:

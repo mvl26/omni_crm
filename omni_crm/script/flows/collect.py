@@ -87,7 +87,7 @@ MIRROR_KEYS = (
 
 def reset_answers(identity: str, **values) -> None:
 	"""Xoá câu trả lời của nhánh thu thông tin trước (kèm bản sao cấp trên) và ghi thêm `values`."""
-	state.update_state(identity, **{**dict.fromkeys(MIRROR_KEYS), "answers": {}, **values})
+	state.update_state(identity, **{**dict.fromkeys(MIRROR_KEYS), "answers": {}, "lines": None, "qty_round": None, **values})
 
 
 # --- Tra cứu ---------------------------------------------------------------------------------------------------
@@ -103,6 +103,8 @@ def known(ctx: RouteContext, field: str, lead_only: bool = False) -> bool:
 		return False
 	st = engine.script_state(ctx)
 	answers = {} if lead_only else store.as_dict(st.get("answers"))
+	if field == "quantity" and not lead_only and _lines_missing(st):
+		return False  # báo giá nhiều mặt hàng: còn dòng chưa có số lượng thì vẫn phải hỏi (không coi là đã trả lời)
 	if field in answers or f"{field}_raw" in answers or f"{field}_declined" in answers:
 		return True
 	lead = _lead(ctx.lead)
@@ -169,8 +171,14 @@ ACK_LABELS = {
 	"adjust": "nội dung cần điều chỉnh",
 }  # trường không có ở đây (vd spd_value: khoảng giá trị tiền) thì không xác nhận lại
 ACK_MAX_VALUE = 80
+ACK_MAX_TOTAL = 600  # cả danh sách nhiều mặt hàng (27/11: danh sách 4 mặt hàng từ tệp bị bỏ khỏi tin đọc lại)
 ACK_UNSAFE = re.compile(r"https?://|www\.|[<>{}\[\]|\\`$#@]", re.I)
-ACK_MONEY = re.compile(r"\d[\d.,]*\s*(đ|₫|vnd|vnđ|đồng|dong|nghìn|ngàn|k|triệu|trieu|tr|tỷ|tỉ|usd|\$)(?![a-zà-ỹ])", re.I)
+# số tiền: không nhắc lại. "1 triệu cái", "5 nghìn hộp" là SỐ LƯỢNG (từ chỉ số đứng trước đơn vị hàng), không phải tiền
+_ITEM_UNIT = r"(?:hộp|cái|chiếc|thùng|bộ|gói|lọ|chai|túi|cuộn|đôi|kg|lít|tấm|vỉ|ống|bịch|cây|tuýp|kiện|can|bao|viên|tờ|tập|hop|cai|chiec|thung|goi|chai|doi)"
+ACK_MONEY = re.compile(
+	r"\d[\d.,]*\s*(?:(?:đ|₫|vnd|vnđ|đồng|dong|usd|\$)(?![a-zà-ỹ])|(?:nghìn|ngàn|k|triệu|trieu|tr|tỷ|tỉ)(?![a-zà-ỹ])(?!\s*" + _ITEM_UNIT + r"(?![a-zà-ỹ])))",
+	re.I,
+)
 
 
 # đuôi hỏi lại / lời gọi ở cuối câu trả lời: không thuộc thông tin cần xác nhận
@@ -191,8 +199,10 @@ def ack_value(value: str | None) -> str:
 	lạ, không số tiền; không đạt thì trả chuỗi rỗng (bot không nhắc lại phần đó)."""
 	text = " ".join(str(value or "").split()).strip(" .;,")
 	text = ACK_TAIL.sub("", text).strip(" .;,")  # "thứ 3 tuần sau được k em" -> "thứ 3 tuần sau"
-	if not text or len(text) > ACK_MAX_VALUE or ACK_UNSAFE.search(text) or ACK_MONEY.search(text):
+	if not text or len(text) > ACK_MAX_TOTAL or ACK_UNSAFE.search(text) or ACK_MONEY.search(text):
 		return ""
+	if len(text) > ACK_MAX_VALUE and any(len(piece) > ACK_MAX_VALUE for piece in re.split(r"\s*[;,]\s*", text)):
+		return ""  # một câu dài không phải danh sách; danh sách nhiều mặt hàng (mỗi mục ngắn) thì vẫn nhắc lại đủ
 	if ACK_QUESTION.search(text.lower()):  # khách hỏi ngược lại ("giao sớm nhất khi nào"): không phải thông tin để xác nhận
 		return ""
 	try:
@@ -237,6 +247,15 @@ def apply_prefill(ctx: RouteContext) -> None:
 	for field, value in (ctx.state.get(PREFILL_KEY) or {}).items():
 		if field in PREFILL_FIELDS and str(value or "").strip():
 			save_answer(ctx, field, str(value), typed=True)
+	goods, _removed = _goods_of_turn(ctx)
+	prefill = ctx.state.get(PREFILL_KEY) or {}
+	if goods and prefill.get(EXTRACT_FROM) and engine.script_state(ctx).get("branch") == "3b":
+		from omni_crm.script import quote_lines
+
+		lines, _changed = quote_lines.merge([], goods, [])
+		if lines:  # khách nêu nhiều mặt hàng ngay trong tin mở báo giá: ghi theo từng dòng (số lượng gắn đúng tên)
+			_write_lines(ctx, lines)
+			_take_more(ctx, store.as_dict(engine.script_state(ctx).get("answers")))
 
 
 def _more_from_answer(ctx: RouteContext, text: str) -> dict:
@@ -402,6 +421,225 @@ def _corrected_items(ctx: RouteContext, st: dict, node: dict, text: str) -> bool
 	return True
 
 
+LINES_KEY = "lines"  # script_state: các dòng hàng của yêu cầu báo giá vật tư đang dở (xem script.quote_lines)
+EDIT_WORDS = re.compile(
+	r"(?<![\wà-ỹ])(?:thêm|bỏ|bớt|xoá|xóa|đổi|sửa|thay|không lấy|khỏi lấy|thôi|them|bo|bot|xoa|doi|sua|khong lay)(?![\wà-ỹ])", re.I
+)
+
+
+def _lines_missing(st: dict) -> list:
+	from omni_crm.script import quote_lines
+
+	lines = st.get(LINES_KEY)
+	return quote_lines.missing(lines) if isinstance(lines, list) and len(lines) > 1 else []
+
+
+def _lines_of(st: dict, answers: dict) -> list:
+	from omni_crm.script import quote_lines
+
+	lines = st.get(LINES_KEY)
+	return [dict(x) for x in lines] if isinstance(lines, list) else quote_lines.seed(answers.get(EXTRACT_FROM), answers.get("quantity"))
+
+
+def _write_lines(ctx: RouteContext, lines: list, ack: bool = True) -> None:
+	"""Ghi các dòng hàng và dựng lại hai câu trả lời "mặt hàng" / "số lượng" từ chúng (luôn khớp nhau)."""
+	from omni_crm.script import quote_lines
+
+	answers = store.as_dict(engine.script_state(ctx).get("answers"))
+	items, amounts = quote_lines.items_text(lines)[:MAX_ANSWER], quote_lines.quantity_text(lines)[:MAX_ANSWER]
+	answers[EXTRACT_FROM] = items
+	if amounts:
+		answers["quantity"] = amounts
+	else:
+		answers.pop("quantity", None)
+	state.update_state(ctx.identity, answers=answers, items=items, quantity=amounts or None, **{LINES_KEY: lines})
+	if ack:
+		pairs = [p for p in ctx.state.get(ACK_KEY) or [] if p[0] not in (EXTRACT_FROM, "quantity")]
+		ctx.state[ACK_KEY] = [*pairs, (EXTRACT_FROM, items)] + ([("quantity", amounts)] if amounts else [])
+
+
+FILE_ONLY = "(khách gửi tệp)"
+_FILE_MARK = re.compile(r"^\s*(?:\[(?:tệp|file|ảnh|hình ảnh|image)[^\]]*\]|\(khách gửi tệp\))\s*$", re.I)
+
+
+def _typed_with_file(text: str) -> bool:
+	"""Khách có GÕ thêm chữ kèm tệp (không chỉ là dòng giữ chỗ "[Tệp: …]" do kênh sinh ra)."""
+	return bool((text or "").strip()) and not _FILE_MARK.match(text or "")
+
+
+def _merge_file_goods(ctx: RouteContext, st: dict) -> bool:
+	"""Gộp các mặt hàng bước đọc hiểu trích từ tệp vào các dòng hàng đang có. True nếu có đổi."""
+	from omni_crm.script import quote_lines
+	from omni_crm.script.flows import menu
+
+	try:
+		if not menu._understand_on():
+			return False
+		if not (ctx.text or "").strip():
+			ctx.text = FILE_ONLY
+		menu.classify_text(ctx)
+		goods, removed = _goods_of_turn(ctx)
+		if not goods:
+			return False
+		answers = store.as_dict(st.get("answers"))
+		base = _lines_of(st, answers)
+		if all(_file_placeholder(x.get("ten")) for x in base):
+			base = []
+		lines, changed = quote_lines.merge(base, goods, removed)
+		if changed and lines:
+			_write_lines(ctx, lines)
+		return bool(changed and lines)
+	except router.Superseded:
+		raise
+	except Exception as e:
+		frappe.logger("omni").info("omni script: không gộp được mặt hàng từ tệp (%s)", type(e).__name__)
+		return False
+
+
+def _file_readable(ctx: RouteContext) -> bool:
+	"""Lượt này có tệp mà bot rút được chữ (Word / Excel / PDF / CSV) và công tắc đọc tệp đang bật."""
+	try:
+		from omni_crm.script import understand
+
+		return bool(understand.file_texts(ctx))
+	except Exception:
+		return False
+
+
+def _goods_of_turn(ctx: RouteContext) -> tuple[list, list]:
+	detail = ctx.state.get("_classify_detail") or {}
+	if detail.get("batch_id") != ctx.batch_id:
+		return [], []
+	return detail.get("goods") or [], detail.get("removed") or []
+
+
+def _structured_answer(ctx: RouteContext, st: dict, field: str, text: str) -> bool | None:
+	"""Khách trả lời câu "mặt hàng" / "số lượng" của báo giá vật tư: ghi theo TỪNG DÒNG HÀNG mà bước đọc hiểu trích được
+	(tên, số lượng, hãng, quy cách của mỗi mặt hàng), thay vì chép cả câu vào một ô. Không có gì để ghi theo dòng → False
+	(đường ghi thường xử lý)."""
+	from omni_crm.script import quote_lines
+	from omni_crm.script.flows import menu
+
+	if st.get("branch") != "3b" or field not in (EXTRACT_FROM, "quantity", FILE_FIELD) or not text or not menu._understand_on():
+		return False
+	answers = store.as_dict(st.get("answers"))
+	several = len(re.findall(r"[,;\n]|\svà\s", text)) >= 1 or len(quote_lines.UNIT_RE.findall(text)) >= 2
+	has_file = bool(ctx.attachments) or (bool(st.get("files")) and bool(SEE_FILE.search(text) or FILE_WORD.search(text)))
+	if field == "quantity" and len(_lines_of(st, answers)) <= 1 and not several and not has_file:
+		return False  # một mặt hàng, một số lượng: đường ghi thường đủ dùng, khỏi gọi AI
+	if not (ctx.text or "").strip():
+		ctx.text = FILE_ONLY  # tệp không kèm chữ: vẫn cần một lượt đọc hiểu để trích mặt hàng trong tệp
+	menu.classify_text(ctx)
+	goods, removed = _goods_of_turn(ctx)
+	if not goods:
+		return False
+	base = _lines_of(st, answers) if (field == "quantity" or isinstance(st.get(LINES_KEY), list)) else []
+	if field == "quantity" and has_file and all(_file_placeholder(x.get("ten")) for x in base):
+		base = []  # "mặt hàng" đang chỉ là tên tệp: thay hẳn bằng các dòng đọc được từ tệp
+	lines, _changed = quote_lines.merge(base, goods, removed)
+	if not lines:
+		return False
+	ask_rest = False
+	if field == "quantity":
+		left = quote_lines.missing(lines)
+		if left and (st.get("qty_round") or SKIP_VALUE.search(text)):
+			# khách nói chưa rõ, hoặc đã hỏi lại một lần mà vẫn thiếu: ghi rõ là chưa rõ, không hỏi mãi
+			lines = quote_lines.fill(lines, NOT_GIVEN)
+		elif left:
+			ask_rest = True  # mới có số lượng của một số mặt hàng: ghi phần đã có, hỏi nốt phần còn thiếu (một lần)
+		state.update_state(ctx.identity, qty_round=1 if left else None)
+	_write_lines(ctx, lines)
+	_take_more(ctx, answers)
+	if ask_rest:
+		node = store.get_node(st.get("node")) or {}
+		lead_in = store.render(store.get_node(NODE_QTY_LEFT), {**engine.variables(ctx), "identity": ctx.identity, "con_thieu": ", ".join(quote_lines.missing(lines))})
+		prefix = " ".join(x for x in (take_ack(ctx, engine.variables(ctx)), lead_in[0] if lead_in else "") if x)
+		if node and send.send_node(ctx.identity, node.get("code") or "", engine.variables(ctx), prefix=prefix):
+			router._mark(ctx.batch_id)
+			_restore_flow(ctx, st, wrong=cint(st.get("wrong")))
+			state.update_state(ctx.identity, not_recorded=None)
+			return None  # đã hỏi nốt: vẫn đứng ở câu số lượng
+	state.update_state(ctx.identity, flow=None, field=None, node=None, pending=None, wrong=None, force=None, not_recorded=None)
+	return True
+
+
+NODE_QTY_LEFT = "BG_VT_CON_THIEU"
+SUBSTITUTE_LABEL = {"DUOC": "Được", "CHI_DUNG_HANG": "Chỉ đúng hãng", "TUY_MAT_HANG": "Tuỳ mặt hàng"}
+
+
+def _take_more(ctx: RouteContext, answers: dict) -> None:
+	"""Điều khách nói kèm trong cùng tin: thời gian cần hàng, có nhận hãng thay thế không — ghi luôn để không hỏi lại."""
+	detail = ctx.state.get("_classify_detail") or {}
+	if detail.get("batch_id") != ctx.batch_id:
+		return
+	slots = detail.get("slots") or {}
+	if slots.get(DELIVERY_FIELD) and DELIVERY_FIELD not in answers:
+		save_answer(ctx, DELIVERY_FIELD, str(slots[DELIVERY_FIELD]), typed=True)
+	label = SUBSTITUTE_LABEL.get(detail.get("substitute") or "")
+	if label and "substitute" not in answers:
+		save_answer(ctx, "substitute", label, typed=False)
+
+
+NOT_GIVEN = "chưa rõ"
+FILE_WORD = re.compile(r"(?<![\wà-ỹ])(?:file|tệp|tep|danh mục|danh muc|đơn dự trù|don du tru|bảng kê|đính kèm)(?![\wà-ỹ])", re.I)
+
+
+def _file_placeholder(name: object) -> bool:
+	"""Tên "mặt hàng" thực ra là chỗ giữ của một tệp ("[Tệp: don.docx]", "(khách gửi tệp)")."""
+	raw = str(name or "").strip().lower()
+	return raw.startswith(("[tệp", "[file", "(khách gửi tệp")) or raw.endswith((".docx]", ".xlsx]", ".pdf]"))
+
+
+def edit_lines(ctx: RouteContext) -> bool:
+	"""Yêu cầu báo giá vật tư đang dở mà khách THÊM / BỎ / SỬA mặt hàng ("thêm 50 hộp khẩu trang", "bỏ cồn, bơm tiêm
+	1 triệu cái") trong lúc bot đang hỏi câu khác hoặc đang đọc lại: cập nhật đúng dòng hàng theo bản đọc hiểu, báo lại
+	danh sách mới rồi hỏi tiếp đúng câu đang dở. Không phải việc này → False (không đổi gì)."""
+	from omni_crm.script import quote_lines
+	from omni_crm.script.flows import menu
+
+	st = engine.script_state(ctx)
+	answers = store.as_dict(st.get("answers"))
+	text = (ctx.text or "").strip()
+	field = (st.get("field") or "").lower() if st.get("flow") == FLOW else ""
+	if st.get("branch") != "3b" or not answers.get(EXTRACT_FROM) or not text or ctx.attachments:
+		return False
+	if field == EXTRACT_FROM or not menu._understand_on():
+		return False  # đang hỏi chính câu mặt hàng: luồng thường ghi
+	if not EDIT_WORDS.search(text) and not (field != "quantity" and QUANTITY.search(text)):
+		return False
+	menu.classify_text(ctx)
+	detail = ctx.state.get("_classify_detail") or {}
+	goods, removed = detail.get("goods") or [], detail.get("removed") or []
+	if not goods and not removed:
+		return False
+	lines = st.get(LINES_KEY) if isinstance(st.get(LINES_KEY), list) else None
+	if lines is None:
+		lines = quote_lines.seed(answers.get(EXTRACT_FROM), answers.get("quantity"))
+	lines, changed = quote_lines.merge(lines, goods, removed)
+	if not changed or not lines:
+		return False  # không đổi gì, hoặc khách bỏ hết: để luồng thường / bộ hiểu ý xử lý
+	items, amounts = quote_lines.items_text(lines), quote_lines.quantity_text(lines)
+	answers[EXTRACT_FROM] = items[:MAX_ANSWER]
+	answers["quantity"] = amounts[:MAX_ANSWER]
+	state.update_state(ctx.identity, answers=answers, items=answers[EXTRACT_FROM], quantity=answers["quantity"] or None, **{LINES_KEY: lines})
+	state.reset_reask(ctx.identity)
+	ctx.state[ACK_KEY] = [(EXTRACT_FROM, items)] + ([("quantity", amounts)] if amounts else [])
+	if st.get("flow") == FLOW_READBACK:
+		state.update_state(ctx.identity, flow=None)
+		return _read_back_quote(ctx)
+	code = str(st.get("node") or ctx.state.get("script_node") or "")
+	node = store.get_node(code)
+	if not node:
+		return False
+	prefix = take_ack(ctx, engine.variables(ctx))
+	if not send.send_node(ctx.identity, code, engine.variables(ctx), prefix=prefix):
+		return False
+	router._mark(ctx.batch_id)
+	if field:
+		_restore_flow(ctx, st, wrong=cint(st.get("wrong")))
+	return True
+
+
 def _only_extras(text: str, extras: dict) -> bool:
 	"""Câu trả lời cho ô "mặt hàng" chỉ gồm số lượng / thời gian ("anh cần 100 hộp"), không nêu mặt hàng nào — thuần."""
 	rest = text.lower()
@@ -430,6 +668,23 @@ def save_answer(ctx: RouteContext, field: str, value: str, typed: bool = False) 
 	if typed and field == DELIVERY_FIELD and DELIVERY_ASK.search(answers[field].lower()):
 		ctx.state[NOTE_KEY] = NODE_DELIVERY_NOTE
 	values: dict = {"answers": answers}
+	if field == EXTRACT_FROM:
+		values[LINES_KEY] = None  # danh sách mặt hàng vừa ghi theo đường thường: các dòng hàng sẽ được dựng lại khi cần
+	if field == "quantity" and typed and st.get("branch") == "3b":
+		from omni_crm.script import quote_lines
+
+		old = st.get(LINES_KEY)
+		base = [dict(x) for x in old] if isinstance(old, list) else quote_lines.seed(answers.get(EXTRACT_FROM), "")
+		if len(base) > 1:  # nhiều mặt hàng: gắn số lượng với đúng tên ("50 chai, 1000 cái" -> "cồn: 50 chai; bơm tiêm: 1000 cái")
+			if not quote_lines.missing(base):
+				base = [{k: v for k, v in x.items() if k != "sl"} for x in base]  # khách trả lời lại cả câu số lượng
+			lines = quote_lines.fill(base, answers[field])
+			answers[field] = quote_lines.quantity_text(lines)[:MAX_ANSWER] or answers[field]
+			values[LINES_KEY] = lines
+			if not skip_ack:
+				ctx.state[ACK_KEY][-1] = (field, answers[field])
+		else:
+			values[LINES_KEY] = None
 	if field in MIRROR_KEYS:  # flows/quote.py (K7) đọc câu trả lời báo giá ở khóa cấp trên của script_state
 		values[field] = answers[field]
 	if field == "tai_lieu":
@@ -519,6 +774,28 @@ def on_text(ctx: RouteContext) -> bool:
 			return True
 		if field == DELIVERY_FIELD and text and ((ctx.state.get("_classify_detail") or {}).get("questions") or DELIVERY_ASK.search(text.lower())):
 			ctx.state[NOTE_KEY] = NODE_DELIVERY_NOTE
+		if ctx.attachments:
+			remember_files(ctx)
+		readable = bool(ctx.attachments) and _file_readable(ctx)
+		if ctx.attachments and st.get("branch") == "3b" and field not in (EXTRACT_FROM, "quantity", FILE_FIELD) and not _typed_with_file(text):
+			# khách gửi (lại) tệp trong lúc bot hỏi câu khác (thời gian, hãng thay thế…): cập nhật mặt hàng từ tệp nếu đọc
+			# được, rồi hỏi lại ĐÚNG câu đang dở — không ghi "[Tệp: …]" làm câu trả lời của câu đó
+			if readable:
+				_merge_file_goods(ctx, st)
+			prefix = take_ack(ctx, engine.variables(ctx))
+			if send.send_node(ctx.identity, node.get("code") or "", engine.variables(ctx), prefix=prefix):
+				router._mark(ctx.batch_id)
+				_restore_flow(ctx, st, wrong=cint(st.get("wrong")))
+				state.reset_reask(ctx.identity)
+				return True
+		done = _structured_answer(ctx, st, field, text or FILE_ONLY) if (text and not ctx.attachments) or readable else False
+		if done is None:  # đã ghi phần có và hỏi nốt phần thiếu
+			state.reset_reask(ctx.identity)
+			return True
+		if done:
+			_continue(ctx, node, engine.split_actions(st.get("pending")))  # đã ghi theo từng dòng hàng
+			state.reset_reask(ctx.identity)
+			return True
 		if text and not ctx.attachments:
 			value = slot_value(ctx, field, text)
 			if value is None:  # không phải giá trị của ô này (câu nói, câu hỏi, AI chưa chắc): KHÔNG ghi, hỏi lại
@@ -716,9 +993,36 @@ def _readback_on() -> bool:
 	return bool(cint(frappe.conf.get("omni_script_readback") or 0))
 
 
-def quote_summary(answers: dict) -> str:
-	"""Tóm tắt mọi thông tin báo giá đã thu để đọc lại cho khách (thuần; qua cùng bộ lọc với câu xác nhận từng bước)."""
-	return ack_text([(f, answers.get(f)) for f in READBACK_FIELDS if answers.get(f)])
+READBACK_MAX_LINES = 15
+
+
+def quote_summary(answers: dict, lines: list | None = None) -> str:
+	"""Tóm tắt mọi thông tin báo giá đã thu để đọc lại cho khách (thuần; qua cùng bộ lọc với câu xác nhận từng bước).
+	Từ hai mặt hàng trở lên: mỗi mặt hàng một dòng đánh số kèm số lượng, để khách soát từng dòng. Đã có mặt hàng mà
+	không dòng nào nhắc lại được (lọc an toàn) thì vẫn nói rõ là có danh sách, KHÔNG lặng lẽ bỏ qua."""
+	from omni_crm.script import quote_lines
+
+	rows = lines if isinstance(lines, list) and lines else quote_lines.seed(answers.get(EXTRACT_FROM), answers.get("quantity"))
+	rest = ack_text([(f, answers.get(f)) for f in READBACK_FIELDS if answers.get(f) and f not in (EXTRACT_FROM, "quantity")])
+	if len(rows) < 2:
+		head = ack_text([(f, answers.get(f)) for f in (EXTRACT_FROM, "quantity") if answers.get(f)])
+		if not head and answers.get(EXTRACT_FROM):
+			head = _("mặt hàng theo nội dung anh/chị đã gửi")
+		return "; ".join(x for x in (head, rest) if x)
+	shown = []
+	for row in rows[:READBACK_MAX_LINES]:
+		name = ack_value(" ".join(x for x in (row.get("ten"), row.get("quy_cach"), row.get("hang")) if x))
+		amount = ack_value(row.get("sl"))
+		if name:
+			shown.append(f"{len(shown) + 1}. {name}" + (f": {amount}" if amount else ""))
+	if not shown:
+		head = _("{0} mặt hàng theo nội dung anh/chị đã gửi").format(len(rows))
+		return "; ".join(x for x in (head, rest) if x)
+	more = len(rows) - len(shown)
+	if more > 0:
+		shown.append(_("… và {0} mặt hàng nữa theo nội dung anh/chị đã gửi").format(more))
+	body = _("{0} mặt hàng:").format(len(rows)) + "\n" + "\n".join(shown)
+	return body + ("\n" + rest[:1].upper() + rest[1:] if rest else "")
 
 
 def _read_back_quote(ctx: RouteContext) -> bool:
@@ -726,7 +1030,7 @@ def _read_back_quote(ctx: RouteContext) -> bool:
 	st = engine.script_state(ctx)
 	if not _readback_on() or st.get("quote_confirmed"):
 		return False
-	summary = quote_summary(store.as_dict(st.get("answers")))
+	summary = quote_summary(store.as_dict(st.get("answers")), st.get(LINES_KEY))
 	if not summary:
 		return False
 	ctx.state.pop(ACK_KEY, None)  # tin đọc lại đã gồm mọi thứ: không ghép thêm câu xác nhận từng bước
@@ -744,6 +1048,7 @@ def _quote_confirmed(ctx: RouteContext, arg: str = "", node: dict | None = None)
 	return done
 
 
+_BUT = re.compile(r"(?<![\wà-ỹ])(?:nhưng|mà|tuy nhiên|chỉ là|sửa|đổi|thêm|bỏ|bớt|thay|nhầm|sai|không phải|chưa đúng)(?![\wà-ỹ])")
 _YES_QUOTE = re.compile(r"^(?:dạ[\s,]*)?(?:đúng|chuẩn|chính xác|ok|oke|okay|được|đồng ý|xác nhận|vâng|ừ|uh)(?![\wÀ-ỹ])", re.I)
 
 
@@ -759,12 +1064,18 @@ def on_readback_text(ctx: RouteContext) -> bool:
 	from omni_crm.script.flows import menu
 
 	code, _conf = menu.classify_text(ctx)
-	slots = (ctx.state.get("_classify_detail") or {}).get("slots") or {}
+	detail = ctx.state.get("_classify_detail") or {}
+	slots = detail.get("slots") or {}
 	changed = False
 	for field, value in slots.items():
 		if field in PREFILL_FIELDS and str(value or "").strip():
 			save_answer(ctx, field, str(value), typed=True)
 			changed = True
+	if not changed and _YES_QUOTE.match(text) and not _BUT.search(text.lower()):
+		# "ok đúng rồi, bao giờ có báo giá vậy e": lời xác nhận kèm câu hỏi, không sửa mục nào → trả lời (nếu kho có) rồi chốt
+		menu.answer_if_known(ctx, detail.get("questions") or [])
+		_quote_confirmed(ctx)
+		return True
 	if changed:
 		ctx.state.pop(ACK_KEY, None)
 		state.update_state(ctx.identity, flow=None)

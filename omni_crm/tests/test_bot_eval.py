@@ -268,6 +268,15 @@ class TestSyntheticSet(FrappeTestCase):
 		for email in re.findall(r"[\w.+\-]+@[\w.\-]+", text):
 			self.assertTrue(email.rstrip(".").endswith("example.com"), email)
 
+	def test_groups_are_current_groups(self):
+		"""Nhóm của ca và của kho bịa phải có trong bộ nhóm hiện hành (`import_groups` nhập tệp này trên site mới)."""
+		with open(APP_DIR / "mau" / "nhom-cau-hoi-mau.csv", encoding="utf-8") as f:
+			groups = {r["group_name"] for r in csv.DictReader(f)}
+		with open(APP_DIR / "eval" / "kb-tong-hop.csv", encoding="utf-8") as f:
+			kb_groups = {r["question_group"] for r in csv.DictReader(f)}
+		self.assertEqual({r["expected_group"] for r in self.rows if r.get("expected_group")} - groups, set())
+		self.assertEqual(kb_groups - groups, set())
+
 	def test_kb_file_has_no_placeholder_and_covers_faq_answers(self):
 		rows = list(csv.DictReader(open(APP_DIR / "eval" / "kb-tong-hop.csv", encoding="utf-8")))
 		self.assertFalse(knowledge.has_placeholder(*[v for r in rows for v in r.values()]))
