@@ -329,9 +329,6 @@ class TestFlow(DemoCase):
 		self.assertEqual(self.nodes_sent()[-2:], ["DEMO_HOI_EMAIL", "DEMO_XACNHAN_THUCONG"])
 
 	def test_cancel_and_reschedule_buttons(self):
-		# Ghim "bây giờ" vào ngày thường: chạy thật vào cuối tuần thì khung số 3 có thể là sáng ngày làm việc kế tiếp,
-		# không còn chỗ cho nhắc trước 1 ngày (đúng theo _schedule_reminders) nên chỉ có 2 tin hẹn giờ.
-		self.start(mock.patch.object(demo, "_now", return_value=THU_10))
 		start = demo.free_slots(lead=self.lead1, user=SALE1)[0]
 		demo.book(self.ident1, self.lead1, start, "Online qua Teams", 2, "SUPPLYCORE")
 		demo.handle(self.ctx("DEMO_DOILICH"))  # đổi lịch: gỡ lịch cũ, quay lại bước chọn khung

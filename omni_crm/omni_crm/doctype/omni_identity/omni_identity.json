@@ -28,7 +28,6 @@
    "fieldtype": "Data",
    "label": "Khóa định danh",
    "reqd": 1,
-   "unique": 1,
    "in_list_view": 1,
    "description": "\"{channel_type}:{external_id}\" ví dụ Zalo OA:2973..., Email:an@abc.vn, Telephony:+84912345678"
   },

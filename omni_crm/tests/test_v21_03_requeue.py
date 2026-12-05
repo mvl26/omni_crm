@@ -152,9 +152,7 @@ class TestRequeue(RequeueCase):
 	def test_graph_back_requeue_creates_the_lead_without_duplicates(self):
 		name = self.make_manual((500, {"error": {"code": 2}}))
 		before = frappe.db.count("Omni Inbound Message", {"channel": self.channel.name})
-		# máy có khai `omni_leads` trong common_site_config thì queue_for trả omni_leads: ghim "chưa khai báo" như CI
-		with mock.patch("omni_crm.queue.leads_queue_declared", return_value=False):
-			stats = self.reconcile()
+		stats = self.reconcile()
 		self.assertEqual((stats["requeued"], stats["permanent"], stats["exhausted"]), (1, 0, 0))
 		d = self.doc(name)
 		self.assertEqual((d.status, d.requeue_count, d.attempts), ("New", 1, 0))
