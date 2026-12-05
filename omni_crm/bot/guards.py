@@ -222,6 +222,9 @@ def norm(text: str | None) -> str:
 	"""
 	t = unicodedata.normalize("NFKC", text or "").lower()
 	t = re.sub(r"(?<=\d)[.,](?=\d{3}(?!\d))", "", t)
+	# giờ dạng "8:00": giữ thành một từ kết thúc bằng chữ, không thì bước dính đơn vị bên dưới dán nó vào từ đứng sau
+	# ("8:00 đến" -> "8 00đến") và mốc giờ có nguyên văn trong kho vẫn bị coi là không có
+	t = re.sub(r"(?<!\d)(\d{1,2}):(\d{2})(?!\d)", r"\1h\2m", t)
 	t = re.sub(r"[^\w\s%$]", " ", t)
 	t = re.sub(r"(?<=\d)\s+(?=[^\W\d_]|[%$])", "", t)
 	return re.sub(r"\s+", " ", t).strip()
@@ -287,35 +290,45 @@ def _unsupported(
 # --- 6 chốt chặn của docs/08 mục 5.4 ------------------------------------------------------------------------
 
 
+_SPACES = re.compile(r"\s+")
+
+
 def _folded(text: str | None) -> str:
 	"""Bỏ dấu, chữ thường; trước đó NFKC, bỏ ký tự độ rộng 0 và NBSP để không né được bằng ký tự ẩn."""
-	return re.sub(r"\s+", " ", strip_accents(normalize_text(text or "")).lower())
+	return _SPACES.sub(" ", strip_accents(normalize_text(text or "")).lower())
 
 
 _SEP = r"[-_.·•*~'\u2019`|/\\]+"
 _INVISIBLE = re.compile(
 	"[\u200b-\u200f\u2060\ufeff\u00ad]"
 )  # ký tự không hiển thị chèn giữa chữ (V2-08 review)
+_SEP_BETWEEN_LETTERS = re.compile(rf"(?<=[a-z])\s*{_SEP}\s*(?=[a-z])")
+_SPELLED_OUT = re.compile(r"\b(?:[a-z] ){2,}[a-z]\b")
 
 
 def _folded_variants(text: str | None) -> str:
 	"""Văn bản đã gập ở nhiều dạng nối bằng " | ": gốc, ký tự chèn giữa chữ thành khoảng trắng / bị xóa, chữ cách từng ký tự được nối lại.
 
 	Để "đàm-phán", "p h í dịch vụ", "phí d.ịch vụ", "đàm" + ký tự rộng bằng không + "phán" không né được so khớp từ khóa (V2-08).
+	Không tính lại dạng chắc chắn trùng (không có ký tự ẩn, không có ký tự chèn giữa chữ): kết quả giống hệt bản tính
+	đủ mọi dạng rồi khử trùng (test_v21_07_topic_guard.TestFastPathSameResult).
 	"""
 	raw = text or ""
 	parts: list[str] = []
-	# ký tự không hiển thị: bị xóa (chèn giữa chữ) hoặc thay bằng khoảng trắng (đứng ở chỗ dấu cách)
-	for base in (_folded(_INVISIBLE.sub("", raw)), _folded(_INVISIBLE.sub(" ", raw))):
-		spaced = re.sub(rf"(?<=[a-z])\s*{_SEP}\s*(?=[a-z])", " ", base)
-		joined = re.sub(rf"(?<=[a-z])\s*{_SEP}\s*(?=[a-z])", "", base)
-		parts += [base, spaced, joined, _collapse(spaced), _collapse(joined)]
+	# ký tự không hiển thị: bị xóa (chèn giữa chữ) hoặc thay bằng khoảng trắng (đứng ở chỗ dấu cách); không có ký tự
+	# ẩn thì hai cách cho cùng một chuỗi nên chỉ gập một lần
+	removed = _INVISIBLE.sub("", raw)
+	for base in map(_folded, (removed,) if removed == raw else (removed, _INVISIBLE.sub(" ", raw))):
+		spaced, n = _SEP_BETWEEN_LETTERS.subn(" ", base)
+		joined = _SEP_BETWEEN_LETTERS.sub("", base) if n else base  # không có chỗ thay: cả hai bằng `base`
+		collapsed = _collapse(spaced)
+		parts += [base, spaced, joined, collapsed, _collapse(joined) if n else collapsed]
 	return " | ".join(dict.fromkeys(v for v in parts if v))
 
 
 def _collapse(s: str) -> str:
 	"""Nối lại chữ bị cách từng ký tự ("p h i" -> "phi")."""
-	return re.sub(r"\b(?:[a-z] ){2,}[a-z]\b", lambda m: m.group(0).replace(" ", ""), s)
+	return _SPELLED_OUT.sub(lambda m: m.group(0).replace(" ", ""), s)
 
 
 @functools.lru_cache(maxsize=16)

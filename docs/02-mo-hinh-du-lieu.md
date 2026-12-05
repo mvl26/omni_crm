@@ -29,6 +29,7 @@ Quy ước: `Link` ghi đích trong cột Options; "Duy nhất" = `unique: 1` �
 | Omni Bot Draft | Thường | 2 | Câu trả lời bot soạn (ngầm, nháp, tự động) |
 | Omni Assistant Session | Thường | V3-05 | Phiên hội thoại với trợ lý AI nội bộ (ADR 0018) |
 | Omni Assistant Action | Thường | V3-05 | Mỗi lần trợ lý gọi tool: kiểm toán + hàng đợi duyệt (ADR 0018) |
+| Omni Chat Template | Thường | ADR 0026 | Mẫu tin nhắn chat cho sale (tên, đang dùng, kênh, thứ tự, dùng khi, nội dung Jinja chữ thuần); chọn ở tab Messenger |
 | Omni Eval Case | Thường | 2 | Một ca trong bộ đề |
 | Omni Eval Run | Thường | 2 | Một lần chạy bộ đề và kết quả |
 
@@ -83,7 +84,7 @@ Mỗi bản ghi là một kênh cụ thể (một hộp thư, một OA, một t�
 | Trường | Kiểu | Options | Ghi chú |
 | --- | --- | --- | --- |
 | `channel_name` | Data | Bắt buộc, duy nhất | Đặt tên, làm `name` |
-| `channel_type` | Select | Email / Zalo OA / Telephony / Meta Lead Ads / Google Lead Form / Web Form | Ba loại sau: D1-15 |
+| `channel_type` | Select | Email / Zalo OA / Telephony / Meta Lead Ads / Google Lead Form / Web Form / Meta Messenger | Ba loại sau: D1-15; `Meta Messenger`: ADR 0022 (cả ở `Omni Identity.channel_type`) |
 | `enabled` | Check | | Công tắc kênh: tắt thì webhook trả 200 nhưng **chỉ lưu**, không enqueue |
 | `outbound_enabled` | Check | | Công tắc chiều ra |
 | `webhook_token` | Password | | Token bí mật trong URL webhook (tổng đài, lớp bảo vệ thêm) |
@@ -184,6 +185,8 @@ D1-06 bổ sung: chỉ mục ghép (`lead`, `received_at`) cho Hộp thư; `raw_
 V3-07 (ADR 0019): `source = Bot` không có `bot_draft` là tin OA gửi ngoài hệ thống không do admin gõ (kịch bản chatbot Zalo); không tính là sale phản hồi.
 
 D1-06 bổ sung: chỉ mục ghép (`lead`, `creation`) cho Hộp thư.
+
+ADR 0027 (tương tác Messenger), có ở **cả Omni Inbound Message và Omni Outbound Message**, chỉ đọc trên form: `reply_to_mid` (mã tin Meta mà tin này trả lời), `reaction_customer` + `reaction_customer_at` (emoji khách thả, thời điểm sự kiện; rỗng = đã bỏ), `reaction_page` + `reaction_page_by` (emoji sale thả qua CRM, người thả), `hidden_at` + `hidden_by` (thu hồi 1 phía: ẩn trong CRM, khách vẫn thấy; bản ghi gốc giữ nguyên). Riêng Omni Outbound Message: `sticker_id`, `sticker_url` (tin sticker của Meta; ảnh chỉ nhận https từ CDN của Meta); đợt 2: `forwarded_from` (`"<DocType>:<tên>"` của tin gốc khi là bản chuyển tiếp), `attachment_kind` thêm `video`, `audio` (Messenger; Zalo vẫn chỉ `image/gif/file`).
 
 ## 7. Omni Duplicate Candidate
 
@@ -386,6 +389,7 @@ Trường ẩn `omni_import_snapshot` (Long Text) trên CRM Organization và Con
 | Omni Campaign | Đọc/Ghi | Đọc | — |
 | Omni Lead Form | Đọc/Ghi (khóa bí mật chỉ Omni Admin) | — | — |
 | Omni Care Log | Đọc/Ghi | Đọc/ghi kết quả qua API theo quyền Lead | — |
+| Omni Chat Template | Đọc/Ghi (Sales Manager cũng Đọc/Ghi) | Đọc; mẫu đã điền chỉ qua API `messenger_tab.get_templates` (quyền đọc Lead) | — |
 
 "Theo Lead xem được": kiểm tra quyền bằng `frappe.has_permission("CRM Lead", doc=lead)` trong API, không chỉ dựa vào quyền DocType.
 

@@ -54,6 +54,9 @@ def cleanup() -> None:
 
 
 def configure(enabled=1, **extra) -> None:
+	# Các test ADR 0033 giữ hành vi cũ: ảnh của bài nháp chuyển ngay. Hành vi mới (chỉ bài đã duyệt) thử ở
+	# test_v3_37_kho_tep.
+	frappe.db.set_single_value("Omni Kho Tep Settings", "chi_chuyen_bai_da_duyet", 0)
 	doc = frappe.get_single(SETTINGS)
 	doc.update(
 		{

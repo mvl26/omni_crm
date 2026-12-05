@@ -134,7 +134,7 @@ class TestWebhookExposure(PipelineTestCase):
 	def test_unsigned_body_creates_nothing(self):
 		raw = b'{"event_name":"user_send_text","timestamp":"1"}'
 		frappe.local.request = SimpleNamespace(
-			method="POST", content_length=len(raw), get_data=lambda: raw, headers={}
+			method="POST", content_length=len(raw), get_data=lambda: raw, headers={}, host="omni.test"
 		)
 		frappe.local.form_dict = frappe._dict(ch=self.channel.name)
 		frappe.local.response = frappe._dict()

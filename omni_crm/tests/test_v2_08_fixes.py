@@ -126,12 +126,9 @@ class TestBridgeCleanupLeavesNoOrphanNotifications(BridgeTestCase):
 			ignore_permissions=True
 		)
 		frappe.db.commit()
-		from frappe.desk.form import assign_to
+		from omni_crm.utils.frappe_compat import assign_to_add
 
-		assign_to.add(
-			{"assign_to": [bridge_helpers.USERS[0]], "doctype": "CRM Lead", "name": lead.name},
-			ignore_permissions=True,
-		)
+		assign_to_add({"assign_to": [bridge_helpers.USERS[0]], "doctype": "CRM Lead", "name": lead.name})
 		frappe.db.commit()
 		self.assertTrue(frappe.db.count("CRM Notification", {"reference_name": lead.name}))
 		bridge_helpers.cleanup()

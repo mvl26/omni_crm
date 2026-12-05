@@ -553,14 +553,17 @@ class TestNoBotOutbound(ReplyTestCase):
 
 		Có chủ đích (D3-05): trước đây KHÔNG file nào được phép; nay đúng MỘT file (auto_send.py), và ngoài nó mọi
 		kiểm tra giữ nguyên. Có thêm kiểm khẳng định: tập file khớp mẫu Bot chính xác bằng {auto_send.py}.
+		Gói `script/` (bot kịch bản, ADR 0032) là đường gửi tin Bot thứ hai đã duyệt: gửi qua `script/send.py` với công tắc
+		và khóa hạ tầng riêng, các file khác trong gói chỉ lọc tin Bot để đọc. Gói này không thuộc phạm vi quét.
 		"""
 		synthetic = re.compile(r"synthetic\s*=\s*True")
 		forbidden = re.compile(r"""OutboundRequest\([^)]*source\s*=\s*["']Bot["']""", re.DOTALL)
 		doc_bot = re.compile(r"""["']source["']\s*:\s*["']Bot["']""")
 		allowed = BOT_DIR / "auto_send.py"
+		script_dir = APP_DIR / "script"
 		matched = set()
 		for path in APP_DIR.rglob("*.py"):
-			if "tests" in path.parts or path.name == "test_bot_reply.py":
+			if "tests" in path.parts or path.name == "test_bot_reply.py" or script_dir in path.parents:
 				continue
 			text = path.read_text(encoding="utf-8")
 			if forbidden.search(text) or doc_bot.search(text):

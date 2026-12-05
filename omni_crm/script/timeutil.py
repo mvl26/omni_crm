@@ -27,13 +27,8 @@ SCAN_DAYS = bh.MAX_SCAN_DAYS
 
 
 def load_config() -> Config:
-	"""Đọc `(hours, holidays)` từ Omni Settings bằng bộ đọc có sẵn của `utils.business_hours`."""
-	try:
-		doc = frappe.get_cached_doc("Omni Settings")
-		raw_hours, raw_holidays = doc.get("business_hours"), doc.get("holidays")
-	except Exception:
-		raw_hours, raw_holidays = None, None
-	return bh.parse_hours(raw_hours), bh.parse_holidays(raw_holidays)
+	"""Đọc `(hours, holidays)` từ Omni Settings qua `utils.business_hours` (nơi duy nhất đọc cài đặt giờ làm việc)."""
+	return bh.load_config()
 
 
 def _cfg(cfg: Config | None) -> Config:

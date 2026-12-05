@@ -159,13 +159,37 @@ def normalize_sender(channel_type: str, raw: str | None) -> str:
 	return value
 
 
+# Số ký tự khác nhau tối đa xóa bằng `str.replace` từng ký tự; nhiều hơn (chuỗi lạ cố ý) thì lọc một lượt.
+_REPLACE_LIMIT = 32
+
+
+def drop_chars(text: str, chars: set[str] | frozenset[str]) -> str:
+	"""`text` bỏ mọi ký tự thuộc `chars`, phần còn lại giữ nguyên thứ tự (như lọc từng ký tự).
+
+	Ít ký tự cần bỏ (thường gặp): `str.replace` từng ký tự, chạy trong C, không duyệt chuỗi bằng Python.
+	"""
+	if not chars:
+		return text
+	if len(chars) <= _REPLACE_LIMIT:
+		for c in chars:
+			text = text.replace(c, "")
+		return text
+	return "".join(c for c in text if c not in chars)
+
+
 def strip_accents(text: str | None) -> str:
-	"""Bỏ dấu tiếng Việt (gồm đ/Đ), chữ thường."""
+	"""Bỏ dấu tiếng Việt (gồm đ/Đ), chữ thường.
+
+	Sau NFD bỏ mọi ký tự loại Mn (dấu kết hợp). Chỉ xét loại của các ký tự KHÁC NHAU trong chuỗi (thường vài chục) thay
+	vì từng ký tự; kết quả giống hệt bản lọc từng ký tự (test_v21_07_topic_guard.TestFastPathSameResult).
+	"""
 	if not text:
 		return ""
 	text = text.replace("đ", "d").replace("Đ", "D")
 	text = unicodedata.normalize("NFD", text)
-	return "".join(c for c in text if unicodedata.category(c) != "Mn").lower()
+	if not text.isascii():  # ký tự ASCII không có loại Mn
+		text = drop_chars(text, {c for c in set(text) if unicodedata.category(c) == "Mn"})
+	return text.lower()
 
 
 def _name_tokens(name: str | None) -> list[str]:
@@ -174,7 +198,7 @@ def _name_tokens(name: str | None) -> list[str]:
 
 # Tên mặc định do hệ thống đặt ("Khách Zalo OA 4821", "Khách Email .com"): luôn là tên giữ chỗ.
 _DEFAULT_NAME_RE = re.compile(
-	r"^khach (zalo oa|zalo|email|telephony|meta lead ads|google lead form|web form)\b"
+	r"^khach (zalo oa|zalo|email|telephony|meta lead ads|google lead form|web form|meta messenger|facebook comment)\b"
 )
 
 

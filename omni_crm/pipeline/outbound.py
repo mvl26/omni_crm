@@ -147,11 +147,12 @@ def queue_outbound(req: OutboundRequest, user: str | None = None, confirmed_paid
 	miễn phí. send_outbound chỉ cho tin Sale đi khi khung có phí nếu cờ là "paid" (free chuyển sang paid giữa chừng bị chặn).
 	"""
 	text = (req.text or "").strip()
-	if not text and not req.attachment:
+	if not text and not req.attachment and not (req.extras or {}).get("sticker_id"):
 		frappe.throw(_("Nội dung tin nhắn đang trống"))
 	if len(text) > MAX_TEXT_CHARS:
 		frappe.throw(_("Tin nhắn dài quá {0} ký tự").format(MAX_TEXT_CHARS))
 	_check_bot_draft(req)
+	req = _comment_target(req)
 	route = _route_for(req, user, confirmed_paid)
 	lead = frappe.db.get_value(IDENTITY, req.identity, "lead")
 	doc = frappe.get_doc(
@@ -169,6 +170,7 @@ def queue_outbound(req: OutboundRequest, user: str | None = None, confirmed_paid
 			"is_sandbox": 1 if flags.sandbox() else 0,
 			**(route.fields() if route else {}),
 			**_attachment_fields(req.attachment),
+			**extra_fields(req.extras),
 		}
 	)
 	doc.insert(ignore_permissions=True)
@@ -177,6 +179,21 @@ def queue_outbound(req: OutboundRequest, user: str | None = None, confirmed_paid
 		frappe.cache().set_value(paid_ok_key(doc.name), confirmation, expires_in_sec=PAID_OK_TTL)
 	enqueue_outbound(doc.name)
 	return doc.name
+
+
+COMMENT_CHANNEL = "Facebook Comment"
+COMMENT_KINDS = ("Trả lời bình luận", "Nhắn riêng")  # ADR 0038: loại tin của kênh bình luận
+
+
+def _comment_target(req: OutboundRequest) -> OutboundRequest:
+	"""Kênh bình luận (ADR 0038): điền bình luận được trả lời và loại tin, kiểm bình luận còn trả lời được."""
+	if frappe.db.get_value(CHANNEL, req.channel, "channel_type") != COMMENT_CHANNEL:
+		return req
+	from omni_crm.channels.facebook_comment import comments
+
+	req = comments.with_target(req)
+	comments.check_target(req.channel, req.extras["quote_mid"], req.extras["message_kind"], req.identity)
+	return req
 
 
 def _attachment_fields(attachment: dict | None) -> dict:
@@ -194,6 +211,32 @@ def _attachment_of(row: Any) -> dict | None:
 	if not row.get("attachment"):
 		return None
 	return {"file_url": row.attachment, "kind": row.attachment_kind, "name": row.attachment_name}
+
+
+def extra_fields(extras: dict | None) -> dict:
+	"""Trường Messenger ghi vào Omni Outbound Message (ADR 0027): tin được trả lời, sticker."""
+	extras = extras or {}
+	out = {}
+	if extras.get("quote_mid"):
+		out["reply_to_mid"] = str(extras["quote_mid"])[:140]
+	if extras.get("sticker_id"):
+		out["sticker_id"] = str(extras["sticker_id"])[:32]
+		out["sticker_url"] = str(extras.get("sticker_url") or "")[:1000]
+	if extras.get("forwarded_from"):  # ADR 0027 đợt 2: chỉ ghi nhận nguồn, không ảnh hưởng cách gửi
+		out["forwarded_from"] = str(extras["forwarded_from"])[:200]
+	if extras.get("message_kind") in COMMENT_KINDS:  # ADR 0038: trả lời công khai / nhắn riêng
+		out["message_kind"] = extras["message_kind"]
+	return out
+
+
+def _extras_of(row: Any) -> dict | None:
+	extras = {
+		"quote_mid": row.get("reply_to_mid") or None,
+		"sticker_id": row.get("sticker_id") or None,
+		"sticker_url": row.get("sticker_url") or None,
+		"message_kind": row.get("message_kind") if row.get("message_kind") in COMMENT_KINDS else None,
+	}
+	return {k: v for k, v in extras.items() if v} or None
 
 
 def _route_for(req: OutboundRequest, user: str | None, confirmed_paid: bool) -> Any:
@@ -261,6 +304,9 @@ def _row(name: str, lock: bool = False) -> Any:
 			"attachment",
 			"attachment_kind",
 			"attachment_name",
+			"reply_to_mid",  # ADR 0027
+			"sticker_id",
+			"sticker_url",
 		],
 		as_dict=True,
 		for_update=lock,
@@ -489,6 +535,7 @@ def send_outbound(outbound_name: str) -> str:
 		source=claimed.source,
 		purpose=claimed.purpose or "reply",
 		attachment=_attachment_of(claimed),
+		extras=_extras_of(claimed),
 	)
 	try:
 		external_id = adapter.send(req, channel_doc)  # ngoài khóa DB; sandbox đã chặn ở trên
