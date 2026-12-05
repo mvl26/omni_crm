@@ -1387,3 +1387,6 @@ read the Page's webhook fields,đọc các trường webhook của Page
 subscribe the Page to webhook fields,đăng ký trường webhook cho Page
 "This channel is linked to Page {0}. Select that Page, or change Meta: Page ID first.","Kênh này đang gắn với Page {0}. Chọn đúng Page đó, hoặc sửa ô Meta: Page ID trước."
 Facebook did not give access to this Page. Select the Page in the Facebook dialog and try again.,Facebook chưa cấp quyền với Page này. Chọn Page trong hộp thoại Facebook rồi thử lại.
+Delete,Xóa
+Delete,Xóa,Button in list view actions menu
+Delete,Xóa,Button in web form
