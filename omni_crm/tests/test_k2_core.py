@@ -62,6 +62,8 @@ class K2Case(OutboundTestCase):
 		frappe.db.delete(NODE, {"name": ["like", f"{PFX}%"]})
 		frappe.db.delete("Omni Script Button", {"parent": ["like", f"{PFX}%"]})
 		frappe.db.delete(OUT, {"identity": ["in", [self.ident1, self.ident2]]})
+		# nháp chuyển người do lô test tạo (vd. TK2C_ERR) không được sót lại: báo cáo Bot nháp đếm toàn site
+		frappe.db.delete("Omni Bot Draft", {"batch_id": ["like", f"{PFX}%"]})
 		for k in list(router._handlers):
 			if k.startswith(PFX) or k in (router.DEFAULT_KEY, router.FOLLOW_KEY):
 				router.unregister(k)

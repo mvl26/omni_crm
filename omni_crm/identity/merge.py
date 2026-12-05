@@ -31,6 +31,8 @@ OMNI_LEAD_LINKS: list[tuple[str, str]] = [
 		"Omni Care Log",
 		"lead",
 	),  # V2-04 (docs/13): chưa có DocType thì _table_ok bỏ qua; có thì được chuyển theo
+	("Omni Assistant Session", "lead"),  # V3-05: lịch sử trò chuyện với trợ lý theo Lead đi theo Lead chính
+	("Omni Scheduled Message", "lead"),  # K5: tin hẹn giờ của bot kịch bản đi theo Lead chính
 ]
 
 # Bản ghi của Frappe/CRM tham chiếu Lead qua cặp (reference_doctype, tên trường tên bản ghi).

@@ -269,7 +269,8 @@ class TestProbeRecord(_ProbeBase):
 		sigprobe.record_rejection(self.raw(), {}, APP_ID, SECRET, "a", "c")
 		sigprobe.record_rejection(self.raw(), {}, APP_ID, SECRET, "b", "c")
 		old, fresh = [os.path.join(sigprobe.probe_dir(), n) for n in self.records()]
-		past = (now_datetime() - timedelta(hours=24, minutes=1)).timestamp()
+		# cleanup() so mtime với time.time() (giờ epoch); now_datetime() là giờ của site, lệch khi múi giờ site khác máy
+		past = time.time() - timedelta(hours=24, minutes=1).total_seconds()
 		os.utime(old, (past, past))
 		self.assertEqual(sigprobe.cleanup(), 1)
 		self.assertFalse(os.path.exists(old))
