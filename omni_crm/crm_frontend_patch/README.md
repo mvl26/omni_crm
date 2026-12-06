@@ -155,7 +155,9 @@ lời gọi API, DocType hay quyền.
   một tệp mới `utils/fieldPlaceholder.js`, và sửa nhỏ ở 6 tệp crm:
   - Dòng thời gian (`Activities/Activities.vue`, thêm một thuộc tính `:data-omni-activity`): vòng tròn 28 px sau biểu tượng,
     màu theo loại hoạt động — tạo Lead xanh lơ, tạo Deal và chuyển Deal xanh lá, bình luận hổ phách, tập tin tím, cuộc gọi
-    xanh dương; gọi nhỡ, máy bận đỏ. Dòng đổi trường (added/changed/removed) giữ chấm xám như cũ.
+    xanh dương; gọi nhỡ, máy bận đỏ. Dòng đổi trường (added/changed/removed) giữ chấm xám như cũ. Tab Bình luận và tab Cuộc
+    gọi vẽ danh sách riêng nên có móc riêng: `data-omni-activity="comment"` và `:data-omni-call="call.status"` (đỏ khi
+    "No Answer", "Busy"; còn lại xanh dương).
   - CSS này dùng `[class~='…']` trong `:not()` và `:has()`, không dùng `.lớp`: Tailwind 3 chép mọi quy tắc có lớp tiện ích
     sang các lớp `@apply` nó (`.form-input` của frappe-ui `@apply text-ink-gray-8`), bản chép trong `:not()` khớp sai và tô
     đỏ cả cuộc gọi thành công. Test chặn cách viết `.lớp` trong `:not()`/`:has()`.
@@ -169,8 +171,8 @@ lời gọi API, DocType hay quyền.
     đứng đầu, nút Chuyển đổi và thao tác dồn phải; không thêm chiều cao). `MobileContact.vue`, `MobileOrganization.vue` gắn
     cùng móc hero như trang máy tính (`omni-hero`, `omni-hero-avatar`, `omni-entity-chip`, `omni-hero-title`).
 - **Áp trên bench chỉ có chuỗi đánh số** (không có `extra/*`): `./apply.sh` áp đủ 0001–0008, `./apply.sh --revert` gỡ về sạch.
-  Đã thử trên bản clone crm v1.73.0 ngày 06/12/2026; vitest trên cây đó: 17 tệp, 406 test qua. Trên cây có
-  `extra/demo-calendar` là 407: test so thanh bên chạy thêm một lần cho mục "Lịch demo".
+  Đã thử trên bản clone crm v1.73.0 ngày 06/12/2026; vitest trên cây đó: 17 tệp, 407 test qua. Trên cây có
+  `extra/demo-calendar` là 408: test so thanh bên chạy thêm một lần cho mục "Lịch demo".
 - **Áp trên máy đang chạy kiểu yhct** (`extra/*` áp tay, `apply.sh --check` từ chối vì tệp chưa commit): áp thẳng tại
   `apps/crm`, theo thứ tự:
 
@@ -205,7 +207,8 @@ lời gọi API, DocType hay quyền.
   - Và của 0008: tập loại hoạt động CSS tô khớp đúng tập `case` trong `timelineIcon` của `Activities.vue`; lớp màu của biểu
     tượng (`text-ink-gray-8` thường, `text-ink-gray-4` đổi trường, `MissedCallIcon` `text-ink-red-4`, `DeclinedCallIcon`
     không lớp); danh sách loại có `h-8`; thứ tự con của thanh thao tác điện thoại; tương phản biểu tượng trên vòng tròn
-    ≥ 3:1 ở cả hai chế độ; không `.lớp` trong `:not()`/`:has()`. `tests/unit/fieldPlaceholder.test.js` neo vào đúng hai dòng
+    ≥ 3:1 ở cả hai chế độ; không `.lớp` trong `:not()`/`:has()`; tập trạng thái tô đỏ ở tab Cuộc gọi khớp tập trạng thái có
+    biểu tượng riêng trong tab đó. `tests/unit/fieldPlaceholder.test.js` neo vào đúng hai dòng
     ghép chữ gợi ý trong `crm_fields_layout.py`: crm đổi cách ghép thì test đỏ.
   - Nâng crm hoặc frappe-ui mà đổi tên biến hay mất móc thì các test này báo đỏ.
 - **Tạo lại:**

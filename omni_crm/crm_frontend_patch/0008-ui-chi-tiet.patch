@@ -1,8 +1,24 @@
 diff --git a/frontend/src/components/Activities/Activities.vue b/frontend/src/components/Activities/Activities.vue
-index 5ec2125..2d4475e 100644
+index 5ec2125..07d3642 100644
 --- a/frontend/src/components/Activities/Activities.vue
 +++ b/frontend/src/components/Activities/Activities.vue
-@@ -159,6 +159,7 @@
+@@ -84,6 +84,7 @@
+             >
+               <div
+                 class="flex h-8 w-7 items-center justify-center bg-surface-white"
++                data-omni-activity="comment"
+               >
+                 <CommentIcon class="text-ink-gray-8" />
+               </div>
+@@ -112,6 +113,7 @@
+             >
+               <div
+                 class="flex h-8 w-7 items-center justify-center bg-surface-white text-ink-gray-8"
++                :data-omni-call="call.status"
+               >
+                 <MissedCallIcon
+                   v-if="call.status == 'No Answer'"
+@@ -159,6 +161,7 @@
            >
              <div
                class="flex h-7 w-7 items-center justify-center bg-surface-white"
@@ -10,7 +26,7 @@ index 5ec2125..2d4475e 100644
                :class="{
                  'mt-2.5': ['communication'].includes(activity.activity_type),
                  'bg-surface-white': ['added', 'removed', 'changed'].includes(
-@@ -759,7 +760,7 @@ const emptyText = computed(() => {
+@@ -759,7 +762,7 @@ const emptyText = computed(() => {
    } else if (title.value == 'WhatsApp') {
      text = 'No WhatsApp Messages Found'
    }
@@ -19,7 +35,7 @@ index 5ec2125..2d4475e 100644
  })
  
  const emptyTextDescription = computed(() => {
-@@ -785,7 +786,7 @@ const emptyTextDescription = computed(() => {
+@@ -785,7 +788,7 @@ const emptyTextDescription = computed(() => {
    } else if (title.value == 'WhatsApp') {
      description = 'Start a conversation now!'
    }
@@ -59,7 +75,7 @@ index 809b322..4d97efa 100644
      mandatory_via_depends_on: evaluateDependsOnValue(
        field.mandatory_depends_on,
 diff --git a/frontend/src/omni-ui.css b/frontend/src/omni-ui.css
-index d293a3d..7d8aef7 100644
+index d293a3d..7552bb7 100644
 --- a/frontend/src/omni-ui.css
 +++ b/frontend/src/omni-ui.css
 @@ -4,12 +4,14 @@
@@ -75,7 +91,7 @@ index d293a3d..7d8aef7 100644
   *   7. trang danh sách: dòng rê chuột ở chế độ tối, trạng thái Lead/Deal dạng viên, thẻ kanban và thẻ Ghi chú nổi khi rê
 - *      chuột, trạng thái trống có linh vật Miyano.
 + *      chuột, trạng thái trống có linh vật Miyano;
-+ *   8. trang chi tiết bản ghi: biểu tượng dòng thời gian Hoạt động có màu theo loại.
++ *   8. trang chi tiết bản ghi: biểu tượng dòng thời gian Hoạt động (và tab Bình luận, Cuộc gọi) có màu theo loại.
   *
   * Quy ước:
   *   - Chỉ tạo kiểu cho móc `omni-*` / `data-omni-*` đã gắn vào template, và thuộc tính ARIA ổn định (`role`, `data-state`).
@@ -101,7 +117,7 @@ index d293a3d..7d8aef7 100644
  
  /* Chip loại bản ghi ("Lead", "Deal"...): nền trắng, chữ màu nhận diện. */
  :root .omni-entity-chip {
-@@ -421,3 +438,76 @@
+@@ -421,3 +438,94 @@
      width: min(20rem, calc(100% - 2rem));
    }
  }
@@ -116,7 +132,10 @@ index d293a3d..7d8aef7 100644
 +   :not(.lớp) sẽ khớp sai, như đã gặp khi thử (vòng cuộc gọi thường thành đỏ).
 +   Thay đổi trường (added, changed, removed) và email (avatar người gửi) giữ như crm, để mục quan trọng nổi lên.
 +   Biểu tượng trên vòng tròn đạt >= 3:1 ở cả hai chế độ (omniTheme.test.js). Vòng 28 px; ô cao h-8 (bình luận, cuộc gọi) dời
-+   xuống 2 px để tâm biểu tượng ở đúng chỗ cũ. */
++   xuống 2 px để tâm biểu tượng ở đúng chỗ cũ.
++   Tab Bình luận và tab Cuộc gọi vẽ danh sách riêng, cùng đường dọc và biểu tượng: tab Bình luận gắn data-omni-activity="comment"
++   (dùng luật dưới); tab Cuộc gọi gắn data-omni-call="<trạng thái>" (luật cuối mục), vì ở đó lớp text-ink-gray-8 nằm trên ô
++   chứ không trên biểu tượng. */
 +:root [data-omni-activity='creation'],
 +:root [data-omni-activity='deal'],
 +:root [data-omni-activity='comment'],
@@ -177,6 +196,21 @@ index d293a3d..7d8aef7 100644
 +:root
 +  [data-omni-activity='outgoing_call']:not(:has(> [class~='text-ink-gray-8'])) {
 +  background-color: var(--surface-red-1);
++}
++/* Tab Cuộc gọi: cùng màu với dòng thời gian. Đỏ khi trạng thái là "No Answer" hoặc "Busy", đúng hai trạng thái mà
++   Activities.vue đổi sang biểu tượng gọi nhỡ, máy bận; trạng thái khác xanh dương. */
++:root [data-omni-call] {
++  width: 28px;
++  height: 28px;
++  margin-top: 2px;
++  border-radius: 9999px;
++  background-color: var(--surface-blue-1);
++  color: var(--ink-blue-3);
++}
++:root [data-omni-call='No Answer'],
++:root [data-omni-call='Busy'] {
++  background-color: var(--surface-red-1);
++  color: var(--ink-red-4);
 +}
 diff --git a/frontend/src/pages/MobileContact.vue b/frontend/src/pages/MobileContact.vue
 index e02cdc3..252d692 100644
@@ -438,7 +472,7 @@ index 0000000..9cfc1bb
 +  })
 +})
 diff --git a/frontend/tests/unit/omniTheme.test.js b/frontend/tests/unit/omniTheme.test.js
-index 2afe010..78b4d4a 100644
+index 2afe010..8d47ab1 100644
 --- a/frontend/tests/unit/omniTheme.test.js
 +++ b/frontend/tests/unit/omniTheme.test.js
 @@ -162,6 +162,14 @@ describe('omni-ui.css (lớp hình khối) khớp frappe-ui và template', () =>
@@ -456,7 +490,7 @@ index 2afe010..78b4d4a 100644
    // Móc gắn trong template. Áp lại patch lên crm mới mà mất móc thì test đỏ, thay vì giao diện lặng lẽ về như cũ.
    const HOOKS = {
      'src/components/Layouts/DesktopLayout.vue': [
-@@ -234,6 +242,42 @@ describe('omni-ui.css (lớp hình khối) khớp frappe-ui và template', () =>
+@@ -234,6 +242,44 @@ describe('omni-ui.css (lớp hình khối) khớp frappe-ui và template', () =>
        'omni-progress',
        'omni-card-link',
      ],
@@ -488,6 +522,8 @@ index 2afe010..78b4d4a 100644
 +    // Dòng thời gian: móc loại hoạt động; chữ tab trống bọc __() để dịch được (docs/12 UIUX-N-2).
 +    'src/components/Activities/Activities.vue': [
 +      ':data-omni-activity="activity.activity_type"',
++      'data-omni-activity="comment"',
++      ':data-omni-call="call.status"',
 +      'return __(text)',
 +      'return __(description)',
 +    ],
@@ -499,7 +535,7 @@ index 2afe010..78b4d4a 100644
    }
    it.each(Object.entries(HOOKS))('%s còn đủ móc', (file, hooks) => {
      const src = fs.readFileSync(path.join(root, file), 'utf8')
-@@ -394,6 +438,68 @@ describe('omni-ui.css (lớp hình khối) khớp frappe-ui và template', () =>
+@@ -394,6 +440,106 @@ describe('omni-ui.css (lớp hình khối) khớp frappe-ui và template', () =>
      )
      expect(tabs).toContain('data-[state=active]')
    })
@@ -514,7 +550,16 @@ index 2afe010..78b4d4a 100644
 +    expect(act).toMatch(
 +      /class="flex h-7 w-7 items-center justify-center bg-surface-white"\s+:data-omni-activity="activity\.activity_type"/,
 +    )
-+    expect(act.match(/data-omni-activity/g)).toHaveLength(1)
++    expect(act.match(/:data-omni-activity=/g)).toHaveLength(1)
++    // Tab Bình luận: móc tĩnh, chỉ một chỗ, ngay ở ô chứa biểu tượng bình luận, trong nhánh title == 'Comments'.
++    expect(act.match(/(?<!:)data-omni-activity="/g)).toHaveLength(1)
++    const tabBinhLuan = act.slice(
++      act.indexOf(`v-else-if="title == 'Comments'"`),
++      act.indexOf(`v-else-if="title == 'Tasks'"`),
++    )
++    expect(tabBinhLuan).toMatch(
++      /class="flex h-8 w-7 items-center justify-center bg-surface-white"\s+data-omni-activity="comment"\s*>\s*<CommentIcon class="text-ink-gray-8" \/>/,
++    )
 +    // Loại mà timelineIcon() vẽ biểu tượng riêng.
 +    const loai = new Set(
 +      [
@@ -549,6 +594,35 @@ index 2afe010..78b4d4a 100644
 +    )
 +  })
 +
++  // Tab Cuộc gọi: màu theo trạng thái. Trạng thái tô đỏ trong CSS phải đúng là trạng thái mà tab đổi sang biểu tượng gọi nhỡ,
++  // máy bận; lớp text-ink-gray-8 ở ô (CSS phải thắng nó) và biểu tượng thường không lớp.
++  it('tab Cuộc gọi: móc ở ô biểu tượng; trạng thái đỏ trong CSS khớp trạng thái có biểu tượng riêng', () => {
++    const act = fs.readFileSync(
++      path.join(root, 'src/components/Activities/Activities.vue'),
++      'utf8',
++    )
++    expect(act.match(/data-omni-call=/g)).toHaveLength(1)
++    const tab = act.slice(
++      act.indexOf(`v-else-if="title == 'Calls'"`),
++      act.indexOf(`v-else-if="title == 'Attachments'"`),
++    )
++    expect(tab).toMatch(
++      /class="flex h-8 w-7 items-center justify-center bg-surface-white text-ink-gray-8"\s+:data-omni-call="call\.status"\s*>/,
++    )
++    const trangThaiRieng = [...tab.matchAll(/call\.status == '([^']+)'/g)]
++      .map((m) => m[1])
++      .sort()
++    expect(trangThaiRieng).toEqual(['Busy', 'No Answer'])
++    const doTrongCss = [...rules.matchAll(/\[data-omni-call='([^']+)'\]/g)]
++      .map((m) => m[1])
++      .sort()
++    expect(doTrongCss).toEqual(trangThaiRieng)
++    // Biểu tượng thường không mang lớp màu riêng: nó nhận màu xanh từ ô.
++    expect(tab).toMatch(
++      /<component\s+:is="\s*call\.type == 'Incoming' \? InboundCallIcon : OutboundCallIcon\s*"\s+v-else\s*\/>/,
++    )
++  })
++
 +  it('dải nhận diện trên điện thoại: chip đứng đầu, nhóm nút thao tác đứng cuối thanh', () => {
 +    for (const [f, e] of [
 +      ['src/pages/MobileLead.vue', 'lead'],
@@ -568,7 +642,7 @@ index 2afe010..78b4d4a 100644
  })
  
  describe('tương phản WCAG của bảng token', () => {
-@@ -499,6 +605,20 @@ describe('tương phản WCAG của bảng token', () => {
+@@ -499,6 +645,20 @@ describe('tương phản WCAG của bảng token', () => {
      },
    )
  
