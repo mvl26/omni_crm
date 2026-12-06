@@ -206,32 +206,87 @@ c?|eeZ{f2Ec6x5CSw{{4nAfqB(Eol<;KZ~0X?*IS*
 literal 0
 HcmV?d00001
 
+diff --git a/frontend/src/components/ListViews/DealsListView.vue b/frontend/src/components/ListViews/DealsListView.vue
+index 7911d41..ade363b 100644
+--- a/frontend/src/components/ListViews/DealsListView.vue
++++ b/frontend/src/components/ListViews/DealsListView.vue
+@@ -42,7 +42,12 @@
+       :rows="rows"
+       doctype="CRM Deal"
+     >
+-      <ListRowItem :item="item" :align="column.align" class="overflow-hidden">
++      <ListRowItem
++        :item="item"
++        :align="column.align"
++        class="overflow-hidden"
++        :class="column.key === 'status' ? ['omni-status', item?.color] : ''"
++      >
+         <template #prefix>
+           <div
+             v-if="column.key === '_assign'"
+diff --git a/frontend/src/components/ListViews/LeadsListView.vue b/frontend/src/components/ListViews/LeadsListView.vue
+index 44fe7a2..6d4bd38 100644
+--- a/frontend/src/components/ListViews/LeadsListView.vue
++++ b/frontend/src/components/ListViews/LeadsListView.vue
+@@ -42,7 +42,12 @@
+       :rows="rows"
+       doctype="CRM Lead"
+     >
+-      <ListRowItem :item="item" :align="column.align" class="overflow-hidden">
++      <ListRowItem
++        :item="item"
++        :align="column.align"
++        class="overflow-hidden"
++        :class="column.key === 'status' ? ['omni-status', item?.color] : ''"
++      >
+         <template #prefix>
+           <div
+             v-if="column.key === '_assign'"
 diff --git a/frontend/src/omni-ui.css b/frontend/src/omni-ui.css
-index 2384a5e..da91ffe 100644
+index 2384a5e..d293a3d 100644
 --- a/frontend/src/omni-ui.css
 +++ b/frontend/src/omni-ui.css
-@@ -7,7 +7,8 @@
+@@ -7,7 +7,9 @@
   *   3. thẻ nhận diện ở đầu trang con (Lead, Deal, Liên hệ, Tổ chức, Chiến dịch), mỗi loại một màu nhận diện;
   *   4. thẻ, số liệu nhỏ, thanh tiến độ dùng trong trang của omni;
   *   5. chi tiết nhỏ: nút chính, chuyển động khi rê chuột;
 - *   6. Trang tổng quan: thẻ số liệu và thẻ biểu đồ, ô chọn người bán hàng, nút ở đầu trang trên điện thoại.
 + *   6. Trang tổng quan: thẻ số liệu và thẻ biểu đồ, ô chọn người bán hàng, nút ở đầu trang trên điện thoại;
-+ *   7. trang danh sách: dòng rê chuột ở chế độ tối, thẻ kanban nổi khi rê chuột, trạng thái trống có linh vật Miyano.
++ *   7. trang danh sách: dòng rê chuột ở chế độ tối, trạng thái Lead/Deal dạng viên, thẻ kanban và thẻ Ghi chú nổi khi rê
++ *      chuột, trạng thái trống có linh vật Miyano.
   *
   * Quy ước:
   *   - Chỉ tạo kiểu cho móc `omni-*` / `data-omni-*` đã gắn vào template, và thuộc tính ARIA ổn định (`role`, `data-state`).
-@@ -339,3 +340,56 @@
+@@ -339,3 +341,83 @@
      border: 0;
    }
  }
 +
 +/* 7. Trang danh sách, kanban, trạng thái trống ------------------------------------------------------------- */
-+/* Các tệp crm ở đây không sửa (ListViews/*, Kanban/KanbanView.vue: mức M2), nên luật bám vào lớp và thuộc tính sẵn có; test
-+   omniTheme giữ các điểm bám này.
++/* Trừ viên trạng thái (móc omni-status), các tệp crm ở đây không sửa (ListViews/*, KanbanView.vue, Notes.vue), nên luật
++   bám vào lớp và thuộc tính sẵn có; test omniTheme giữ các điểm bám này.
 +   Dòng danh sách (ListRow của frappe-ui), thẻ Ghi chú, tệp đính kèm khi rê chuột tô --surface-menu-bar. Ở chế độ tối màu đó là
 +   nền ứng dụng, tối hơn tấm nội dung (mục 1), nên dòng đang rê bị tối đi. Trong tấm nội dung dùng màu sáng hơn nền một bậc. */
 +:root[data-theme='dark'] .omni-app-main .hover\:bg-surface-menu-bar:hover {
 +  background-color: var(--surface-gray-1);
++}
++/* Trạng thái Lead, Deal trong danh sách: viên có nền nhạt theo màu trạng thái. Móc omni-status nằm ở ListRowItem của cột trạng
++   thái (LeadsListView, DealsListView), kèm lớp màu của crm (!text-<màu>-600, cùng lớp với chấm màu), nên nền pha từ
++   currentColor; nhãn về màu chữ thường. Trình duyệt chưa có color-mix thì nền xám nhạt. */
++:root .omni-status {
++  width: fit-content;
++  max-width: 100%;
++  padding: 2px 10px 2px 6px;
++  border-radius: 9999px;
++  background-color: var(--surface-gray-2);
++  background-color: color-mix(in srgb, currentColor 14%, transparent);
++}
++:root .omni-status .truncate {
++  color: var(--ink-gray-8);
++}
++/* Chế độ tối: 14% màu trạng thái trên nền tối gần trùng nền (trạng thái màu xám không thấy viên); pha vào --surface-gray-2. */
++:root[data-theme='dark'] .omni-status {
++  background-color: color-mix(in srgb, currentColor 18%, var(--surface-gray-2));
 +}
 +/* Thẻ kanban: crm gắn data-column cho cột và data-name cho thẻ (dùng khi kéo thả). Rê chuột thì thẻ nổi như thẻ của omni
 +   (mục 4). Không dùng transform, để ảnh thẻ lúc kéo không lệch; chỉ áp khi có chuột, để thẻ không giữ bóng sau khi chạm. */
@@ -240,8 +295,17 @@ index 2384a5e..da91ffe 100644
 +    border-color 150ms ease,
 +    box-shadow 150ms ease;
 +}
++/* Thẻ Ghi chú (pages/Notes.vue, không sửa): nổi như thẻ kanban. Bám vào bộ lớp riêng của thẻ (group, h-56, shadow-sm); hộp
++   chọn mẫu email/WhatsApp có thẻ cao h-56 nhưng không có group, shadow-sm. */
++:root .group.h-56.cursor-pointer.rounded-lg.border.shadow-sm {
++  transition:
++    background-color 150ms ease,
++    border-color 150ms ease,
++    box-shadow 150ms ease;
++}
 +@media (hover: hover) {
-+  :root [data-column] > [data-name]:hover {
++  :root [data-column] > [data-name]:hover,
++  :root .group.h-56.cursor-pointer.rounded-lg.border.shadow-sm:hover {
 +    border-color: var(--outline-gray-3);
 +    box-shadow: 0 2px 8px rgb(15 35 56 / 0.08);
 +  }
@@ -278,10 +342,26 @@ index 2384a5e..da91ffe 100644
 +  }
 +}
 diff --git a/frontend/tests/unit/omniTheme.test.js b/frontend/tests/unit/omniTheme.test.js
-index bbcaee4..3f8713a 100644
+index bbcaee4..2afe010 100644
 --- a/frontend/tests/unit/omniTheme.test.js
 +++ b/frontend/tests/unit/omniTheme.test.js
-@@ -279,6 +279,64 @@ describe('omni-ui.css (lớp hình khối) khớp frappe-ui và template', () =>
+@@ -217,6 +217,15 @@ describe('omni-ui.css (lớp hình khối) khớp frappe-ui và template', () =>
+       'omni-dash-action',
+       'omni-dash-user ',
+     ],
++    // Viên trạng thái: móc kèm lớp màu của crm (cùng `item.color` với chấm màu ở khe prefix).
++    'src/components/ListViews/LeadsListView.vue': [
++      ":class=\"column.key === 'status' ? ['omni-status', item?.color] : ''\"",
++      '<IndicatorIcon :class="item.color" />',
++    ],
++    'src/components/ListViews/DealsListView.vue': [
++      ":class=\"column.key === 'status' ? ['omni-status', item?.color] : ''\"",
++      '<IndicatorIcon :class="item.color" />',
++    ],
+     'src/pages/marketing/MarketingCampaign.vue': [
+       'data-omni-entity="campaign"',
+       'omni-hero omni-hero-page',
+@@ -279,6 +288,105 @@ describe('omni-ui.css (lớp hình khối) khớp frappe-ui và template', () =>
      expect(button).toContain('v-bind="$attrs"')
    })
  
@@ -314,6 +394,47 @@ index bbcaee4..3f8713a 100644
 +    )
 +    const widths = [...empty.matchAll(/return '(w-[^']+)'/g)].map((m) => m[1])
 +    expect(widths).toEqual(['w-2/12', 'w-8/12', 'w-4/12'])
++  })
++
++  // Viên trạng thái và thẻ Ghi chú (bổ sung nhóm 3 sau khi duyệt).
++  it('viên trạng thái: ListRowItem nhận lớp ở gốc, nhãn là .truncate, lớp màu của crm đặt color', () => {
++    const read = (f) => fs.readFileSync(path.join(root, f), 'utf8')
++    const item = read(
++      'node_modules/frappe-ui/src/components/ListView/ListRowItem.vue',
++    )
++    // Một gốc, không tắt inheritAttrs: lớp truyền vào nằm ở gốc.
++    expect(item).toMatch(
++      /^<template>\s*<div class="flex items-center space-x-2" :class="alignmentMap\[align\]">/,
++    )
++    expect(item).not.toContain('inheritAttrs')
++    expect(item).toContain('<div class="truncate text-base">{{ label }}</div>')
++    // item.color là lớp `!text-<màu>-…` (đặt color), nên nền pha từ currentColor ra đúng màu trạng thái.
++    const utils = read('src/utils/index.js')
++    expect(utils).toContain('let textColor = `!text-${color}-600`')
++    expect(read('src/stores/statuses.js')).toContain(
++      'status.color = parseColor(status.color)',
++    )
++    expect(read('src/components/Icons/IndicatorIcon.vue')).toContain(
++      'stroke="currentColor"',
++    )
++  })
++
++  it('bộ lớp của thẻ Ghi chú chỉ có ở Notes.vue', () => {
++    const src = path.join(root, 'src')
++    const card = /class="[^"]*"/g
++    const has = (c) =>
++      ['group', 'h-56', 'cursor-pointer', 'rounded-lg', 'border', 'shadow-sm']
++        .map((x) => new RegExp(`(^|\\s|")${x}(\\s|"|$)`))
++        .every((r) => r.test(c))
++    const hits = fs
++      .readdirSync(src, { recursive: true })
++      .filter((f) => f.endsWith('.vue'))
++      .flatMap((f) =>
++        [...fs.readFileSync(path.join(src, f), 'utf8').matchAll(card)]
++          .filter((m) => has(m[0]))
++          .map(() => f),
++      )
++    expect(hits).toEqual(['pages/Notes.vue'])
 +  })
 +
 +  // Khối "chưa cấu hình" trong Thiết lập (ERPNext, Phân cấp, Exotel, Twilio) có cùng lớp với EmptyState nhưng rộng w-64. Nếu
