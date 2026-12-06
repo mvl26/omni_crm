@@ -8,6 +8,12 @@ from frappe.translate import get_translation_dict_from_file, get_translations_fr
 # trên /crm (và trên Desk) mang nhãn sai nghĩa. Khóa có ngữ cảnh là dạng "chuỗi:ngữ cảnh" của frappe.
 DELETE_KEYS = ("Delete", "Delete:Button in list view actions menu", "Delete:Button in web form")
 
+# Bảng thông báo trống của /crm (docs/12 UIUX-K-1): crm có bản dịch tiêu đề, chưa có câu mô tả.
+THONG_BAO_TRONG = {
+	"No New Notifications": "Không có thông báo mới nào",
+	"You have no new notifications": "Bạn không có thông báo mới",
+}
+
 
 class TestDichVi(FrappeTestCase):
 	def test_vi_csv_translates_delete_as_xoa(self):
@@ -22,3 +28,8 @@ class TestDichVi(FrappeTestCase):
 		merged = get_translations_from_apps("vi")
 		for key in DELETE_KEYS:
 			self.assertEqual(merged.get(key), "Xóa", key)
+
+	def test_empty_notifications_panel_is_translated(self):
+		merged = get_translations_from_apps("vi")
+		for key, vi in THONG_BAO_TRONG.items():
+			self.assertEqual(merged.get(key), vi, key)
