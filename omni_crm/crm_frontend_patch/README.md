@@ -182,7 +182,8 @@ lời gọi API, DocType hay quyền.
   - `ActivityHeader.vue`: tiêu đề của 4 tab omni lấy nhãn của tab ("Bình luận", "Trợ lý"), không còn tên kỹ thuật.
   - `LayoutHeader.vue`: trên điện thoại, không đủ chỗ thì nhóm nút xuống dòng dưới, canh phải; từ `sm` một dòng như cũ.
     `#app-header` của `MobileAppHeader.vue` được co theo màn hình bằng CSS (`omni-ui.css` mục 9, bám móc
-    `omni-mobile-header` của 0005), nên tên dài (chiến dịch, bài viết) cắt bằng dấu … thay vì đẩy nút ra ngoài.
+    `omni-mobile-header` của 0005), nên tên dài (chiến dịch, bài viết) cắt bằng dấu … thay vì đẩy nút ra ngoài. Chỉ áp khi
+    bên trong là đầu trang mặc định của `LayoutHeader`; Lead, Deal trên điện thoại tự dựng đầu trang nên giữ như crm.
   - Lịch đăng content: cặp nền/chữ của mục đạt 4,5:1 ở hai chế độ; trên điện thoại ô thấp hơn, mục chỉ hiện giờ.
   - Trang Bình luận Facebook trên điện thoại: danh sách bài ở trên, chi tiết ở dưới.
   - `omni-ui.css` mục 9: đệm cột của bảng số liệu (móc `omni-table`), thẻ nháp của bot ở chế độ tối (bám bộ lớp của
