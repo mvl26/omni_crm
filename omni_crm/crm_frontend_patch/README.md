@@ -8,6 +8,8 @@ Ngoại lệ có chủ đích của quy tắc "không sửa app `crm`": chỉ **
 | --- | --- |
 | `0001-zalo-tab.patch` | `git diff` của crm v1.73.0: 17 tệp mới (`ZaloTab.vue`, `ZaloIcon.vue`, `composables/zalo.js`, `utils/zaloThread.js`, `tests/unit/zaloThread.test.js`; V3-05 thêm `AssistantTab.vue`, `composables/assistant.js`, `utils/assistantChat.js`, `tests/unit/assistantChat.test.js` cho tab **Trợ lý**; `utils/callNotes.js`, `tests/unit/callNotes.test.js` cho nội dung cuộc gọi; `composables/leadContact.js` cho nút **Tạo liên hệ**; V3-07 thêm nút **Xin số điện thoại** và dòng quỹ tin ngoài 48 giờ trong `ZaloTab.vue`; ADR 0023 thêm `MessengerTab.vue`, `MessengerIcon.vue`, `composables/messenger.js`, `utils/messengerThread.js`, `tests/unit/messengerThread.test.js` cho tab **Messenger**) và 6 tệp sửa vài dòng (`Activities/CallArea.vue` hiện nội dung cuộc gọi, ADR 0016 mục 14, `pages/Lead.vue`, `pages/Deal.vue`, `Activities.vue`, `ActivityHeader.vue`, `SidePanelLayout.vue` chỉ thêm CSS, ADR 0016 mục 12). Tab Messenger chỉ thêm dòng vào 4 tệp đã có trong danh sách, không thêm tệp crm bị sửa mới |
 | `0003-binh-luan-facebook.patch` | ADR 0038: tab **Bình luận** trên Lead/Deal và trang **Bình luận Facebook** (mục dưới) |
+| `0004-ui-he-thiet-ke.patch` | Thiết kế lại /crm, hệ thiết kế Miyano: màu navy, chữ Noto Sans, khung nổi, thẻ nhận diện ở trang con (mục "Giao diện Miyano" dưới) |
+| `0005-ui-khung.patch` | Thiết kế lại /crm, nhóm Khung: thanh bên di động đủ mục, tô mục cha ở trang con, bảng thông báo khớp khung (mục "Giao diện Miyano" dưới) |
 | `apply.sh` | Áp / kiểm (`--check`) / gỡ (`--revert`) patch. Idempotent. Từ chối nếu crm không đúng commit, nếu tệp đích đang bị sửa, hoặc patch không khớp. Kiểm theo chuỗi (patch sau được sửa tệp patch trước đã sửa) |
 | `build.sh` | Dựng lại giao diện (`yarn build`) bằng Node >= 20.19; sao lưu giao diện đang chạy và tự phục hồi nếu build lỗi |
 | `CRM_VERSION` | tag và commit crm mà patch dành cho |
@@ -101,6 +103,53 @@ patch cuối về đầu.
 - Cập nhật: tín hiệu realtime `omni_inbox_update` có kênh "Facebook Comment" của Lead đang mở, và thăm dò 30 giây.
 - Tạo lại 0003: trong worktree crm, `git apply` 0001 rồi 0002, `git add -A` (mốc), sửa, `git add -N` các tệp mới, rồi
   `git diff -- frontend/src frontend/tests > .../0003-binh-luan-facebook.patch` (chỉ phần khác với mốc).
+
+## Giao diện Miyano (thiết kế lại /crm, từ 0004)
+
+Mỗi nhóm thiết kế lại là một patch đánh số, áp sau 0003, gỡ từ patch cuối về đầu. Chỉ đổi giao diện: không đổi route,
+lời gọi API, DocType hay quyền.
+
+- **0004, hệ thiết kế.**
+  - `src/omni-theme.css` gán lại biến màu sẵn có của frappe-ui cho sáng và tối, đổi font sang Noto Sans (3 tệp `woff2` trong
+    `src/assets/fonts/noto-sans/`, giấy phép OFL).
+  - `src/omni-ui.css` lo hình khối: khung nổi, thanh bên, thẻ nhận diện ở trang con.
+  - Tệp crm gốc chỉ thêm một dòng `@import` vào `src/index.css`, và gắn móc `omni-*` / `data-omni-entity` vào template
+    (`DesktopLayout`, `AppSidebar`, `SidebarLink`, `Lead`, `Deal`, `Contact`, `Organization`), không đổi logic.
+  - `MarketingCampaign.vue` (của 0002) có thẻ nhận diện, thanh tiến độ (`utils/campaignTimeline.js`) và 3 số liệu.
+  - Patch có tệp nhị phân (font), nên tạo bằng `git diff --binary`.
+- **0005, khung.**
+  - Thanh bên di động thêm Trang tổng quan, Lịch demo và nhóm Marketing. "Lịch demo" chỉ hiện khi route `Demo Calendar` có,
+    tức đã áp `extra/demo-calendar.patch`.
+  - Thanh bên tô mục cha khi đang ở trang con (`utils/omniNav.js`, một dòng trong `SidebarLink.vue`).
+  - Bảng thông báo cao đúng bằng khung; đầu trang di động có đường kẻ dưới.
+- **Áp trên bench chỉ có chuỗi đánh số** (không có `extra/*`): `./apply.sh` áp đủ 0001–0005, `./apply.sh --revert` gỡ về sạch.
+  Đã thử trên bản clone crm v1.73.0 ngày 06/12/2026; vitest trên cây đó: 16 tệp, 373 test qua.
+- **Áp trên máy đang chạy kiểu yhct** (`extra/*` áp tay, `apply.sh --check` từ chối vì tệp chưa commit): áp thẳng tại
+  `apps/crm`, theo thứ tự:
+
+  ```bash
+  git apply --check <đường dẫn>/0004-ui-he-thiet-ke.patch && git apply <đường dẫn>/0004-ui-he-thiet-ke.patch
+  git apply --check <đường dẫn>/0005-ui-khung.patch && git apply <đường dẫn>/0005-ui-khung.patch
+  ```
+
+  Sau đó chạy `build.sh`. Cách gỡ: `git apply -R` 0005 rồi 0004, sau đó `build.sh`.
+  - Đã thử trên bản sao trạng thái yhct 02/12, cộng `extra/export-campaign`, `extra/kb-delete`, `0003`.
+  - Áp xong: trùng từng tệp với nhánh thiết kế. Gỡ xong: trùng từng tệp với trạng thái trước, kể cả thư mục font.
+- **Gỡ nhanh chỉ phần màu và hình khối:** xóa dòng `@import './omni-theme.css';` trong `src/index.css` rồi build.
+- **Test:**
+  - `tests/unit/omniTheme.test.js` kiểm:
+    - mọi biến màu đang dùng còn trong frappe-ui;
+    - mọi bộ chọn có tiền tố `:root`;
+    - móc còn đủ ở từng tệp;
+    - tương phản WCAG.
+  - `tests/unit/omniNav.test.js` kiểm:
+    - bảng trang con khớp `router.js`;
+    - thanh bên di động có mọi mục của máy tính, trừ Bình luận Facebook.
+  - Nâng crm hoặc frappe-ui mà đổi tên biến hay mất móc thì các test này báo đỏ.
+- **Tạo lại:**
+  - Trong worktree crm nhánh `uiux/thiet-ke-lai`, nền là `af1098a`. Nền đó là crm v1.73.0, cộng 0001, 0002, `extra/bot-drafts`,
+    `extra/demo-calendar`, `extra/export-campaign`, `extra/kb-delete`, 0003.
+  - Lệnh: `git diff --binary <commit đầu nhóm>^ <commit cuối nhóm> -- frontend/src frontend/tests > 000N-ui-<nhóm>.patch`.
 
 ## Kiểm sau khi build (làm bằng mắt, chưa ai làm trên site thật)
 
