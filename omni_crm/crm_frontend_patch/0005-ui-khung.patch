@@ -10,7 +10,7 @@ index 2e777ba..7049723 100644
        <Button
          class="size-7"
 diff --git a/frontend/src/components/Mobile/MobileSidebar.vue b/frontend/src/components/Mobile/MobileSidebar.vue
-index 31ef4a2..5a8507a 100644
+index 31ef4a2..8611cbb 100644
 --- a/frontend/src/components/Mobile/MobileSidebar.vue
 +++ b/frontend/src/components/Mobile/MobileSidebar.vue
 @@ -43,7 +43,7 @@
@@ -33,7 +33,7 @@ index 31ef4a2..5a8507a 100644
        </TransitionChild>
      </Dialog>
    </TransitionRoot>
-@@ -102,14 +104,28 @@ import TaskIcon from '@/components/Icons/TaskIcon.vue'
+@@ -102,14 +104,30 @@ import TaskIcon from '@/components/Icons/TaskIcon.vue'
  import PhoneIcon from '@/components/Icons/PhoneIcon.vue'
  import NotificationsIcon from '@/components/Icons/NotificationsIcon.vue'
  import SidebarLink from '@/components/SidebarLink.vue'
@@ -44,7 +44,9 @@ index 31ef4a2..5a8507a 100644
 +import LucideCalendarDays from '~icons/lucide/calendar-days'
 +import LucideChartColumn from '~icons/lucide/chart-column'
 +import LucideBookOpen from '~icons/lucide/book-open'
++import LucideMessageSquareText from '~icons/lucide/message-square-text'
 +import { canViewMarketing } from '@/composables/marketingHub'
++import { fbCommentManager } from '@/composables/facebookComment'
 +import router from '@/router'
  import { viewsStore } from '@/stores/views'
  import { unreadNotificationsCount } from '@/stores/notifications'
@@ -63,7 +65,7 @@ index 31ef4a2..5a8507a 100644
    {
      label: 'Leads',
      icon: LeadsIcon,
-@@ -145,6 +161,11 @@ const links = [
+@@ -145,6 +163,11 @@ const links = [
      icon: PhoneIcon,
      to: 'Call Logs',
    },
@@ -75,7 +77,7 @@ index 31ef4a2..5a8507a 100644
  ]
  
  const allViews = computed(() => {
-@@ -153,9 +174,38 @@ const allViews = computed(() => {
+@@ -153,9 +176,46 @@ const allViews = computed(() => {
        name: 'All Views',
        hideLabel: true,
        opened: true,
@@ -112,11 +114,19 @@ index 31ef4a2..5a8507a 100644
 +      ],
 +    })
 +  }
++  // omni_crm: cùng điều kiện với máy tính (AppSidebar.vue) — chỉ người quản lý
++  if (fbCommentManager.value) {
++    _views[0].views.push({
++      label: 'Bình luận Facebook',
++      icon: markRaw(LucideMessageSquareText),
++      to: 'Facebook Comments',
++    })
++  }
    if (getPublicViews().length) {
      _views.push({
        name: 'Public Views',
 diff --git a/frontend/src/components/Notifications.vue b/frontend/src/components/Notifications.vue
-index 7560d8e..caf0882 100644
+index 7560d8e..2abe2f3 100644
 --- a/frontend/src/components/Notifications.vue
 +++ b/frontend/src/components/Notifications.vue
 @@ -3,7 +3,7 @@
@@ -137,6 +147,17 @@ index 7560d8e..caf0882 100644
        <div
          class="z-20 flex items-center justify-between border-b bg-surface-white px-5 py-2.5"
        >
+@@ -74,8 +74,8 @@
+       </div>
+       <EmptyState
+         v-else
+-        title="No New Notifications"
+-        description="You have no new notifications"
++        :title="__('No New Notifications')"
++        :description="__('You have no new notifications')"
+         :icon="NotificationsIcon"
+         width="lg"
+       />
 diff --git a/frontend/src/components/SidebarLink.vue b/frontend/src/components/SidebarLink.vue
 index a72616e..eb77525 100644
 --- a/frontend/src/components/SidebarLink.vue
@@ -229,10 +250,10 @@ index 0000000..6fb92cb
 +}
 diff --git a/frontend/tests/unit/omniNav.test.js b/frontend/tests/unit/omniNav.test.js
 new file mode 100644
-index 0000000..ec90a9e
+index 0000000..2e0bfd5
 --- /dev/null
 +++ b/frontend/tests/unit/omniNav.test.js
-@@ -0,0 +1,91 @@
+@@ -0,0 +1,112 @@
 +// Điều hướng của khung /crm (omni_crm, Phase 3 nhóm Khung): tô mục cha ở trang con, thanh bên di động đủ mục.
 +import fs from 'fs'
 +import path from 'path'
@@ -311,17 +332,38 @@ index 0000000..ec90a9e
 +})
 +
 +describe('thanh bên di động có đủ mục như máy tính', () => {
-+  // Bình luận Facebook: chỉ người quản lý, trang làm cho máy tính; chưa được duyệt đưa vào thanh bên di động.
-+  const CHI_MAY_TINH = new Set(['Facebook Comments'])
-+
 +  it('đọc được danh sách mục của cả hai thanh bên', () => {
 +    expect(desktop.size).toBeGreaterThan(10)
 +    expect(mobile.size).toBeGreaterThan(10)
 +  })
 +
-+  it.each([...desktop].filter((t) => !CHI_MAY_TINH.has(t)))('%s', (to) => {
++  it.each([...desktop])('%s', (to) => {
 +    expect(mobile.has(to)).toBe(true)
 +    expect(routeNames.has(to)).toBe(true)
++  })
++
++  it('Bình luận Facebook chỉ hiện cho người quản lý, ở cả hai thanh bên', () => {
++    for (const f of [
++      'src/components/Layouts/AppSidebar.vue',
++      'src/components/Mobile/MobileSidebar.vue',
++    ]) {
++      const s = read(f)
++      const muc = s.indexOf("to: 'Facebook Comments'")
++      const dieuKien = s.lastIndexOf('if (fbCommentManager.value) {', muc)
++      expect(muc, f).toBeGreaterThan(0)
++      // Mục nằm ngay trong khối điều kiện (khối chỉ có một lệnh push).
++      expect(dieuKien, f).toBeGreaterThan(0)
++      expect(s.slice(dieuKien, muc), f).not.toContain('}')
++    }
++  })
++})
++
++describe('bảng thông báo trống được dịch (docs/12 UIUX-K-1)', () => {
++  it('Notifications.vue truyền tiêu đề và mô tả cho EmptyState qua __()', () => {
++    const s = read('src/components/Notifications.vue')
++    expect(s).toContain(`:title="__('No New Notifications')"`)
++    expect(s).toContain(`:description="__('You have no new notifications')"`)
++    expect(s).not.toMatch(/\stitle="No New Notifications"/)
 +  })
 +})
 diff --git a/frontend/tests/unit/omniTheme.test.js b/frontend/tests/unit/omniTheme.test.js
