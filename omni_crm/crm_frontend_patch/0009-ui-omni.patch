@@ -1,0 +1,1060 @@
+diff --git a/frontend/src/components/Activities/ActivityHeader.vue b/frontend/src/components/Activities/ActivityHeader.vue
+index 782d025..ae1bd87 100644
+--- a/frontend/src/components/Activities/ActivityHeader.vue
++++ b/frontend/src/components/Activities/ActivityHeader.vue
+@@ -4,7 +4,7 @@
+     class="mx-4 my-3 flex items-center justify-between text-lg font-medium sm:mx-10 sm:mb-4 sm:mt-8"
+   >
+     <div class="flex h-8 items-center text-xl font-semibold text-ink-gray-8">
+-      {{ __(title) }}
++      {{ heading }}
+     </div>
+     <Button
+       v-if="title == 'Emails'"
+@@ -100,6 +100,16 @@ const props = defineProps({
+ 
+ const { makeCall } = globalStore()
+ 
++// Tab của omni_crm: tên tab là mã nội bộ (FacebookComments, Assistant), không có bản dịch nên tiêu đề hiện nguyên mã.
++// Với các tab này tiêu đề lấy nhãn của chính tab (đã dịch, đang hiện trên thanh tab). Tab của crm giữ như cũ.
++const OMNI_TABS = ['Zalo', 'Messenger', 'FacebookComments', 'Assistant']
++const heading = computed(() => {
++  const tab =
++    OMNI_TABS.includes(props.title) &&
++    props.tabs.find((t) => t.name === props.title)
++  return tab?.label || __(props.title)
++})
++
+ const tabIndex = defineModel({ type: Number })
+ const showWhatsappTemplates = defineModel('showWhatsappTemplates', {
+   type: Boolean,
+diff --git a/frontend/src/components/Activities/MessengerTab.vue b/frontend/src/components/Activities/MessengerTab.vue
+index da143d5..66801df 100644
+--- a/frontend/src/components/Activities/MessengerTab.vue
++++ b/frontend/src/components/Activities/MessengerTab.vue
+@@ -76,13 +76,13 @@
+                 :class="[
+                   'max-w-full rounded-lg px-3 py-1.5 text-base text-ink-gray-9 shadow-sm',
+                   bubbleSide(msg) === 'right'
+-                    ? 'bg-blue-100'
++                    ? 'bg-surface-blue-1'
+                     : 'bg-surface-gray-2',
+                   msg.status === 'Failed' || msg.status === 'Blocked'
+-                    ? 'border border-red-400'
++                    ? 'border border-outline-red-3'
+                     : '',
+                   msg.hidden ? 'opacity-60' : '',
+-                  flashed === msg.name ? 'ring-2 ring-amber-400' : '',
++                  flashed === msg.name ? 'ring-2 ring-outline-amber-2' : '',
+                 ]"
+               >
+                 <div class="mb-0.5 text-xs text-ink-gray-5">
+@@ -108,7 +108,7 @@
+                   class="mb-1 block w-full truncate rounded border-l-2 px-2 py-0.5 text-left text-xs text-ink-gray-6 disabled:cursor-default"
+                   :class="
+                     bubbleSide(msg) === 'right'
+-                      ? 'border-blue-400 bg-blue-200'
++                      ? 'border-outline-blue-1 bg-surface-white'
+                       : 'border-outline-gray-4 bg-surface-gray-3'
+                   "
+                   :disabled="views[msg.name].quote.missing"
+@@ -207,8 +207,14 @@
+                     class="max-w-[240px]"
+                     @error="broken[`${msg.name}:${att.index}`] = true"
+                   />
+-                  <span v-else-if="att.kind === 'note'" class="text-ink-gray-6"
+-                    >📎 {{ att.text }}</span
++                  <span
++                    v-else-if="att.kind === 'note'"
++                    class="inline-flex items-center gap-1 text-ink-gray-6"
++                    ><FeatherIcon
++                      name="paperclip"
++                      class="h-3.5 w-3.5 shrink-0"
++                      aria-hidden="true"
++                    />{{ att.text }}</span
+                   >
+                   <!-- Sticker khách gửi (ADR 0027): tệp đã lưu trong CRM thì vẽ nhỏ, chưa tải về được thì chỉ chữ -->
+                   <img
+@@ -235,8 +241,12 @@
+                     :href="att.url"
+                     target="_blank"
+                     rel="noopener noreferrer"
+-                    class="text-ink-blue-3 underline"
+-                    >📎 {{ att.text }}</a
++                    class="inline-flex items-center gap-1 text-ink-blue-3 underline"
++                    ><FeatherIcon
++                      name="paperclip"
++                      class="h-3.5 w-3.5 shrink-0"
++                      aria-hidden="true"
++                    />{{ att.text }}</a
+                   >
+                 </div>
+                 <div
+@@ -290,7 +300,11 @@
+                   :disabled="acting === msg.name"
+                   @click="togglePopover()"
+                 >
+-                  ⋯
++                  <FeatherIcon
++                    name="more-horizontal"
++                    class="h-4 w-4"
++                    aria-hidden="true"
++                  />
+                 </button>
+               </template>
+               <template #body="{ close }">
+@@ -333,7 +347,11 @@
+                     class="block w-full rounded px-2 py-1.5 text-left text-ink-gray-8 hover:bg-surface-gray-2 focus:bg-surface-gray-2 focus:outline-none"
+                     @click="startReply(msg, close)"
+                   >
+-                    ↩ {{ __('Trả lời') }}
++                    <FeatherIcon
++                      name="corner-up-left"
++                      class="mr-1.5 inline h-4 w-4 align-[-3px] text-ink-gray-5"
++                      aria-hidden="true"
++                    />{{ __('Trả lời') }}
+                   </button>
+                   <button
+                     v-if="views[msg.name].actions.forward"
+@@ -341,7 +359,11 @@
+                     class="block w-full rounded px-2 py-1.5 text-left text-ink-gray-8 hover:bg-surface-gray-2 focus:bg-surface-gray-2 focus:outline-none"
+                     @click="openForward(msg, close)"
+                   >
+-                    ➦ {{ __('Chuyển tiếp') }}
++                    <FeatherIcon
++                      name="corner-up-right"
++                      class="mr-1.5 inline h-4 w-4 align-[-3px] text-ink-gray-5"
++                      aria-hidden="true"
++                    />{{ __('Chuyển tiếp') }}
+                   </button>
+                   <button
+                     v-if="
+@@ -409,7 +431,12 @@
+         v-if="pickedFile"
+         class="mb-2 flex items-center gap-2 rounded bg-surface-gray-2 px-2 py-1 text-sm text-ink-gray-8"
+       >
+-        <span class="truncate">📎 {{ pickedFile.name }}</span>
++        <FeatherIcon
++          name="paperclip"
++          class="h-3.5 w-3.5 shrink-0 text-ink-gray-5"
++          aria-hidden="true"
++        />
++        <span class="truncate">{{ pickedFile.name }}</span>
+         <span class="shrink-0 text-xs text-ink-gray-5">{{
+           formatSize(pickedFile.size)
+         }}</span>
+@@ -427,7 +454,7 @@
+       <!-- Đang trả lời một tin (ADR 0027): tin gửi kế tiếp (chữ, tệp hoặc sticker) trích dẫn tin này -->
+       <div
+         v-if="replyTo"
+-        class="mb-2 flex items-center gap-2 rounded border-l-2 border-blue-400 bg-surface-gray-2 px-2 py-1 text-sm text-ink-gray-8"
++        class="mb-2 flex items-center gap-2 rounded border-l-2 border-outline-blue-1 bg-surface-gray-2 px-2 py-1 text-sm text-ink-gray-8"
+       >
+         <span class="min-w-0 flex-1 truncate">{{
+           __('Đang trả lời {0}: {1}', [
+@@ -438,13 +465,12 @@
+         <Button
+           size="sm"
+           variant="ghost"
++          icon="x"
+           :title="__('Bỏ trả lời')"
+-          :aria-label="__('Bỏ trả lời')"
++          :label="__('Bỏ trả lời')"
+           :disabled="sending"
+           @click="replyTo = null"
+-        >
+-          ✕
+-        </Button>
++        />
+       </div>
+       <!-- Ghi âm (ADR 0027 đợt 2): đang xin micro / đang ghi / nghe lại rồi gửi. Máy chủ đổi sang MP3 trước khi gửi -->
+       <div
+@@ -467,7 +493,7 @@
+           v-else-if="voice.phase === 'recording' || voice.phase === 'stopping'"
+         >
+           <span
+-            class="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-red-500"
++            class="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-surface-red-5"
+             aria-hidden="true"
+           />
+           <span class="font-medium tabular-nums">{{
+@@ -550,23 +576,21 @@
+           :title="
+             __('Gửi ảnh, video, âm thanh hoặc tệp (tối đa {0} MB)', [maxMb])
+           "
++          icon="paperclip"
+           :disabled="sending"
+           @click="fileInput?.click()"
+-        >
+-          📎
+-        </Button>
++        />
+         <!-- Ghi âm (ADR 0027 đợt 2): cần công tắc gửi tệp và ffmpeg trên máy chủ; thiếu ffmpeg thì nút khóa, rê chuột thấy lý do -->
+         <Button
+           v-if="compose.can_send_voice"
+           :title="
+             __('Ghi âm rồi gửi (tối đa {0} phút)', [Math.ceil(voiceMax / 60)])
+           "
+-          :aria-label="__('Ghi âm')"
++          :label="__('Ghi âm')"
++          icon="mic"
+           :disabled="sending || voice.phase !== 'idle'"
+           @click="startVoice"
+-        >
+-          🎤
+-        </Button>
++        />
+         <span
+           v-else-if="compose.can_send_media && compose.voice_reason"
+           class="inline-flex"
+@@ -574,11 +598,10 @@
+         >
+           <Button
+             :title="compose.voice_reason"
+-            :aria-label="__('Ghi âm')"
++            :label="__('Ghi âm')"
++            icon="mic"
+             disabled
+-          >
+-            🎤
+-          </Button>
++          />
+         </span>
+         <!-- Mẫu tin nhắn (ADR 0026): chọn mẫu chỉ điền vào ô soạn, KHÔNG tự gửi -->
+         <Popover v-if="compose.can_send" class="shrink-0" placement="top-start">
+@@ -684,12 +707,11 @@
+           <template #target="{ togglePopover }">
+             <Button
+               :title="__('Chèn biểu tượng cảm xúc')"
+-              :aria-label="__('Chèn biểu tượng cảm xúc')"
++              :label="__('Chèn biểu tượng cảm xúc')"
++              icon="smile"
+               :disabled="sending"
+               @click="togglePopover()"
+-            >
+-              😊
+-            </Button>
++            />
+           </template>
+           <template #body="{ close }">
+             <div
+@@ -743,14 +765,13 @@
+                 <Button
+                   v-if="compose.like_sticker_id"
+                   :title="__('Gửi ngay sticker 👍')"
+-                  :aria-label="__('Gửi ngay sticker 👍')"
++                  :label="__('Gửi ngay sticker 👍')"
++                  icon="thumbs-up"
+                   :disabled="sending"
+                   @click="
+                     sendSticker({ id: compose.like_sticker_id, url: '' }, close)
+                   "
+-                >
+-                  👍
+-                </Button>
++                />
+                 <TextInput
+                   v-model="stickerSearch"
+                   class="min-w-0 flex-1"
+@@ -915,7 +936,7 @@
+       <template #body-content>
+         <div
+           v-if="forwardPreview"
+-          class="mb-3 truncate rounded border-l-2 border-blue-400 bg-surface-gray-2 px-2 py-1 text-sm text-ink-gray-7"
++          class="mb-3 truncate rounded border-l-2 border-outline-blue-1 bg-surface-gray-2 px-2 py-1 text-sm text-ink-gray-7"
+         >
+           {{ forwardPreview }}
+         </div>
+@@ -1003,6 +1024,7 @@ import {
+ import {
+   Button,
+   Dialog,
++  FeatherIcon,
+   LoadingIndicator,
+   Popover,
+   TextInput,
+diff --git a/frontend/src/components/Activities/ZaloTab.vue b/frontend/src/components/Activities/ZaloTab.vue
+index 3c533ef..6c0db7f 100644
+--- a/frontend/src/components/Activities/ZaloTab.vue
++++ b/frontend/src/components/Activities/ZaloTab.vue
+@@ -72,10 +72,10 @@
+               :class="[
+                 'max-w-[85%] rounded-lg px-3 py-1.5 text-base text-ink-gray-9 shadow-sm',
+                 bubbleSide(msg) === 'right'
+-                  ? 'bg-blue-100'
++                  ? 'bg-surface-blue-1'
+                   : 'bg-surface-gray-2',
+                 msg.status === 'Failed' || msg.status === 'Blocked'
+-                  ? 'border border-red-400'
++                  ? 'border border-outline-red-3'
+                   : '',
+               ]"
+             >
+@@ -192,7 +192,7 @@
+       </div>
+       <div
+         v-else-if="compose.paid && compose.message"
+-        class="mb-2 rounded border border-amber-400 px-3 py-2 text-sm text-ink-gray-8"
++        class="mb-2 rounded border border-outline-amber-2 px-3 py-2 text-sm text-ink-gray-8"
+       >
+         {{ compose.message }}
+       </div>
+@@ -233,7 +233,12 @@
+         v-if="pickedFile"
+         class="mb-2 flex items-center gap-2 rounded bg-surface-gray-2 px-2 py-1 text-sm text-ink-gray-8"
+       >
+-        <span class="truncate">📎 {{ pickedFile.name }}</span>
++        <FeatherIcon
++          name="paperclip"
++          class="h-3.5 w-3.5 shrink-0 text-ink-gray-5"
++          aria-hidden="true"
++        />
++        <span class="truncate">{{ pickedFile.name }}</span>
+         <span class="shrink-0 text-xs text-ink-gray-5">{{ pickedHint }}</span>
+         <Button
+           size="sm"
+@@ -253,12 +258,11 @@
+         />
+         <Button
+           v-if="compose.can_send_media"
++          icon="paperclip"
+           :title="__('Gửi ảnh hoặc tệp (JPG, PNG, PDF, DOC, DOCX, CSV)')"
+           :disabled="sending"
+           @click="fileInput?.click()"
+-        >
+-          📎
+-        </Button>
++        />
+         <Textarea
+           v-model="text"
+           type="textarea"
+@@ -304,6 +308,7 @@ import {
+ } from 'vue'
+ import {
+   Button,
++  FeatherIcon,
+   LoadingIndicator,
+   Textarea,
+   call,
+diff --git a/frontend/src/components/FacebookComment/CommentThread.vue b/frontend/src/components/FacebookComment/CommentThread.vue
+index 6e3413d..50497f3 100644
+--- a/frontend/src/components/FacebookComment/CommentThread.vue
++++ b/frontend/src/components/FacebookComment/CommentThread.vue
+@@ -42,15 +42,19 @@
+           :href="facebookUrl(a.url) || undefined"
+           target="_blank"
+           rel="noopener noreferrer"
+-          class="text-sm text-ink-blue-3 hover:underline"
+-          >📎 {{ a.name || __('Tệp đính kèm') }}</a
++          class="inline-flex items-center gap-1 text-sm text-ink-blue-3 hover:underline"
++          ><FeatherIcon
++            name="paperclip"
++            class="h-3.5 w-3.5 shrink-0"
++            aria-hidden="true"
++          />{{ a.name || __('Tệp đính kèm') }}</a
+         >
+       </div>
+       <!-- Câu Trang đã trả lời (từ CRM hoặc trên Facebook) -->
+       <div
+         v-for="r in c.replies"
+         :key="r.doctype + r.name"
+-        class="ml-4 mt-2 rounded bg-blue-50 px-2 py-1 text-base"
++        class="ml-4 mt-2 rounded bg-surface-blue-1 px-2 py-1 text-base"
+       >
+         <div class="text-xs text-ink-gray-5">
+           {{ r.sender }} · {{ formatAt(r.at) }}
+@@ -71,9 +75,13 @@
+       </div>
+       <div
+         v-if="privateReplyLabel(c)"
+-        class="ml-4 mt-1 text-xs text-ink-gray-6"
++        class="ml-4 mt-1 flex items-center gap-1 text-xs text-ink-gray-6"
+       >
+-        ✉ {{ __(privateReplyLabel(c)) }}
++        <FeatherIcon
++          name="mail"
++          class="h-3.5 w-3.5 shrink-0"
++          aria-hidden="true"
++        />{{ __(privateReplyLabel(c)) }}
+       </div>
+       <!-- Nút thao tác -->
+       <div
+@@ -134,7 +142,7 @@
+ </template>
+ 
+ <script setup>
+-import { Badge, Button, Textarea, toast } from 'frappe-ui'
++import { Badge, Button, FeatherIcon, Textarea, toast } from 'frappe-ui'
+ import { reactive } from 'vue'
+ import { commentAction } from '@/composables/facebookComment'
+ import {
+diff --git a/frontend/src/components/LayoutHeader.vue b/frontend/src/components/LayoutHeader.vue
+index 0adc1a4..55c6f61 100644
+--- a/frontend/src/components/LayoutHeader.vue
++++ b/frontend/src/components/LayoutHeader.vue
+@@ -1,13 +1,16 @@
+ <template>
+   <Teleport v-if="showHeader" to="#app-header">
+     <slot>
++      <!-- Điện thoại: không đủ chỗ thì nhóm nút xuống dòng dưới (canh phải) thay vì bị đẩy ra ngoài màn hình; từ sm: một dòng như cũ -->
+       <header
+-        class="flex h-10.5 items-center justify-between py-[7px] sm:pl-5 pl-2"
++        class="flex min-h-10.5 flex-wrap items-center justify-between gap-x-2 gap-y-1 py-[7px] sm:h-10.5 sm:flex-nowrap sm:pl-5 pl-2"
+       >
+-        <div class="flex items-center gap-2">
++        <div class="flex min-w-0 items-center gap-2">
+           <slot name="left-header" />
+         </div>
+-        <div class="flex items-center gap-2">
++        <div
++          class="ml-auto flex flex-wrap items-center justify-end gap-2 sm:shrink-0 sm:flex-nowrap"
++        >
+           <slot name="right-header" class="flex items-center gap-2" />
+         </div>
+       </header>
+diff --git a/frontend/src/omni-theme.css b/frontend/src/omni-theme.css
+index 85c6d3e..fc3eefe 100644
+--- a/frontend/src/omni-theme.css
++++ b/frontend/src/omni-theme.css
+@@ -2,7 +2,7 @@
+  * Giao diện Miyano cho /crm (omni_crm, lớp token).
+  *
+  * Tệp này chỉ làm ba việc:
+- *   1. đổi họ chữ sang Noto Sans;
++ *   1. đổi họ chữ sang Noto Sans, đặt màu chữ mặc định bằng token --ink-gray-8;
+  *   2. gán lại giá trị cho biến màu sẵn có của frappe-ui (--ink-*, --surface-*, --outline-*), sáng và tối;
+  *   3. đổi màu vòng focus bàn phím, giảm chuyển động khi hệ điều hành yêu cầu.
+  * Không định nghĩa biến mới, không thêm lớp tiện ích, không sửa component.
+@@ -70,6 +70,13 @@
+     sans-serif;
+ }
+ 
++/* Màu chữ mặc định. frappe-ui không đặt màu cho body nên chữ không ghi lớp màu là đen thuần (#000). crm luôn ghi lớp
++   text-ink-* nên không thấy (đo 07/12/2026: 0 phần tử có chữ dựa vào màu này ở các trang crm), còn trang của omni_crm có
++   nhiều chữ không ghi lớp (tiêu đề thẻ, ô bảng, tháng của lịch): ở chế độ tối thành chữ đen trên nền tối. */
++:root body {
++  color: var(--ink-gray-8);
++}
++
+ /* 2. Màu, chế độ sáng ----------------------------------------------------------------------------------- */
+ /* `:root:not([data-theme='dark'])` (độ ưu tiên 0,2,0) thắng `:root` của frappe-ui (0,1,0) bất kể thứ tự nạp,
+    và không bao giờ lọt sang chế độ tối. */
+@@ -110,6 +117,7 @@
+   /* Chữ ngữ nghĩa: giữ sắc của frappe-ui, chỉ làm đậm để đạt 4,5:1. */
+   --ink-blue-link: #0267a3; /* liên kết, đồng thời là màu vòng focus (6,1:1; frappe 2,07:1) */
+   --ink-blue-3: #0267a3;
++  --ink-blue-2: #0267a3; /* chữ của Badge xanh: 5,7:1 trên nền xanh nhạt (frappe #0289F7 3,3:1) */
+   --ink-red-3: #c42b2b;
+   --ink-green-3: #1f7a50;
+   --ink-amber-3: #a85804;
+@@ -153,6 +161,8 @@
+   --ink-gray-9: #f2f6fa;
+ 
+   --ink-blue-link: #5cc3e8;
++  /* Chữ lỗi: frappe #E43838 chỉ 3,5-4,3:1 trên nền navy; red/200 của frappe-ui đạt 5,6-6,9:1 trên nền trang, hộp thoại, ô nhập. */
++  --ink-red-3: #fc7474;
+ }
+ 
+ /* 4. Vòng focus bàn phím ------------------------------------------------------------------------------- */
+diff --git a/frontend/src/omni-ui.css b/frontend/src/omni-ui.css
+index 7552bb7..4b7b533 100644
+--- a/frontend/src/omni-ui.css
++++ b/frontend/src/omni-ui.css
+@@ -11,7 +11,9 @@
+  *   6. Trang tổng quan: thẻ số liệu và thẻ biểu đồ, ô chọn người bán hàng, nút ở đầu trang trên điện thoại;
+  *   7. trang danh sách: dòng rê chuột ở chế độ tối, trạng thái Lead/Deal dạng viên, thẻ kanban và thẻ Ghi chú nổi khi rê
+  *      chuột, trạng thái trống có linh vật Miyano;
+- *   8. trang chi tiết bản ghi: biểu tượng dòng thời gian Hoạt động (và tab Bình luận, Cuộc gọi) có màu theo loại.
++ *   8. trang chi tiết bản ghi: biểu tượng dòng thời gian Hoạt động (và tab Bình luận, Cuộc gọi) có màu theo loại;
++ *   9. trang của omni_crm: khoảng đệm ô của bảng số liệu, đầu trang điện thoại co theo màn hình, thẻ nháp của bot ở
++ *      chế độ tối.
+  *
+  * Quy ước:
+  *   - Chỉ tạo kiểu cho móc `omni-*` / `data-omni-*` đã gắn vào template, và thuộc tính ARIA ổn định (`role`, `data-state`).
+@@ -529,3 +531,40 @@
+   background-color: var(--surface-red-1);
+   color: var(--ink-red-4);
+ }
++
++/* 9. Trang của omni_crm ---------------------------------------------------------------------------------- */
++/* Bảng số liệu viết bằng <table> (Báo cáo marketing, Kho tri thức): các ô không có khoảng đệm nên cột số canh phải dính
++   vào cột kế bên ("Đoạn" và "Cập nhật" đọc thành "2416:00"). Mỗi ô (trừ ô đầu) cách ô trước 8 px; tiêu đề cột không
++   xuống dòng. Đo 07/12/2026 ở 1440: chiều cao các hàng như cũ (bảng "Từng bài đăng" không thêm dòng). */
++:root .omni-table th,
++:root .omni-table td {
++  padding-left: 8px;
++}
++:root .omni-table th:first-child,
++:root .omni-table td:first-child {
++  padding-left: 0;
++}
++:root .omni-table th {
++  white-space: nowrap;
++}
++/* Đầu trang điện thoại (MobileAppHeader.vue): #app-header là `flex-1` nên mặc định không hẹp hơn nội dung; tên dài (tên
++   chiến dịch, tên bài) làm nó nở quá màn hình, kéo các nút ra ngoài mép phải và LayoutHeader không xuống dòng được.
++   Cho nó co bằng chiều rộng màn hình; tên trang tự cắt bằng dấu …. Đo 07/12/2026 ở 390: trang Leads, Lịch, Báo cáo như cũ. */
++:root .omni-mobile-header > #app-header {
++  min-width: 0;
++}
++/* Thẻ nháp của bot trong tab Zalo (BotDrafts.vue): nền xanh, vàng nhạt và ô nguồn nền trắng là màu cố định, chữ là token,
++   nên ở chế độ tối thành chữ sáng trên nền sáng. Tệp này chỉ có qua extra/bot-drafts-crm (chưa vào chuỗi patch đánh số),
++   nên sửa bằng CSS, chỉ ở chế độ tối, bám đúng bộ lớp của thẻ (kiểm trong omniTheme.test.js); chế độ sáng giữ nguyên. */
++:root[data-theme='dark'] [class~='border-blue-200'][class~='bg-blue-50'] {
++  border-color: var(--outline-blue-1);
++  background-color: var(--surface-blue-1);
++}
++:root[data-theme='dark'] [class~='border-amber-300'][class~='bg-amber-50'] {
++  border-color: var(--outline-amber-1);
++  background-color: var(--surface-amber-1);
++}
++:root[data-theme='dark']
++  [class~='bg-white'][class~='max-h-48'][class~='whitespace-pre-wrap'] {
++  background-color: var(--surface-gray-2);
++}
+diff --git a/frontend/src/pages/FacebookComments.vue b/frontend/src/pages/FacebookComments.vue
+index d7ef260..9c5b8f6 100644
+--- a/frontend/src/pages/FacebookComments.vue
++++ b/frontend/src/pages/FacebookComments.vue
+@@ -3,7 +3,7 @@
+   <div class="flex h-full flex-col overflow-hidden">
+     <LayoutHeader>
+       <template #left-header>
+-        <div class="text-lg font-medium text-ink-gray-8">
++        <div class="truncate text-lg font-medium text-ink-gray-8">
+           {{ __('Bình luận Facebook') }}
+         </div>
+       </template>
+@@ -14,8 +14,11 @@
+     >
+       {{ __('Chỉ quản lý được xem bình luận theo bài.') }}
+     </div>
+-    <div v-else class="flex min-h-0 flex-1">
+-      <div class="w-80 shrink-0 overflow-y-auto border-r border-outline-gray-2">
++    <!-- Điện thoại: danh sách bài ở trên (cao tối đa 40%), bình luận ở dưới; từ sm: hai cột -->
++    <div v-else class="flex min-h-0 flex-1 flex-col sm:flex-row">
++      <div
++        class="max-h-[40%] w-full shrink-0 overflow-y-auto border-b border-outline-gray-2 sm:max-h-none sm:w-80 sm:border-b-0 sm:border-r"
++      >
+         <div
+           v-if="postList.loading && !postList.data"
+           class="flex justify-center py-6"
+@@ -61,17 +64,17 @@
+           />
+         </div>
+       </div>
+-      <div class="min-w-0 flex-1 overflow-y-auto px-6 py-4">
++      <div class="min-h-0 min-w-0 flex-1 overflow-y-auto px-3 py-4 sm:px-6">
+         <div v-if="!selected" class="text-base text-ink-gray-5">
+           {{ __('Chọn một bài để xem bình luận.') }}
+         </div>
+         <template v-else-if="post.data">
+-          <div class="mb-3 flex items-start gap-3">
++          <div class="mb-3 flex flex-wrap items-start gap-3 sm:flex-nowrap">
+             <img
+               v-if="facebookUrl(post.data.full_picture)"
+               :src="facebookUrl(post.data.full_picture)"
+               referrerpolicy="no-referrer"
+-              class="h-20 w-20 shrink-0 rounded object-cover"
++              class="h-14 w-14 shrink-0 rounded object-cover sm:h-20 sm:w-20"
+               alt=""
+             />
+             <div class="min-w-0 flex-1">
+diff --git a/frontend/src/pages/marketing/MarketingCalendar.vue b/frontend/src/pages/marketing/MarketingCalendar.vue
+index a39d2c5..2a2770f 100644
+--- a/frontend/src/pages/marketing/MarketingCalendar.vue
++++ b/frontend/src/pages/marketing/MarketingCalendar.vue
+@@ -2,11 +2,11 @@
+   <div class="flex h-full flex-col overflow-hidden">
+     <LayoutHeader>
+       <template #left-header>
+-        <div class="text-lg font-medium text-ink-gray-8">Lịch đăng content</div>
++        <div class="truncate text-lg font-medium text-ink-gray-8">Lịch đăng content</div>
+       </template>
+       <template #right-header>
+         <Button icon="chevron-left" @click="shift(-1)" />
+-        <div class="min-w-[110px] text-center text-base font-medium">Tháng {{ month }}/{{ year }}</div>
++        <div class="whitespace-nowrap text-center text-base font-medium text-ink-gray-8 sm:min-w-[110px]">Tháng {{ month }}/{{ year }}</div>
+         <Button icon="chevron-right" @click="shift(1)" />
+         <Button label="Hôm nay" @click="today" />
+       </template>
+@@ -20,8 +20,9 @@
+       </div>
+     </div>
+ 
++    <!-- Điện thoại: lưới 7 cột vừa màn hình (ô thấp hơn, mỗi mục chỉ hiện giờ, màu theo trạng thái); từ sm: như cũ -->
+     <div class="flex-1 overflow-auto px-3 py-3 sm:px-5">
+-      <div class="min-w-[720px]">
++      <div class="sm:min-w-[720px]">
+         <div class="grid grid-cols-7 border-b border-outline-gray-2 text-center text-p-sm text-ink-gray-5">
+           <div v-for="w in WEEKDAYS" :key="w" class="py-1">{{ w }}</div>
+         </div>
+@@ -29,7 +30,7 @@
+           <div
+             v-for="cell in cells"
+             :key="cell.key"
+-            class="min-h-[110px] border-b border-r border-outline-gray-1 p-1"
++            class="min-h-[64px] border-b border-r border-outline-gray-1 p-0.5 sm:min-h-[110px] sm:p-1"
+             :class="cell.inMonth ? '' : 'bg-surface-gray-1'"
+           >
+             <div class="mb-1 text-right text-xs" :class="cell.isToday ? 'font-bold text-ink-blue-3' : 'text-ink-gray-5'">
+@@ -43,7 +44,7 @@
+               :class="ENTRY_CLASS[TARGET_THEME[e.status] || 'gray']"
+               :title="`${e.title} · ${e.campaign_name || ''} · ${e.status}`"
+             >
+-              {{ hhmm(e.scheduled_at) }} {{ short(e.platform) }} · {{ e.title }}
++              {{ hhmm(e.scheduled_at) }}<span class="hidden sm:inline">{{ ' ' + short(e.platform) }} · {{ e.title }}</span>
+             </router-link>
+           </div>
+         </div>
+@@ -62,12 +63,14 @@ import { API, PLATFORMS, TARGET_THEME } from '@/composables/marketing'
+ 
+ const { $socket } = globalStore()
+ const WEEKDAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
++// Chỉ dùng biến màu có trong frappe-ui (ink-blue-4, ink-amber-4, ink-green-4 không có nên chữ mất màu); mỗi cặp đạt
++// tương phản 4,5:1 ở cả chế độ sáng lẫn tối (DESIGN_SYSTEM.md mục 12.8)
+ const ENTRY_CLASS = {
+   gray: 'bg-surface-gray-2 text-ink-gray-7',
+-  orange: 'bg-surface-amber-2 text-ink-amber-4',
+-  blue: 'bg-surface-blue-2 text-ink-blue-4',
+-  green: 'bg-surface-green-2 text-ink-green-4',
+-  red: 'bg-surface-red-2 text-ink-red-4',
++  orange: 'bg-surface-amber-1 text-ink-amber-3',
++  blue: 'bg-surface-blue-1 text-ink-blue-3',
++  green: 'bg-surface-green-2 text-ink-green-3',
++  red: 'bg-surface-red-1 text-ink-red-4',
+ }
+ 
+ const now = new Date()
+diff --git a/frontend/src/pages/marketing/MarketingCampaign.vue b/frontend/src/pages/marketing/MarketingCampaign.vue
+index 98f3108..a857c59 100644
+--- a/frontend/src/pages/marketing/MarketingCampaign.vue
++++ b/frontend/src/pages/marketing/MarketingCampaign.vue
+@@ -2,7 +2,7 @@
+   <div class="flex h-full flex-col overflow-hidden">
+     <LayoutHeader>
+       <template #left-header>
+-        <router-link :to="{ name: 'Marketing Campaigns' }" class="text-lg font-medium text-ink-gray-5 hover:text-ink-gray-7">
++        <router-link :to="{ name: 'Marketing Campaigns' }" class="shrink-0 whitespace-nowrap text-lg font-medium text-ink-gray-5 hover:text-ink-gray-7">
+           Chiến dịch
+         </router-link>
+         <span class="text-ink-gray-4">/</span>
+diff --git a/frontend/src/pages/marketing/MarketingCampaigns.vue b/frontend/src/pages/marketing/MarketingCampaigns.vue
+index 2a24fa7..a89f842 100644
+--- a/frontend/src/pages/marketing/MarketingCampaigns.vue
++++ b/frontend/src/pages/marketing/MarketingCampaigns.vue
+@@ -2,7 +2,7 @@
+   <div class="flex h-full flex-col overflow-hidden">
+     <LayoutHeader>
+       <template #left-header>
+-        <div class="text-lg font-medium text-ink-gray-8">Chiến dịch</div>
++        <div class="truncate text-lg font-medium text-ink-gray-8">Chiến dịch</div>
+       </template>
+       <template #right-header>
+         <Button label="Làm mới" icon-left="refresh-cw" @click="campaigns.reload()" />
+diff --git a/frontend/src/pages/marketing/MarketingKB.vue b/frontend/src/pages/marketing/MarketingKB.vue
+index f84c64d..c127686 100644
+--- a/frontend/src/pages/marketing/MarketingKB.vue
++++ b/frontend/src/pages/marketing/MarketingKB.vue
+@@ -2,7 +2,7 @@
+   <div class="flex h-full flex-col overflow-hidden">
+     <LayoutHeader>
+       <template #left-header>
+-        <div class="text-lg font-medium text-ink-gray-8">Kho tri thức</div>
++        <div class="truncate text-lg font-medium text-ink-gray-8">Kho tri thức</div>
+       </template>
+       <template #right-header>
+         <Button label="Làm mới" icon-left="refresh-cw" :loading="kb.loading" @click="kb.reload()" />
+@@ -50,7 +50,7 @@
+           <section class="rounded-lg border border-outline-gray-2 p-3">
+             <h3 class="mb-2 text-base font-medium">Tài liệu</h3>
+             <div class="overflow-x-auto">
+-              <table class="w-full min-w-[680px] text-p-sm">
++              <table class="omni-table w-full min-w-[680px] text-p-sm">
+                 <thead class="text-ink-gray-5">
+                   <tr>
+                     <th class="py-1 text-left font-normal">Tên</th>
+@@ -99,7 +99,7 @@
+             <div v-if="answer" class="mt-3 flex flex-col gap-2">
+               <div v-if="!answer.ok" class="rounded bg-surface-red-1 px-3 py-2 text-p-base text-ink-red-4">{{ answer.message }}</div>
+               <template v-else>
+-                <div v-if="answer.insufficient" class="text-p-sm text-ink-amber-4">Kho chưa đủ thông tin cho câu này.</div>
++                <div v-if="answer.insufficient" class="text-p-sm text-ink-amber-3">Kho chưa đủ thông tin cho câu này.</div>
+                 <div class="whitespace-pre-wrap rounded bg-surface-gray-1 px-3 py-2 text-p-base">{{ answer.answer }}</div>
+                 <div v-if="answer.sources.length" class="flex flex-col gap-1">
+                   <div class="text-p-sm text-ink-gray-5">Nguồn:</div>
+diff --git a/frontend/src/pages/marketing/MarketingPost.vue b/frontend/src/pages/marketing/MarketingPost.vue
+index 4947fda..293809f 100644
+--- a/frontend/src/pages/marketing/MarketingPost.vue
++++ b/frontend/src/pages/marketing/MarketingPost.vue
+@@ -2,7 +2,7 @@
+   <div class="flex h-full flex-col overflow-hidden">
+     <LayoutHeader>
+       <template #left-header>
+-        <router-link :to="{ name: 'Marketing Campaigns' }" class="text-lg font-medium text-ink-gray-5 hover:text-ink-gray-7">
++        <router-link :to="{ name: 'Marketing Campaigns' }" class="shrink-0 whitespace-nowrap text-lg font-medium text-ink-gray-5 hover:text-ink-gray-7">
+           Chiến dịch
+         </router-link>
+         <template v-if="d?.campaign">
+@@ -40,7 +40,7 @@
+     </LayoutHeader>
+ 
+     <div v-if="d" class="flex-1 overflow-y-auto px-3 py-4 sm:px-5">
+-      <div v-if="d.dry_run" class="mb-3 rounded bg-surface-amber-1 px-3 py-2 text-p-sm text-ink-amber-4">
++      <div v-if="d.dry_run" class="mb-3 rounded bg-surface-amber-1 px-3 py-2 text-p-sm text-ink-amber-3">
+         Chế độ chạy thử đang bật: bài được "đăng" chỉ ghi nhật ký, không gửi lên Facebook / Zalo.
+       </div>
+ 
+@@ -48,7 +48,7 @@
+         <div class="flex flex-col gap-4">
+           <!-- Nội dung -->
+           <section class="rounded-lg border border-outline-gray-2 p-4">
+-            <div class="mb-3 flex items-center justify-between">
++            <div class="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+               <h3 class="text-base font-medium text-ink-gray-8">Nội dung</h3>
+               <div class="flex items-center gap-2 text-p-sm">
+                 Điểm chất lượng:
+@@ -311,7 +311,7 @@
+             label="Định dạng"
+             :options="formatOptions(FORMATS[tdraft.platform], item)"
+           />
+-          <p v-if="dialogNeed" class="text-p-sm text-ink-amber-4">
++          <p v-if="dialogNeed" class="text-p-sm text-ink-amber-3">
+             Bài chưa có {{ dialogNeed }}: tải lên ở mục "Video và tài liệu PDF" trước khi duyệt.
+           </p>
+           <FormControl v-model="tdraft.channel_account" type="select" label="Kênh" :options="channelOptions" />
+diff --git a/frontend/src/pages/marketing/MarketingReport.vue b/frontend/src/pages/marketing/MarketingReport.vue
+index 9da812a..fea7131 100644
+--- a/frontend/src/pages/marketing/MarketingReport.vue
++++ b/frontend/src/pages/marketing/MarketingReport.vue
+@@ -2,7 +2,7 @@
+   <div class="flex h-full flex-col overflow-hidden">
+     <LayoutHeader>
+       <template #left-header>
+-        <div class="text-lg font-medium text-ink-gray-8">Báo cáo marketing</div>
++        <div class="truncate text-lg font-medium text-ink-gray-8">Báo cáo marketing</div>
+       </template>
+       <template #right-header>
+         <Button label="Làm mới" icon-left="refresh-cw" :loading="report.loading" @click="report.reload()" />
+@@ -41,7 +41,7 @@
+         <div class="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+           <section class="rounded-lg border border-outline-gray-2 p-4">
+             <h3 class="mb-2 text-base font-medium">Theo trụ cột</h3>
+-            <table class="w-full text-p-sm">
++            <table class="omni-table w-full text-p-sm">
+               <thead class="text-ink-gray-5">
+                 <tr><th class="py-1 text-left font-normal">Trụ cột</th><th class="text-right font-normal">Bài</th><th class="text-right font-normal">Tương tác</th><th class="text-right font-normal">Lead</th></tr>
+               </thead>
+@@ -73,7 +73,7 @@
+         <section class="mt-4 rounded-lg border border-outline-gray-2 p-4">
+           <h3 class="mb-2 text-base font-medium">Từng bài đăng</h3>
+           <div class="overflow-x-auto">
+-            <table class="w-full min-w-[900px] text-p-sm">
++            <table class="omni-table w-full min-w-[900px] text-p-sm">
+               <thead class="text-ink-gray-5">
+                 <tr>
+                   <th class="py-1 text-left font-normal">Bài viết</th>
+diff --git a/frontend/tests/unit/omniTheme.test.js b/frontend/tests/unit/omniTheme.test.js
+index 8d47ab1..1d56d9e 100644
+--- a/frontend/tests/unit/omniTheme.test.js
++++ b/frontend/tests/unit/omniTheme.test.js
+@@ -110,6 +110,36 @@ describe('omni-theme.css khớp frappe-ui đang cài', () => {
+     for (const s of selectors) expect(s.startsWith(':root '), s).toBe(true)
+   })
+ 
++  // Nhóm 5: lớp màu token trỏ tới biến không có (ví dụ text-ink-blue-4) thì chữ mất màu, rơi về màu kế thừa.
++  it('mọi lớp màu token trong src đều trỏ tới biến có trong frappe-ui', () => {
++    const fv = frappeVariables()
++    const tep = []
++    const di = (d) => {
++      for (const f of fs.readdirSync(d, { withFileTypes: true })) {
++        const p = path.join(d, f.name)
++        if (f.isDirectory()) di(p)
++        else if (/\.(vue|js)$/.test(f.name)) tep.push(p)
++      }
++    }
++    di(path.join(root, 'src'))
++    const thieu = []
++    for (const f of tep) {
++      const src = fs.readFileSync(f, 'utf8')
++      for (const m of src.matchAll(
++        /\b(?:text|bg|border|ring|fill|stroke|divide|outline|placeholder|decoration)-((?:ink|surface|outline)-[a-z]+-\d+)\b/g,
++      ))
++        if (!(`--${m[1]}` in fv.light) || !(`--${m[1]}` in fv.dark))
++          thieu.push(`${path.relative(root, f)}: ${m[0]}`)
++    }
++    expect(thieu).toEqual([])
++  })
++
++  it('màu chữ mặc định của body là token (frappe-ui không đặt màu cho body)', () => {
++    expect(css).toMatch(/:root body \{\s*color: var\(--ink-gray-8\);\s*\}/)
++    const plugin = fs.readFileSync(path.join(fui, 'tailwind/plugin.js'), 'utf8')
++    expect(plugin).not.toMatch(/body:\s*\{[^}]*color/)
++  })
++
+   it('frappe-ui vẫn đặt font ở :root và html, nên theme ghi đè ở :root', () => {
+     const inter = fs.readFileSync(
+       path.join(fui, 'src/fonts/Inter/inter.css'),
+@@ -280,6 +310,14 @@ describe('omni-ui.css (lớp hình khối) khớp frappe-ui và template', () =>
+       'placeholder: sidePanelPlaceholder(field, __),',
+       "__('Select {0}', [__(field.label)]) + '...'",
+     ],
++    // Nhóm 5: bảng số liệu của trang omni (mục 9).
++    'src/pages/marketing/MarketingReport.vue': [
++      '<table class="omni-table w-full text-p-sm">',
++      '<table class="omni-table w-full min-w-[900px] text-p-sm">',
++    ],
++    'src/pages/marketing/MarketingKB.vue': [
++      '<table class="omni-table w-full min-w-[680px] text-p-sm">',
++    ],
+   }
+   it.each(Object.entries(HOOKS))('%s còn đủ móc', (file, hooks) => {
+     const src = fs.readFileSync(path.join(root, file), 'utf8')
+@@ -524,6 +562,170 @@ describe('omni-ui.css (lớp hình khối) khớp frappe-ui và template', () =>
+     )
+   })
+ 
++  // Nhóm 5. Thẻ nháp của bot (BotDrafts.vue) chỉ có khi đã áp extra/bot-drafts-crm; luật tối bám bộ lớp của thẻ.
++  // Bộ lớp phải có trong BotDrafts.vue (khi tệp có) và KHÔNG có ở tệp nào khác, để luật không lan sang chỗ khác.
++  it('thẻ nháp của bot: luật chế độ tối bám đúng bộ lớp chỉ BotDrafts.vue dùng', () => {
++    const BO = [
++      ['border-blue-200', 'bg-blue-50'],
++      ['border-amber-300', 'bg-amber-50'],
++      ['bg-white', 'max-h-48', 'whitespace-pre-wrap'],
++    ]
++    // prettier có thể ngắt bộ chọn dài xuống dòng: so sau khi gộp khoảng trắng.
++    const motDong = rules.replace(/\s+/g, ' ')
++    for (const bo of BO)
++      expect(motDong).toContain(
++        `${DARK} ${bo.map((c) => `[class~='${c}']`).join('')}`,
++      )
++    const vue = []
++    const di = (d) => {
++      for (const f of fs.readdirSync(d, { withFileTypes: true })) {
++        const p = path.join(d, f.name)
++        if (f.isDirectory()) di(p)
++        else if (f.name.endsWith('.vue')) vue.push(p)
++      }
++    }
++    di(path.join(root, 'src'))
++    // Lớp tĩnh lẫn lớp gắn động (`:class` có chuỗi trong biểu thức): tách mọi từ trong giá trị thuộc tính.
++    const coBo = (src, bo) =>
++      [...src.matchAll(/class="([^"]*)"/g)].some((m) => {
++        const lop = m[1].split(/[^A-Za-z0-9:\-[\]/.%]+/)
++        return bo.every((c) => lop.includes(c))
++      })
++    for (const f of vue) {
++      const src = fs.readFileSync(f, 'utf8')
++      const ten = path.basename(f)
++      for (const bo of BO)
++        if (ten === 'BotDrafts.vue')
++          expect(coBo(src, bo), bo.join(' ')).toBe(true)
++        else expect(coBo(src, bo), `${ten}: ${bo.join(' ')}`).toBe(false)
++    }
++  })
++
++  it('tab Zalo, Messenger, Bình luận: biểu tượng là FeatherIcon, màu là token (không emoji làm nút, không màu Tailwind cố định)', () => {
++    for (const f of [
++      'src/components/Activities/ZaloTab.vue',
++      'src/components/Activities/MessengerTab.vue',
++      'src/components/FacebookComment/CommentThread.vue',
++    ]) {
++      const src = fs.readFileSync(path.join(root, f), 'utf8')
++      const tpl = src
++        .slice(0, src.indexOf('<script'))
++        .replace(/<!--[\s\S]*?-->/g, '')
++        .replace(/__\('(?:[^'\\]|\\.)*'/g, "__(''")
++      expect(tpl, f).not.toMatch(/[📎🎤😊➦✕✉⋯]/u)
++      expect(tpl, f).not.toMatch(
++        /\b(?:bg|border|ring|text)-(?:blue|red|amber|green|yellow)-\d{2,3}\b/,
++      )
++    }
++  })
++
++  // frappe-ui Button đặt `ariaLabel` = `label` sau `v-bind="$attrs"`, nên `aria-label` truyền vào bị xóa trên DOM.
++  // Nút chỉ có biểu tượng phải mang tên qua `label` (thành aria-label) hoặc `title`.
++  it('tab Zalo, Messenger, Bình luận: nút biểu tượng có tên đọc được (label hoặc title, không aria-label)', () => {
++    const the = (src) => {
++      const out = []
++      for (
++        let i = src.indexOf('<Button');
++        i !== -1;
++        i = src.indexOf('<Button', i + 1)
++      ) {
++        let q = null
++        let j = i
++        for (; j < src.length; j++) {
++          const c = src[j]
++          if (q) {
++            if (c === q) q = null
++          } else if (c === '"' || c === "'") q = c
++          else if (c === '>') break
++        }
++        out.push(src.slice(i, j + 1))
++      }
++      return out
++    }
++    let soNut = 0
++    for (const f of [
++      'src/components/Activities/ZaloTab.vue',
++      'src/components/Activities/MessengerTab.vue',
++      'src/components/FacebookComment/CommentThread.vue',
++    ]) {
++      const src = fs.readFileSync(path.join(root, f), 'utf8')
++      const tpl = src.slice(0, src.indexOf('<script'))
++      for (const t of the(tpl)) {
++        expect(t, f).not.toMatch(/\saria-label=|:aria-label=/)
++        if (/\sicon="/.test(t)) {
++          soNut++
++          expect(t, f).toMatch(/\s:?(?:label|title)="/)
++        }
++      }
++    }
++    expect(soNut).toBeGreaterThanOrEqual(7)
++  })
++
++  it('tiêu đề tab omni lấy nhãn của tab; các tab có trong Lead.vue và Deal.vue kèm nhãn', () => {
++    const hdr = fs.readFileSync(
++      path.join(root, 'src/components/Activities/ActivityHeader.vue'),
++      'utf8',
++    )
++    expect(hdr).toContain('{{ heading }}')
++    const ten = JSON.parse(
++      hdr.match(/const OMNI_TABS = (\[[^\]]*\])/)[1].replace(/'/g, '"'),
++    )
++    expect(ten).toEqual(['Zalo', 'Messenger', 'FacebookComments', 'Assistant'])
++    // Trợ lý chỉ có ở Lead.
++    for (const [f, co] of [
++      ['src/pages/Lead.vue', ten],
++      ['src/pages/Deal.vue', ten.filter((t) => t !== 'Assistant')],
++    ]) {
++      const src = fs.readFileSync(path.join(root, f), 'utf8')
++      for (const t of co)
++        expect(src, `${f}: ${t}`).toMatch(
++          new RegExp(`name: '${t}',\\s*label: __\\('[^']+'\\)`),
++        )
++    }
++  })
++
++  it('đầu trang: cột trái co được (min-w-0), tên trang omni cắt "…" thay vì xuống dòng', () => {
++    const lh = fs.readFileSync(
++      path.join(root, 'src/components/LayoutHeader.vue'),
++      'utf8',
++    )
++    expect(lh).toContain('<div class="flex min-w-0 items-center gap-2">')
++    // Điện thoại: hàng đầu trang được xuống dòng, nhóm nút canh phải; từ sm một dòng cao 10.5 như crm gốc.
++    expect(lh).toMatch(
++      /<header\s+class="flex min-h-10\.5 flex-wrap [^"]*sm:h-10\.5 sm:flex-nowrap[^"]*"/,
++    )
++    expect(lh).toMatch(
++      /class="ml-auto flex flex-wrap items-center justify-end gap-2 sm:shrink-0 sm:flex-nowrap"/,
++    )
++    // Điện thoại: #app-header (flex-1, con trực tiếp của omni-mobile-header) phải co được, nếu không tên dài kéo nút ra ngoài.
++    const mh = fs.readFileSync(
++      path.join(root, 'src/components/Mobile/MobileAppHeader.vue'),
++      'utf8',
++    )
++    expect(mh).toMatch(
++      /<div class="omni-mobile-header[^"]*">[\s\S]*?<\/div>\s*<div id="app-header" class="flex-1" \/>/,
++    )
++    expect(rules).toMatch(
++      /:root \.omni-mobile-header > #app-header \{\s*min-width: 0;/,
++    )
++    for (const f of [
++      'src/pages/FacebookComments.vue',
++      'src/pages/marketing/MarketingCalendar.vue',
++      'src/pages/marketing/MarketingReport.vue',
++      'src/pages/marketing/MarketingKB.vue',
++      'src/pages/marketing/MarketingCampaigns.vue',
++    ]) {
++      const src = fs.readFileSync(path.join(root, f), 'utf8')
++      const trai = src.slice(
++        src.indexOf('#left-header'),
++        src.indexOf('</template>', src.indexOf('#left-header')),
++      )
++      expect(trai, f).toMatch(
++        /class="truncate text-lg font-medium text-ink-gray-8"/,
++      )
++    }
++  })
++
+   it('dải nhận diện trên điện thoại: chip đứng đầu, nhóm nút thao tác đứng cuối thanh', () => {
+     for (const [f, e] of [
+       ['src/pages/MobileLead.vue', 'lead'],
+@@ -562,6 +764,26 @@ describe('tương phản WCAG của bảng token', () => {
+     'ink-cyan-1',
+   ]
+ 
++  // Nhóm 5: mục trên Lịch đăng content (pages/marketing/MarketingCalendar.vue) đọc được ở cả hai chế độ.
++  it('Lịch đăng content: mỗi cặp nền/chữ của mục >= 4,5:1 ở chế độ sáng lẫn tối', () => {
++    const src = fs.readFileSync(
++      path.join(root, 'src/pages/marketing/MarketingCalendar.vue'),
++      'utf8',
++    )
++    const khoi = src.match(/const ENTRY_CLASS = \{([\s\S]*?)\n\}/)[1]
++    const cap = [...khoi.matchAll(/'bg-([a-z0-9-]+) text-([a-z0-9-]+)'/g)]
++    expect(cap).toHaveLength(5)
++    for (const [, nen, chu] of cap)
++      for (const [ten, bang] of [
++        ['sáng', L],
++        ['tối', D],
++      ])
++        expect(
++          contrast(bang[`--${chu}`], bang[`--${nen}`]),
++          `${ten}: ${chu} trên ${nen}`,
++        ).toBeGreaterThanOrEqual(4.5)
++  })
++
+   it.each(text)('sáng: %s trên nền trắng >= 4,5:1', (name) => {
+     expect(
+       contrast(L[`--${name}`], L['--surface-white']),
+@@ -615,6 +837,49 @@ describe('tương phản WCAG của bảng token', () => {
+     ).toBeGreaterThanOrEqual(4.5)
+   })
+ 
++  // Nhóm 5: chữ ngữ nghĩa ở chế độ tối (chữ lỗi #E43838 của frappe-ui chỉ 3,5-4,3:1 trên nền navy).
++  it.each([
++    'ink-red-3',
++    'ink-red-4',
++    'ink-green-3',
++    'ink-amber-3',
++    'ink-blue-3',
++  ])(
++    'tối: %s trên nền trang, hộp thoại, ô nhập và nền xanh nhạt >= 4,5:1',
++    (name) => {
++      for (const nen of [
++        'surface-white',
++        'surface-modal',
++        'surface-gray-2',
++        'surface-blue-1',
++      ])
++        expect(
++          contrast(D[`--${name}`], D[`--${nen}`]),
++          `${name} trên ${nen}`,
++        ).toBeGreaterThanOrEqual(4.5)
++    },
++  )
++
++  // Nhóm 5: Badge nhạt (mặc định) của frappe-ui đọc được ở cả hai chế độ; bộ lớp đọc thẳng từ Badge.vue đang cài.
++  it('Badge nhạt của frappe-ui: mỗi cặp chữ/nền >= 4,5:1 ở chế độ sáng lẫn tối', () => {
++    const badge = fs.readFileSync(
++      path.join(fui, 'src/components/Badge/Badge.vue'),
++      'utf8',
++    )
++    const khoi = badge.match(/let subtleClasses = \{([\s\S]*?)\}/)[1]
++    const cap = [...khoi.matchAll(/'text-([a-z0-9-]+) bg-([a-z0-9-]+)'/g)]
++    expect(cap).toHaveLength(5)
++    for (const [, chu, nen] of cap)
++      for (const [ten, bang] of [
++        ['sáng', L],
++        ['tối', D],
++      ])
++        expect(
++          contrast(bang[`--${chu}`], bang[`--${nen}`]),
++          `${ten}: ${chu} trên ${nen}`,
++        ).toBeGreaterThanOrEqual(4.5)
++  })
++
+   // Màu nhận diện: [loại, nền nhạt của thẻ, màu đậm cho chip và avatar]
+   const ENTITY = [
+     ['lead', 'surface-cyan-1', 'ink-cyan-1'],

@@ -13,6 +13,7 @@ Ngoại lệ có chủ đích của quy tắc "không sửa app `crm`": chỉ **
 | `0006-ui-dashboard.patch` | Thiết kế lại /crm, Trang tổng quan: thẻ có viền ở cả hai chế độ, số liệu đậm, đầu trang di động gọn (mục "Giao diện Miyano" dưới) |
 | `0007-ui-nghiep-vu.patch` | Thiết kế lại /crm, trang danh sách: trạng thái Lead/Deal dạng viên, dòng rê chuột ở chế độ tối, thẻ kanban và thẻ Ghi chú nổi khi rê chuột, trạng thái trống có linh vật Miyano (mục "Giao diện Miyano" dưới) |
 | `0008-ui-chi-tiet.patch` | Thiết kế lại /crm, trang chi tiết: biểu tượng dòng thời gian tô màu theo loại, chữ gợi ý ô trường bảng bên tiếng Việt, chữ tab trống dịch được, nhận diện Lead/Deal/Liên hệ/Tổ chức trên điện thoại (mục "Giao diện Miyano" dưới) |
+| `0009-ui-omni.patch` | Thiết kế lại /crm, phần omni_crm: tab Zalo/Messenger/Bình luận/Trợ lý dùng biểu tượng và màu của frappe-ui, chế độ tối đọc được ở các trang marketing, lịch đăng content và trang Bình luận Facebook dùng được trên điện thoại (mục "Giao diện Miyano" dưới) |
 | `apply.sh` | Áp / kiểm (`--check`) / gỡ (`--revert`) patch. Idempotent. Từ chối nếu crm không đúng commit, nếu tệp đích đang bị sửa, hoặc patch không khớp. Kiểm theo chuỗi (patch sau được sửa tệp patch trước đã sửa) |
 | `build.sh` | Dựng lại giao diện (`yarn build`) bằng Node >= 20.19; sao lưu giao diện đang chạy và tự phục hồi nếu build lỗi |
 | `CRM_VERSION` | tag và commit crm mà patch dành cho |
@@ -170,9 +171,28 @@ lời gọi API, DocType hay quyền.
   - Điện thoại: `MobileLead.vue`, `MobileDeal.vue` có dải nhận diện ở thanh thao tác (nền xanh lơ / xanh lá, nhãn Lead / Deal
     đứng đầu, nút Chuyển đổi và thao tác dồn phải; không thêm chiều cao). `MobileContact.vue`, `MobileOrganization.vue` gắn
     cùng móc hero như trang máy tính (`omni-hero`, `omni-hero-avatar`, `omni-entity-chip`, `omni-hero-title`).
-- **Áp trên bench chỉ có chuỗi đánh số** (không có `extra/*`): `./apply.sh` áp đủ 0001–0008, `./apply.sh --revert` gỡ về sạch.
-  Đã thử trên bản clone crm v1.73.0 ngày 06/12/2026; vitest trên cây đó: 17 tệp, 407 test qua. Trên cây có
-  `extra/demo-calendar` là 408: test so thanh bên chạy thêm một lần cho mục "Lịch demo".
+- **0009, phần omni_crm** (tab Zalo, Messenger, Bình luận Facebook, Trợ lý; trang Bình luận Facebook; trang Marketing).
+  Hầu hết là tệp của 0001–0003; tệp crm gốc chỉ thêm `LayoutHeader.vue` (dùng chung) và `ActivityHeader.vue` (đã có trong
+  0001):
+  - `omni-theme.css`: chữ mặc định của `body` là `--ink-gray-8` (frappe-ui không đặt, nên chữ không ghi lớp màu thành chữ
+    đen trên nền tối); tối `--ink-red-3` `#FC7474`, sáng `--ink-blue-2` `#0267A3` cho chữ lỗi và Badge xanh đạt 4,5:1.
+  - Tab Zalo, Messenger, Bình luận: nút và nhãn dùng `FeatherIcon` thay emoji, tên nút qua `label` hoặc `title` (frappe-ui
+    xóa `aria-label` truyền vào `Button`); màu bong bóng, viền dùng biến của
+    frappe-ui thay lớp màu cố định (`bg-blue-100`, `border-red-400`...). Emoji trong nội dung tin giữ nguyên.
+  - `ActivityHeader.vue`: tiêu đề của 4 tab omni lấy nhãn của tab ("Bình luận", "Trợ lý"), không còn tên kỹ thuật.
+  - `LayoutHeader.vue`: trên điện thoại, không đủ chỗ thì nhóm nút xuống dòng dưới, canh phải; từ `sm` một dòng như cũ.
+    `#app-header` của `MobileAppHeader.vue` được co theo màn hình bằng CSS (`omni-ui.css` mục 9, bám móc
+    `omni-mobile-header` của 0005), nên tên dài (chiến dịch, bài viết) cắt bằng dấu … thay vì đẩy nút ra ngoài.
+  - Lịch đăng content: cặp nền/chữ của mục đạt 4,5:1 ở hai chế độ; trên điện thoại ô thấp hơn, mục chỉ hiện giờ.
+  - Trang Bình luận Facebook trên điện thoại: danh sách bài ở trên, chi tiết ở dưới.
+  - `omni-ui.css` mục 9: đệm cột của bảng số liệu (móc `omni-table`), thẻ nháp của bot ở chế độ tối (bám bộ lớp của
+    `BotDrafts.vue` trong `extra/bot-drafts-crm`, không sửa tệp extra).
+  - Lớp `text-ink-amber-4` (không có trong frappe-ui, chữ thành màu mặc định) đổi thành `text-ink-amber-3`.
+  - Không đụng đoạn nào của `extra/*`: patch không chứa các đoạn mà `extra/export-campaign`, `extra/kb-delete`,
+    `extra/bot-drafts-crm`, `extra/demo-calendar` sửa.
+- **Áp trên bench chỉ có chuỗi đánh số** (không có `extra/*`): `./apply.sh` áp đủ 0001–0009, `./apply.sh --revert` gỡ về sạch.
+  Đã thử trên bản clone crm v1.73.0 ngày 07/12/2026; vitest trên cây đó: 17 tệp, 423 test qua. Trên cây có
+  `extra/demo-calendar` là 424: test so thanh bên chạy thêm một lần cho mục "Lịch demo".
 - **Áp trên máy đang chạy kiểu yhct** (`extra/*` áp tay, `apply.sh --check` từ chối vì tệp chưa commit): áp thẳng tại
   `apps/crm`, theo thứ tự:
 
@@ -182,9 +202,10 @@ lời gọi API, DocType hay quyền.
   git apply --check <đường dẫn>/0006-ui-dashboard.patch && git apply <đường dẫn>/0006-ui-dashboard.patch
   git apply --check <đường dẫn>/0007-ui-nghiep-vu.patch && git apply <đường dẫn>/0007-ui-nghiep-vu.patch
   git apply --check <đường dẫn>/0008-ui-chi-tiet.patch && git apply <đường dẫn>/0008-ui-chi-tiet.patch
+  git apply --check <đường dẫn>/0009-ui-omni.patch && git apply <đường dẫn>/0009-ui-omni.patch
   ```
 
-  Sau đó chạy `build.sh`. Cách gỡ: `git apply -R` từ patch cuối về 0004 (0008, 0007, 0006, 0005, 0004), sau đó `build.sh`.
+  Sau đó chạy `build.sh`. Cách gỡ: `git apply -R` từ patch cuối về 0004 (0009, 0008, 0007, 0006, 0005, 0004), sau đó `build.sh`.
   - Đã thử trên bản sao trạng thái yhct 02/12, cộng `extra/export-campaign`, `extra/kb-delete`, `0003`.
   - Áp xong: trùng từng tệp với nhánh thiết kế. Gỡ xong: trùng từng tệp với trạng thái trước, kể cả thư mục font và ảnh.
 - **Gỡ nhanh chỉ phần màu và hình khối:** xóa dòng `@import './omni-theme.css';` trong `src/index.css` rồi build.
