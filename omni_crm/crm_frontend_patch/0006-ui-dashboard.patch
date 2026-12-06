@@ -1,0 +1,180 @@
+diff --git a/frontend/src/omni-ui.css b/frontend/src/omni-ui.css
+index e2e2d24..2384a5e 100644
+--- a/frontend/src/omni-ui.css
++++ b/frontend/src/omni-ui.css
+@@ -6,7 +6,8 @@
+  *   2. thanh bên (máy tính và di động): mục đang chọn có vạch cyan, tiêu đề nhóm;
+  *   3. thẻ nhận diện ở đầu trang con (Lead, Deal, Liên hệ, Tổ chức, Chiến dịch), mỗi loại một màu nhận diện;
+  *   4. thẻ, số liệu nhỏ, thanh tiến độ dùng trong trang của omni;
+- *   5. chi tiết nhỏ: nút chính, chuyển động khi rê chuột.
++ *   5. chi tiết nhỏ: nút chính, chuyển động khi rê chuột;
++ *   6. Trang tổng quan: thẻ số liệu và thẻ biểu đồ, ô chọn người bán hàng, nút ở đầu trang trên điện thoại.
+  *
+  * Quy ước:
+  *   - Chỉ tạo kiểu cho móc `omni-*` / `data-omni-*` đã gắn vào template, và thuộc tính ARIA ổn định (`role`, `data-state`).
+@@ -284,3 +285,57 @@
+     transform: none;
+   }
+ }
++
++/* 6. Trang tổng quan (pages/Dashboard.vue, móc omni-dashboard) ----------------------------------------------- */
++/* Thẻ số liệu và thẻ biểu đồ: bo 12 px, viền mảnh thay cho bóng, để thẻ vẫn tách khỏi nền ở chế độ tối. Thẻ là phần tử có
++   lớp `shadow` trong components/Dashboard/DashboardItem.vue (tệp gốc crm, không sửa); ô trống (Spacer) không có lớp này nên
++   vẫn ẩn như cũ. */
++:root .omni-dashboard .vgl-item .shadow {
++  border: 1px solid var(--outline-gray-1);
++  border-radius: 12px;
++  background-color: var(--surface-white);
++  box-shadow: none;
++  transition:
++    border-color 150ms ease,
++    box-shadow 150ms ease;
++}
++/* Chỉ thẻ số liệu (có gợi ý khi rê chuột, lớp cursor-pointer) nổi lên khi rê chuột; biểu đồ không bấm được nên không nổi. */
++:root .omni-dashboard .vgl-item .shadow.cursor-pointer:hover {
++  border-color: var(--outline-gray-3);
++  box-shadow: 0 2px 8px rgb(15 35 56 / 0.08);
++}
++/* Vòng viền khi sửa bố cục (DashboardGrid.vue đặt `rounded` 8 px) bo theo thẻ. */
++:root .omni-dashboard .vgl-item .group > div:first-child > div:first-child {
++  border-radius: 12px;
++}
++/* Số liệu là dữ liệu chính: màu đậm nhất, chữ số đều nhau (NumberChart của frappe-ui để ink-gray-6). */
++:root .omni-dashboard .vgl-item .shadow .text-\[24px\] {
++  color: var(--ink-gray-9);
++  font-variant-numeric: tabular-nums;
++}
++/* Ô chọn người bán hàng: Noto Sans rộng hơn Inter nên ở w-48 (192 px) chữ gợi ý chạm mũi tên. Điện thoại giữ bề rộng cũ. */
++@media (min-width: 640px) {
++  :root .omni-dashboard .omni-dash-user {
++    width: 13rem;
++  }
++}
++/* Đầu trang trên điện thoại: nút có biểu tượng chỉ còn biểu tượng, để tiêu đề trang không xuống dòng. Chữ của nút vẫn nằm
++   trong nút (ẩn khỏi mắt, không ẩn khỏi trình đọc màn hình), nên nút vẫn có tên. */
++@media (max-width: 639px) {
++  :root .omni-dash-action {
++    width: 28px;
++    padding-left: 0;
++    padding-right: 0;
++  }
++  :root .omni-dash-action > span.truncate {
++    position: absolute;
++    width: 1px;
++    height: 1px;
++    margin: -1px;
++    padding: 0;
++    overflow: hidden;
++    clip: rect(0, 0, 0, 0);
++    white-space: nowrap;
++    border: 0;
++  }
++}
+diff --git a/frontend/src/pages/Dashboard.vue b/frontend/src/pages/Dashboard.vue
+index 5612dba..2309fe8 100644
+--- a/frontend/src/pages/Dashboard.vue
++++ b/frontend/src/pages/Dashboard.vue
+@@ -1,5 +1,5 @@
+ <template>
+-  <div class="flex flex-col h-full overflow-hidden">
++  <div class="omni-dashboard flex flex-col h-full overflow-hidden">
+     <LayoutHeader>
+       <template #left-header>
+         <ViewBreadcrumbs routeName="Dashboard" />
+@@ -7,24 +7,29 @@
+       <template #right-header>
+         <Button
+           v-if="!editing"
++          class="omni-dash-action"
+           :label="__('Refresh')"
+           :iconLeft="LucideRefreshCcw"
++          :loading="dashboardItems.loading"
+           @click="dashboardItems.reload"
+         />
+         <Button
+           v-if="!editing && isAdmin()"
++          class="omni-dash-action"
+           :label="__('Edit')"
+           :iconLeft="LucidePenLine"
+           @click="enableEditing"
+         />
+         <Button
+           v-if="editing"
++          class="omni-dash-action"
+           :label="__('Chart')"
+           iconLeft="plus"
+           @click="showAddChartModal = true"
+         />
+         <Button
+           v-if="editing && isAdmin()"
++          class="omni-dash-action"
+           :label="__('Reset to Default')"
+           :iconLeft="LucideUndo2"
+           @click="resetToDefault"
+@@ -84,7 +89,7 @@
+       </DateRangePicker>
+       <Link
+         v-if="isAdmin() || isManager()"
+-        class="form-control w-48"
++        class="omni-dash-user form-control w-48"
+         variant="outline"
+         :value="filters.user && getUser(filters.user).full_name"
+         doctype="User"
+diff --git a/frontend/tests/unit/omniTheme.test.js b/frontend/tests/unit/omniTheme.test.js
+index c74257f..bbcaee4 100644
+--- a/frontend/tests/unit/omniTheme.test.js
++++ b/frontend/tests/unit/omniTheme.test.js
+@@ -212,6 +212,11 @@ describe('omni-ui.css (lớp hình khối) khớp frappe-ui và template', () =>
+       'omni-hero-avatar',
+       'omni-hero-title',
+     ],
++    'src/pages/Dashboard.vue': [
++      'omni-dashboard ',
++      'omni-dash-action',
++      'omni-dash-user ',
++    ],
+     'src/pages/marketing/MarketingCampaign.vue': [
+       'data-omni-entity="campaign"',
+       'omni-hero omni-hero-page',
+@@ -239,6 +244,41 @@ describe('omni-ui.css (lớp hình khối) khớp frappe-ui và template', () =>
+     expect(avatar).toContain('bg-surface-gray-2 uppercase text-ink-gray-5')
+   })
+ 
++  // Trang tổng quan: CSS bám vào lớp có sẵn của tệp crm không sửa (DashboardItem, DashboardGrid) và của frappe-ui.
++  it('lớp mà mục 6 (Trang tổng quan) bám vào vẫn còn trong crm và frappe-ui', () => {
++    const read = (f) => fs.readFileSync(path.join(root, f), 'utf8')
++    const item = read('src/components/Dashboard/DashboardItem.vue')
++    // Ba loại thẻ có `shadow`; chỉ thẻ số liệu có `cursor-pointer`; ô trống (spacer) không có `shadow`.
++    expect(item).toContain(
++      'class="flex h-full w-full rounded shadow overflow-hidden cursor-pointer"',
++    )
++    expect(item).toContain(
++      'class="h-full w-full rounded-md bg-surface-white shadow"',
++    )
++    expect(item).toContain(
++      'class="h-full w-full rounded-md bg-surface-white shadow overflow-hidden"',
++    )
++    const spacer = item.slice(
++      item.indexOf("item.type == 'spacer'"),
++      item.indexOf("item.type == 'axis_chart'"),
++    )
++    expect(spacer).not.toMatch(/\bshadow\b/)
++    expect(read('src/components/Dashboard/DashboardGrid.vue')).toContain(
++      '<div class="group relative flex h-full w-full p-2 text-ink-gray-8">',
++    )
++    const number = read(
++      'node_modules/frappe-ui/src/components/Charts/NumberChart.vue',
++    )
++    expect(number).toContain('text-[24px] text-ink-gray-6 font-semibold')
++    const grid = read('node_modules/grid-layout-plus/dist/grid-layout-plus.mjs')
++    expect(grid).toContain('vgl-item')
++    const button = read(
++      'node_modules/frappe-ui/src/components/Button/Button.vue',
++    )
++    expect(button).toContain('class="truncate"')
++    expect(button).toContain('v-bind="$attrs"')
++  })
++
+   it('Tabs của frappe-ui vẫn đánh dấu tab đang chọn bằng data-state=active', () => {
+     const tabs = fs.readFileSync(
+       path.join(fui, 'src/components/Tabs/Tabs.vue'),

@@ -10,6 +10,7 @@ Ngoại lệ có chủ đích của quy tắc "không sửa app `crm`": chỉ **
 | `0003-binh-luan-facebook.patch` | ADR 0038: tab **Bình luận** trên Lead/Deal và trang **Bình luận Facebook** (mục dưới) |
 | `0004-ui-he-thiet-ke.patch` | Thiết kế lại /crm, hệ thiết kế Miyano: màu navy, chữ Noto Sans, khung nổi, thẻ nhận diện ở trang con (mục "Giao diện Miyano" dưới) |
 | `0005-ui-khung.patch` | Thiết kế lại /crm, nhóm Khung: thanh bên di động đủ mục, tô mục cha ở trang con, bảng thông báo khớp khung và dịch được (mục "Giao diện Miyano" dưới) |
+| `0006-ui-dashboard.patch` | Thiết kế lại /crm, Trang tổng quan: thẻ có viền ở cả hai chế độ, số liệu đậm, đầu trang di động gọn (mục "Giao diện Miyano" dưới) |
 | `apply.sh` | Áp / kiểm (`--check`) / gỡ (`--revert`) patch. Idempotent. Từ chối nếu crm không đúng commit, nếu tệp đích đang bị sửa, hoặc patch không khớp. Kiểm theo chuỗi (patch sau được sửa tệp patch trước đã sửa) |
 | `build.sh` | Dựng lại giao diện (`yarn build`) bằng Node >= 20.19; sao lưu giao diện đang chạy và tự phục hồi nếu build lỗi |
 | `CRM_VERSION` | tag và commit crm mà patch dành cho |
@@ -125,17 +126,23 @@ lời gọi API, DocType hay quyền.
   - Bảng thông báo cao đúng bằng khung; đầu trang di động có đường kẻ dưới.
   - Bảng thông báo trống bọc `__()` cho tiêu đề và mô tả (`docs/12` UIUX-K-1). Câu mô tả có bản dịch trong
     `omni_crm/translations/vi.csv`; chưa có dòng đó thì câu hiện tiếng Anh như trước.
-- **Áp trên bench chỉ có chuỗi đánh số** (không có `extra/*`): `./apply.sh` áp đủ 0001–0005, `./apply.sh --revert` gỡ về sạch.
-  Đã thử trên bản clone crm v1.73.0 ngày 06/12/2026; vitest trên cây đó: 16 tệp, 373 test qua.
+- **0006, Trang tổng quan.**
+  - Thẻ số liệu và thẻ biểu đồ bo 12 px, viền mảnh thay cho bóng (ở chế độ tối thẻ không còn chìm vào nền); số liệu màu đậm.
+    CSS bám vào lớp `shadow` có sẵn của `components/Dashboard/DashboardItem.vue`, không sửa tệp đó.
+  - `pages/Dashboard.vue` chỉ thêm móc (`omni-dashboard`, `omni-dash-action`, `omni-dash-user`) và `:loading` cho nút Làm mới.
+  - Không bỏ hay gộp thẻ nào: bố cục là dữ liệu `CRM Dashboard` do quản trị sửa bằng nút Chỉnh sửa.
+- **Áp trên bench chỉ có chuỗi đánh số** (không có `extra/*`): `./apply.sh` áp đủ 0001–0006, `./apply.sh --revert` gỡ về sạch.
+  Đã thử trên bản clone crm v1.73.0 ngày 06/12/2026; vitest trên cây đó: 16 tệp, 378 test qua.
 - **Áp trên máy đang chạy kiểu yhct** (`extra/*` áp tay, `apply.sh --check` từ chối vì tệp chưa commit): áp thẳng tại
   `apps/crm`, theo thứ tự:
 
   ```bash
   git apply --check <đường dẫn>/0004-ui-he-thiet-ke.patch && git apply <đường dẫn>/0004-ui-he-thiet-ke.patch
   git apply --check <đường dẫn>/0005-ui-khung.patch && git apply <đường dẫn>/0005-ui-khung.patch
+  git apply --check <đường dẫn>/0006-ui-dashboard.patch && git apply <đường dẫn>/0006-ui-dashboard.patch
   ```
 
-  Sau đó chạy `build.sh`. Cách gỡ: `git apply -R` 0005 rồi 0004, sau đó `build.sh`.
+  Sau đó chạy `build.sh`. Cách gỡ: `git apply -R` từ patch cuối về 0004 (0006, 0005, 0004), sau đó `build.sh`.
   - Đã thử trên bản sao trạng thái yhct 02/12, cộng `extra/export-campaign`, `extra/kb-delete`, `0003`.
   - Áp xong: trùng từng tệp với nhánh thiết kế. Gỡ xong: trùng từng tệp với trạng thái trước, kể cả thư mục font.
 - **Gỡ nhanh chỉ phần màu và hình khối:** xóa dòng `@import './omni-theme.css';` trong `src/index.css` rồi build.
@@ -149,6 +156,8 @@ lời gọi API, DocType hay quyền.
     - bảng trang con khớp `router.js`;
     - thanh bên di động có mọi mục của máy tính; Bình luận Facebook nằm trong điều kiện quản lý ở cả hai;
     - bảng thông báo trống bọc `__()`.
+  - `omniTheme.test.js` kiểm thêm các lớp có sẵn mà Trang tổng quan bám vào (`shadow`, `cursor-pointer` trong
+    `DashboardItem.vue`; `text-[24px]` của NumberChart; `vgl-item` của grid-layout-plus; nhãn `span.truncate` của Button).
   - Nâng crm hoặc frappe-ui mà đổi tên biến hay mất móc thì các test này báo đỏ.
 - **Tạo lại:**
   - Trong worktree crm nhánh `uiux/thiet-ke-lai`, nền là `af1098a`. Nền đó là crm v1.73.0, cộng 0001, 0002, `extra/bot-drafts`,
