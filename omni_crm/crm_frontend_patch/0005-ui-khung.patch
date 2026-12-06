@@ -1,0 +1,340 @@
+diff --git a/frontend/src/components/Mobile/MobileAppHeader.vue b/frontend/src/components/Mobile/MobileAppHeader.vue
+index 2e777ba..7049723 100644
+--- a/frontend/src/components/Mobile/MobileAppHeader.vue
++++ b/frontend/src/components/Mobile/MobileAppHeader.vue
+@@ -1,5 +1,5 @@
+ <template>
+-  <div class="flex pr-3">
++  <div class="omni-mobile-header flex pr-3">
+     <div class="z-20 ml-2 flex items-center justify-center">
+       <Button
+         class="size-7"
+diff --git a/frontend/src/components/Mobile/MobileSidebar.vue b/frontend/src/components/Mobile/MobileSidebar.vue
+index 31ef4a2..5a8507a 100644
+--- a/frontend/src/components/Mobile/MobileSidebar.vue
++++ b/frontend/src/components/Mobile/MobileSidebar.vue
+@@ -43,7 +43,7 @@
+                 <template #header="{ opened, hide, toggle }">
+                   <div
+                     v-if="!hide"
+-                    class="ml-2 mt-4 flex h-7 w-auto cursor-pointer gap-1.5 px-1 text-base font-medium text-ink-gray-5 opacity-100 transition-all duration-300 ease-in-out"
++                    class="omni-nav-section ml-2 mt-4 flex h-7 w-auto cursor-pointer items-center gap-1.5 px-1 text-base font-medium text-ink-gray-5 opacity-100 transition-all duration-300 ease-in-out"
+                     @click="toggle()"
+                   >
+                     <FeatherIcon
+@@ -78,7 +78,9 @@
+         leave-from="opacity-100"
+         leave-to="opacity-0"
+       >
+-        <DialogOverlay class="fixed inset-0 bg-surface-gray-5 bg-opacity-50" />
++        <DialogOverlay
++          class="fixed inset-0 bg-black-overlay-200 dark:bg-black-overlay-700"
++        />
+       </TransitionChild>
+     </Dialog>
+   </TransitionRoot>
+@@ -102,14 +104,28 @@ import TaskIcon from '@/components/Icons/TaskIcon.vue'
+ import PhoneIcon from '@/components/Icons/PhoneIcon.vue'
+ import NotificationsIcon from '@/components/Icons/NotificationsIcon.vue'
+ import SidebarLink from '@/components/SidebarLink.vue'
++// omni_crm: thanh bên di động có đủ mục như máy tính (Trang tổng quan, Lịch demo, nhóm Marketing)
++import LucideLayoutDashboard from '~icons/lucide/layout-dashboard'
++import LucideCalendarCheck from '~icons/lucide/calendar-check'
++import LucideMegaphone from '~icons/lucide/megaphone'
++import LucideCalendarDays from '~icons/lucide/calendar-days'
++import LucideChartColumn from '~icons/lucide/chart-column'
++import LucideBookOpen from '~icons/lucide/book-open'
++import { canViewMarketing } from '@/composables/marketingHub'
++import router from '@/router'
+ import { viewsStore } from '@/stores/views'
+ import { unreadNotificationsCount } from '@/stores/notifications'
+-import { computed, h } from 'vue'
++import { computed, h, markRaw } from 'vue'
+ import { mobileSidebarOpened as sidebarOpened } from '@/composables/settings'
+ 
+ const { getPinnedViews, getPublicViews } = viewsStore()
+ 
+ const links = [
++  {
++    label: 'Dashboard',
++    icon: markRaw(LucideLayoutDashboard),
++    to: 'Dashboard',
++  },
+   {
+     label: 'Leads',
+     icon: LeadsIcon,
+@@ -145,6 +161,11 @@ const links = [
+     icon: PhoneIcon,
+     to: 'Call Logs',
+   },
++  {
++    label: 'Lịch demo',
++    icon: markRaw(LucideCalendarCheck),
++    to: 'Demo Calendar',
++  },
+ ]
+ 
+ const allViews = computed(() => {
+@@ -153,9 +174,38 @@ const allViews = computed(() => {
+       name: 'All Views',
+       hideLabel: true,
+       opened: true,
+-      views: links,
++      // omni_crm: chỉ hiện mục có route (Lịch demo do extra/demo-calendar thêm, có thể chưa áp)
++      views: links.filter((link) => router.hasRoute(link.to)),
+     },
+   ]
++  if (canViewMarketing.value) {
++    _views.push({
++      name: 'Marketing',
++      opened: true,
++      views: [
++        {
++          label: 'Chiến dịch',
++          icon: markRaw(LucideMegaphone),
++          to: 'Marketing Campaigns',
++        },
++        {
++          label: 'Lịch đăng content',
++          icon: markRaw(LucideCalendarDays),
++          to: 'Marketing Calendar',
++        },
++        {
++          label: 'Báo cáo marketing',
++          icon: markRaw(LucideChartColumn),
++          to: 'Marketing Report',
++        },
++        {
++          label: 'Kho tri thức',
++          icon: markRaw(LucideBookOpen),
++          to: 'Marketing KB',
++        },
++      ],
++    })
++  }
+   if (getPublicViews().length) {
+     _views.push({
+       name: 'Public Views',
+diff --git a/frontend/src/components/Notifications.vue b/frontend/src/components/Notifications.vue
+index 7560d8e..caf0882 100644
+--- a/frontend/src/components/Notifications.vue
++++ b/frontend/src/components/Notifications.vue
+@@ -3,7 +3,7 @@
+   <div
+     v-if="visible"
+     ref="target"
+-    class="absolute z-20 h-screen bg-surface-white transition-all duration-300 ease-in-out"
++    class="omni-notif-panel absolute z-20 h-screen bg-surface-white transition-all duration-300 ease-in-out"
+     :style="{
+       'box-shadow': '8px 0px 8px rgba(0, 0, 0, 0.1)',
+       'max-width': '350px',
+@@ -11,7 +11,7 @@
+       left: 'calc(100% + 1px)',
+     }"
+   >
+-    <div class="flex h-screen flex-col text-ink-gray-9">
++    <div class="omni-notif-body flex h-screen flex-col text-ink-gray-9">
+       <div
+         class="z-20 flex items-center justify-between border-b bg-surface-white px-5 py-2.5"
+       >
+diff --git a/frontend/src/components/SidebarLink.vue b/frontend/src/components/SidebarLink.vue
+index a72616e..eb77525 100644
+--- a/frontend/src/components/SidebarLink.vue
++++ b/frontend/src/components/SidebarLink.vue
+@@ -49,6 +49,7 @@ import { Tooltip } from 'frappe-ui'
+ import { computed } from 'vue'
+ import { useRouter, useRoute } from 'vue-router'
+ import { isMobileView, mobileSidebarOpened } from '@/composables/settings'
++import { isNavParent } from '@/utils/omniNav'
+ 
+ const router = useRouter()
+ const route = useRoute()
+@@ -76,6 +77,7 @@ let isActive = computed(() => {
+   if (route.query.view) {
+     return route.query.view == props.to?.query?.view
+   }
+-  return route.name === props.to
++  // omni_crm: tô cả mục cha khi đang ở trang con (utils/omniNav.js)
++  return route.name === props.to || isNavParent(route.name, props.to)
+ })
+ </script>
+diff --git a/frontend/src/omni-ui.css b/frontend/src/omni-ui.css
+index 02e0925..e2e2d24 100644
+--- a/frontend/src/omni-ui.css
++++ b/frontend/src/omni-ui.css
+@@ -2,8 +2,8 @@
+  * Giao diện Miyano cho /crm (omni_crm, lớp hình khối).
+  *
+  * omni-theme.css lo màu và chữ (gán lại biến của frappe-ui). Tệp này lo hình khối:
+- *   1. khung: nền ứng dụng xanh nhạt, vùng nội dung là một tấm nổi bo góc;
+- *   2. thanh bên: mục đang chọn có vạch cyan, tiêu đề nhóm;
++ *   1. khung: nền ứng dụng xanh nhạt, vùng nội dung là một tấm nổi bo góc; bảng thông báo và đầu trang di động khớp khung;
++ *   2. thanh bên (máy tính và di động): mục đang chọn có vạch cyan, tiêu đề nhóm;
+  *   3. thẻ nhận diện ở đầu trang con (Lead, Deal, Liên hệ, Tổ chức, Chiến dịch), mỗi loại một màu nhận diện;
+  *   4. thẻ, số liệu nhỏ, thanh tiến độ dùng trong trang của omni;
+  *   5. chi tiết nhỏ: nút chính, chuyển động khi rê chuột.
+@@ -36,6 +36,22 @@
+ :root[data-theme='dark'] .omni-app-main {
+   box-shadow: none;
+ }
++/* Bảng thông báo mở từ thanh bên (Notifications.vue, h-screen): cao đúng bằng khung, bo góc như tấm nội dung, thay vì
++   tràn quá mép dưới 8 px. */
++:root .omni-app .omni-notif-panel {
++  top: 0;
++  height: 100%;
++  overflow: hidden;
++  border: 1px solid var(--outline-gray-1);
++  border-radius: 12px;
++}
++:root .omni-app .omni-notif-body {
++  height: 100%;
++}
++/* Đầu trang di động: đường kẻ dưới như đầu trang máy tính (AppHeader.vue có border-b). */
++:root .omni-mobile-header {
++  border-bottom: 1px solid var(--outline-gray-1);
++}
+ 
+ /* 2. Thanh bên ------------------------------------------------------------------------------------------- */
+ :root .omni-nav-link {
+diff --git a/frontend/src/utils/omniNav.js b/frontend/src/utils/omniNav.js
+new file mode 100644
+index 0000000..6fb92cb
+--- /dev/null
++++ b/frontend/src/utils/omniNav.js
+@@ -0,0 +1,25 @@
++// Điều hướng của khung /crm (omni_crm, Phase 3 nhóm Khung).
++
++// Trang con -> trang danh sách chứa nó. Thanh bên tô mục cha khi đang ở trang con, để người dùng biết mình đang ở đâu
++// (crm gốc chỉ tô khi đúng tên route nên trang chi tiết không có mục nào được tô).
++export const NAV_PARENT = Object.freeze({
++  Lead: 'Leads',
++  Deal: 'Deals',
++  Contact: 'Contacts',
++  Organization: 'Organizations',
++  'Marketing Campaign': 'Marketing Campaigns',
++  'Marketing Post': 'Marketing Campaigns',
++})
++
++/** Tên route của mục thanh bên ứng với route đang mở, hoặc null nếu route không phải trang con. */
++export function navParent(routeName) {
++  return Object.prototype.hasOwnProperty.call(NAV_PARENT, routeName)
++    ? NAV_PARENT[routeName]
++    : null
++}
++
++/** Mục thanh bên trỏ tới `to` có phải mục cha của route `routeName` không. Mục không trỏ tới route nào (Thông báo, Trợ
++    giúp, Thu gọn: `to` rỗng) không bao giờ là mục cha. */
++export function isNavParent(routeName, to) {
++  return typeof to === 'string' && to !== '' && navParent(routeName) === to
++}
+diff --git a/frontend/tests/unit/omniNav.test.js b/frontend/tests/unit/omniNav.test.js
+new file mode 100644
+index 0000000..ec90a9e
+--- /dev/null
++++ b/frontend/tests/unit/omniNav.test.js
+@@ -0,0 +1,91 @@
++// Điều hướng của khung /crm (omni_crm, Phase 3 nhóm Khung): tô mục cha ở trang con, thanh bên di động đủ mục.
++import fs from 'fs'
++import path from 'path'
++import { describe, expect, it } from 'vitest'
++import { NAV_PARENT, isNavParent, navParent } from '@/utils/omniNav'
++
++const root = path.resolve(__dirname, '../..')
++const read = (f) => fs.readFileSync(path.join(root, f), 'utf8')
++const routeNames = new Set(
++  [...read('src/router.js').matchAll(/name: '([^']+)'/g)].map((m) => m[1]),
++)
++// Mục thanh bên trỏ tới một route bằng tên (to: 'Leads'), không tính view ghim/công khai (to là đối tượng).
++const navTargets = (file) =>
++  new Set([...read(file).matchAll(/\bto: '([^']+)'/g)].map((m) => m[1]))
++const desktop = navTargets('src/components/Layouts/AppSidebar.vue')
++const mobile = navTargets('src/components/Mobile/MobileSidebar.vue')
++
++describe('navParent: trang con -> mục thanh bên', () => {
++  it('trả về trang danh sách của trang con', () => {
++    expect(navParent('Lead')).toBe('Leads')
++    expect(navParent('Deal')).toBe('Deals')
++    expect(navParent('Contact')).toBe('Contacts')
++    expect(navParent('Organization')).toBe('Organizations')
++    expect(navParent('Marketing Campaign')).toBe('Marketing Campaigns')
++    expect(navParent('Marketing Post')).toBe('Marketing Campaigns')
++  })
++
++  it('trả về null với route không phải trang con, kể cả tên lạ', () => {
++    for (const n of [
++      'Leads',
++      'Dashboard',
++      'Notifications',
++      undefined,
++      null,
++      'toString',
++      'constructor',
++    ])
++      expect(navParent(n), String(n)).toBeNull()
++  })
++
++  it('isNavParent: chỉ đúng khi mục trỏ tới đúng trang danh sách của trang con', () => {
++    expect(isNavParent('Lead', 'Leads')).toBe(true)
++    expect(isNavParent('Marketing Post', 'Marketing Campaigns')).toBe(true)
++    expect(isNavParent('Lead', 'Deals')).toBe(false)
++    expect(isNavParent('Leads', 'Leads')).toBe(false)
++  })
++
++  // Lỗi đã gặp khi chụp: so navParent(route) === to với to rỗng thì null === null, mọi nút không có đích bị tô.
++  it('isNavParent: mục không có đích (Thông báo, Trợ giúp, Thu gọn) không bao giờ được tô', () => {
++    for (const route of [
++      'Leads',
++      'Dashboard',
++      'Lead',
++      'Marketing KB',
++      undefined,
++    ])
++      for (const to of [null, undefined, '', { name: 'Notifications' }])
++        expect(isNavParent(route, to), `${route} / ${JSON.stringify(to)}`).toBe(
++          false,
++        )
++  })
++
++  it('mọi tên trong bảng là route có thật, và mục cha có trên thanh bên máy tính', () => {
++    for (const [child, parent] of Object.entries(NAV_PARENT)) {
++      expect(routeNames.has(child), child).toBe(true)
++      expect(routeNames.has(parent), parent).toBe(true)
++      expect(desktop.has(parent), parent).toBe(true)
++    }
++  })
++
++  it('SidebarLink dùng isNavParent (không mất khi áp lại patch)', () => {
++    expect(read('src/components/SidebarLink.vue')).toContain(
++      'route.name === props.to || isNavParent(route.name, props.to)',
++    )
++  })
++})
++
++describe('thanh bên di động có đủ mục như máy tính', () => {
++  // Bình luận Facebook: chỉ người quản lý, trang làm cho máy tính; chưa được duyệt đưa vào thanh bên di động.
++  const CHI_MAY_TINH = new Set(['Facebook Comments'])
++
++  it('đọc được danh sách mục của cả hai thanh bên', () => {
++    expect(desktop.size).toBeGreaterThan(10)
++    expect(mobile.size).toBeGreaterThan(10)
++  })
++
++  it.each([...desktop].filter((t) => !CHI_MAY_TINH.has(t)))('%s', (to) => {
++    expect(mobile.has(to)).toBe(true)
++    expect(routeNames.has(to)).toBe(true)
++  })
++})
+diff --git a/frontend/tests/unit/omniTheme.test.js b/frontend/tests/unit/omniTheme.test.js
+index b74e9e4..c74257f 100644
+--- a/frontend/tests/unit/omniTheme.test.js
++++ b/frontend/tests/unit/omniTheme.test.js
+@@ -175,6 +175,9 @@ describe('omni-ui.css (lớp hình khối) khớp frappe-ui và template', () =>
+       'omni-nav-label',
+     ],
+     'src/components/Layouts/AppSidebar.vue': ['omni-nav-section'],
++    'src/components/Mobile/MobileSidebar.vue': ['omni-nav-section'],
++    'src/components/Mobile/MobileAppHeader.vue': ['omni-mobile-header'],
++    'src/components/Notifications.vue': ['omni-notif-panel', 'omni-notif-body'],
+     'src/pages/Lead.vue': [
+       'data-omni-entity="lead"',
+       'omni-tabs',
