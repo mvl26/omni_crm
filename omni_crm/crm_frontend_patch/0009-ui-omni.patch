@@ -457,7 +457,7 @@ index 85c6d3e..fc3eefe 100644
  
  /* 4. Vòng focus bàn phím ------------------------------------------------------------------------------- */
 diff --git a/frontend/src/omni-ui.css b/frontend/src/omni-ui.css
-index 7552bb7..4b7b533 100644
+index 7552bb7..df376d7 100644
 --- a/frontend/src/omni-ui.css
 +++ b/frontend/src/omni-ui.css
 @@ -11,7 +11,9 @@
@@ -471,7 +471,7 @@ index 7552bb7..4b7b533 100644
   *
   * Quy ước:
   *   - Chỉ tạo kiểu cho móc `omni-*` / `data-omni-*` đã gắn vào template, và thuộc tính ARIA ổn định (`role`, `data-state`).
-@@ -529,3 +531,40 @@
+@@ -529,3 +531,42 @@
    background-color: var(--surface-red-1);
    color: var(--ink-red-4);
  }
@@ -493,8 +493,10 @@ index 7552bb7..4b7b533 100644
 +}
 +/* Đầu trang điện thoại (MobileAppHeader.vue): #app-header là `flex-1` nên mặc định không hẹp hơn nội dung; tên dài (tên
 +   chiến dịch, tên bài) làm nó nở quá màn hình, kéo các nút ra ngoài mép phải và LayoutHeader không xuống dòng được.
-+   Cho nó co bằng chiều rộng màn hình; tên trang tự cắt bằng dấu …. Đo 07/12/2026 ở 390: trang Leads, Lịch, Báo cáo như cũ. */
-+:root .omni-mobile-header > #app-header {
++   Cho nó co bằng chiều rộng màn hình; tên trang tự cắt bằng dấu …. Chỉ khi bên trong là đầu trang mặc định của LayoutHeader
++   (thẻ header có flex-wrap): trang tự dựng đầu trang (Lead, Deal trên điện thoại: Breadcrumbs và ô trạng thái
++   `absolute right-0`) giữ như crm, nếu không tên dài chạy xuống dưới ô trạng thái. Đo 07/12/2026 ở 390. */
++:root .omni-mobile-header > #app-header:has(> header[class~='flex-wrap']) {
 +  min-width: 0;
 +}
 +/* Thẻ nháp của bot trong tab Zalo (BotDrafts.vue): nền xanh, vàng nhạt và ô nguồn nền trắng là màu cố định, chữ là token,
@@ -755,7 +757,7 @@ index 9da812a..fea7131 100644
                  <tr>
                    <th class="py-1 text-left font-normal">Bài viết</th>
 diff --git a/frontend/tests/unit/omniTheme.test.js b/frontend/tests/unit/omniTheme.test.js
-index 8d47ab1..1d56d9e 100644
+index 8d47ab1..dfda901 100644
 --- a/frontend/tests/unit/omniTheme.test.js
 +++ b/frontend/tests/unit/omniTheme.test.js
 @@ -110,6 +110,36 @@ describe('omni-theme.css khớp frappe-ui đang cài', () => {
@@ -810,7 +812,7 @@ index 8d47ab1..1d56d9e 100644
    }
    it.each(Object.entries(HOOKS))('%s còn đủ móc', (file, hooks) => {
      const src = fs.readFileSync(path.join(root, file), 'utf8')
-@@ -524,6 +562,170 @@ describe('omni-ui.css (lớp hình khối) khớp frappe-ui và template', () =>
+@@ -524,6 +562,178 @@ describe('omni-ui.css (lớp hình khối) khớp frappe-ui và template', () =>
      )
    })
  
@@ -958,8 +960,16 @@ index 8d47ab1..1d56d9e 100644
 +      /<div class="omni-mobile-header[^"]*">[\s\S]*?<\/div>\s*<div id="app-header" class="flex-1" \/>/,
 +    )
 +    expect(rules).toMatch(
-+      /:root \.omni-mobile-header > #app-header \{\s*min-width: 0;/,
++      /:root \.omni-mobile-header > #app-header:has\(> header\[class~='flex-wrap'\]\) \{\s*min-width: 0;/,
 +    )
++    // Luật chỉ áp cho đầu trang mặc định (có flex-wrap). Lead, Deal điện thoại tự dựng đầu trang (ô trạng thái absolute)
++    // thì không được khớp, để giữ như crm.
++    for (const f of ['src/pages/MobileLead.vue', 'src/pages/MobileDeal.vue']) {
++      const src = fs.readFileSync(path.join(root, f), 'utf8')
++      const dau = src.match(/<LayoutHeader>\s*<header\s+class="([^"]*)"/)
++      expect(dau, f).not.toBeNull()
++      expect(dau[1].split(/\s+/), f).not.toContain('flex-wrap')
++    }
 +    for (const f of [
 +      'src/pages/FacebookComments.vue',
 +      'src/pages/marketing/MarketingCalendar.vue',
@@ -981,7 +991,7 @@ index 8d47ab1..1d56d9e 100644
    it('dải nhận diện trên điện thoại: chip đứng đầu, nhóm nút thao tác đứng cuối thanh', () => {
      for (const [f, e] of [
        ['src/pages/MobileLead.vue', 'lead'],
-@@ -562,6 +764,26 @@ describe('tương phản WCAG của bảng token', () => {
+@@ -562,6 +772,26 @@ describe('tương phản WCAG của bảng token', () => {
      'ink-cyan-1',
    ]
  
@@ -1008,7 +1018,7 @@ index 8d47ab1..1d56d9e 100644
    it.each(text)('sáng: %s trên nền trắng >= 4,5:1', (name) => {
      expect(
        contrast(L[`--${name}`], L['--surface-white']),
-@@ -615,6 +837,49 @@ describe('tương phản WCAG của bảng token', () => {
+@@ -615,6 +845,49 @@ describe('tương phản WCAG của bảng token', () => {
      ).toBeGreaterThanOrEqual(4.5)
    })
  
