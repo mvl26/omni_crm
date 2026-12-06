@@ -1,0 +1,591 @@
+diff --git a/frontend/src/components/Activities/Activities.vue b/frontend/src/components/Activities/Activities.vue
+index 5ec2125..2d4475e 100644
+--- a/frontend/src/components/Activities/Activities.vue
++++ b/frontend/src/components/Activities/Activities.vue
+@@ -159,6 +159,7 @@
+           >
+             <div
+               class="flex h-7 w-7 items-center justify-center bg-surface-white"
++              :data-omni-activity="activity.activity_type"
+               :class="{
+                 'mt-2.5': ['communication'].includes(activity.activity_type),
+                 'bg-surface-white': ['added', 'removed', 'changed'].includes(
+@@ -759,7 +760,7 @@ const emptyText = computed(() => {
+   } else if (title.value == 'WhatsApp') {
+     text = 'No WhatsApp Messages Found'
+   }
+-  return text
++  return __(text)
+ })
+ 
+ const emptyTextDescription = computed(() => {
+@@ -785,7 +786,7 @@ const emptyTextDescription = computed(() => {
+   } else if (title.value == 'WhatsApp') {
+     description = 'Start a conversation now!'
+   }
+-  return description
++  return __(description)
+ })
+ 
+ const emptyTextIcon = computed(() => {
+diff --git a/frontend/src/components/SidePanelLayout.vue b/frontend/src/components/SidePanelLayout.vue
+index 809b322..4d97efa 100644
+--- a/frontend/src/components/SidePanelLayout.vue
++++ b/frontend/src/components/SidePanelLayout.vue
+@@ -151,7 +151,7 @@
+                           doctype="User"
+                           :filters="field.filters"
+                           :placeholder="
+-                            __('Select') + ' ' + field.label + '...'
++                            __('Select {0}', [__(field.label)]) + '...'
+                           "
+                           :hideMe="true"
+                           @change="(v) => fieldChange(v, field)"
+@@ -429,6 +429,7 @@ import {
+   interpolateTemplate,
+ } from '@/utils'
+ import { flt } from '@/utils/numberFormat.js'
++import { sidePanelPlaceholder } from '@/utils/fieldPlaceholder'
+ import { Tooltip, DateTimePicker, DatePicker, TimePicker } from 'frappe-ui'
+ import { useDocument } from '@/data/document'
+ import { ref, computed, getCurrentInstance } from 'vue'
+@@ -525,7 +526,7 @@ function parsedField(field) {
+   let _field = {
+     ...field,
+     filters: parseLinkFilters(field.link_filters),
+-    placeholder: field.placeholder || field.label,
++    placeholder: sidePanelPlaceholder(field, __),
+     display_via_depends_on: evaluateDependsOnValue(field.depends_on, doc.value),
+     mandatory_via_depends_on: evaluateDependsOnValue(
+       field.mandatory_depends_on,
+diff --git a/frontend/src/omni-ui.css b/frontend/src/omni-ui.css
+index d293a3d..7d8aef7 100644
+--- a/frontend/src/omni-ui.css
++++ b/frontend/src/omni-ui.css
+@@ -4,12 +4,14 @@
+  * omni-theme.css lo màu và chữ (gán lại biến của frappe-ui). Tệp này lo hình khối:
+  *   1. khung: nền ứng dụng xanh nhạt, vùng nội dung là một tấm nổi bo góc; bảng thông báo và đầu trang di động khớp khung;
+  *   2. thanh bên (máy tính và di động): mục đang chọn có vạch cyan, tiêu đề nhóm;
+- *   3. thẻ nhận diện ở đầu trang con (Lead, Deal, Liên hệ, Tổ chức, Chiến dịch), mỗi loại một màu nhận diện;
++ *   3. thẻ nhận diện ở đầu trang con (Lead, Deal, Liên hệ, Tổ chức, Chiến dịch), mỗi loại một màu nhận diện; trên điện
++ *      thoại Lead, Deal là dải nhận diện ở thanh thao tác;
+  *   4. thẻ, số liệu nhỏ, thanh tiến độ dùng trong trang của omni;
+  *   5. chi tiết nhỏ: nút chính, chuyển động khi rê chuột;
+  *   6. Trang tổng quan: thẻ số liệu và thẻ biểu đồ, ô chọn người bán hàng, nút ở đầu trang trên điện thoại;
+  *   7. trang danh sách: dòng rê chuột ở chế độ tối, trạng thái Lead/Deal dạng viên, thẻ kanban và thẻ Ghi chú nổi khi rê
+- *      chuột, trạng thái trống có linh vật Miyano.
++ *      chuột, trạng thái trống có linh vật Miyano;
++ *   8. trang chi tiết bản ghi: biểu tượng dòng thời gian Hoạt động có màu theo loại.
+  *
+  * Quy ước:
+  *   - Chỉ tạo kiểu cho móc `omni-*` / `data-omni-*` đã gắn vào template, và thuộc tính ARIA ổn định (`role`, `data-state`).
+@@ -123,6 +125,21 @@
+   background-color: var(--surface-amber-1);
+   border-color: color-mix(in srgb, var(--ink-amber-3) 22%, transparent);
+ }
++/* Trang Lead, Deal trên điện thoại (MobileLead.vue, MobileDeal.vue) không có khối avatar. Thanh thao tác dưới đầu trang
++   (Giao cho, Chuyển đổi) thành dải nhận diện: nền màu nhận diện, chip loại ở đầu, nút thao tác vẫn ở bên phải. Không thêm
++   chiều cao. */
++:root .omni-hero-bar {
++  justify-content: flex-start;
++}
++:root .omni-hero-bar > :last-child {
++  margin-left: auto;
++}
++:root .omni-hero-bar[data-omni-entity='lead'] {
++  background-color: var(--surface-cyan-1);
++}
++:root .omni-hero-bar[data-omni-entity='deal'] {
++  background-color: var(--surface-green-1);
++}
+ 
+ /* Chip loại bản ghi ("Lead", "Deal"...): nền trắng, chữ màu nhận diện. */
+ :root .omni-entity-chip {
+@@ -421,3 +438,76 @@
+     width: min(20rem, calc(100% - 2rem));
+   }
+ }
++
++/* 8. Trang chi tiết bản ghi: dòng thời gian Hoạt động ------------------------------------------------------- */
++/* Biểu tượng của mỗi mục nằm trong vòng tròn màu theo loại. Activities.vue gắn data-omni-activity="<loại>" cho ô biểu tượng:
++   - tạo bản ghi: màu nhận diện của trang (Lead cyan, Deal xanh lá); trang chưa có móc nhận diện thì xám;
++   - chuyển thành Deal: xanh lá; bình luận: hổ phách; tệp đính kèm: tím;
++   - cuộc gọi: xanh dương; gọi nhỡ hoặc máy bận: đỏ (biểu tượng của crm cho hai trường hợp này không mang lớp text-ink-gray-8).
++   Lớp tiện ích được nhận bằng [class~='…'], không bằng .lớp: Tailwind 3 nhân bản mọi luật có tên lớp tiện ích cho các lớp
++   @apply lớp đó (frappe-ui: .form-input, .form-textarea, .form-select @apply text-ink-gray-8). Bản nhân bản của luật có
++   :not(.lớp) sẽ khớp sai, như đã gặp khi thử (vòng cuộc gọi thường thành đỏ).
++   Thay đổi trường (added, changed, removed) và email (avatar người gửi) giữ như crm, để mục quan trọng nổi lên.
++   Biểu tượng trên vòng tròn đạt >= 3:1 ở cả hai chế độ (omniTheme.test.js). Vòng 28 px; ô cao h-8 (bình luận, cuộc gọi) dời
++   xuống 2 px để tâm biểu tượng ở đúng chỗ cũ. */
++:root [data-omni-activity='creation'],
++:root [data-omni-activity='deal'],
++:root [data-omni-activity='comment'],
++:root [data-omni-activity='incoming_call'],
++:root [data-omni-activity='outgoing_call'],
++:root [data-omni-activity='attachment_log'] {
++  width: 28px;
++  height: 28px;
++  border-radius: 9999px;
++  background-color: var(--surface-gray-2);
++}
++:root [data-omni-activity='comment'][class~='h-8'],
++:root [data-omni-activity='incoming_call'][class~='h-8'],
++:root [data-omni-activity='outgoing_call'][class~='h-8'] {
++  margin-top: 2px;
++}
++:root [data-omni-entity='lead'] [data-omni-activity='creation'] {
++  background-color: var(--surface-cyan-1);
++}
++:root [data-omni-entity='lead'] [data-omni-activity='creation'] > * {
++  color: var(--ink-cyan-1);
++}
++:root [data-omni-entity='deal'] [data-omni-activity='creation'],
++:root [data-omni-activity='deal'] {
++  background-color: var(--surface-green-1);
++}
++:root [data-omni-entity='deal'] [data-omni-activity='creation'] > *,
++:root [data-omni-activity='deal'] > * {
++  color: var(--ink-green-3);
++}
++:root [data-omni-activity='comment'] {
++  background-color: var(--surface-amber-1);
++}
++:root [data-omni-activity='comment'] > * {
++  color: var(--ink-amber-3);
++}
++:root [data-omni-activity='attachment_log'] {
++  background-color: var(--surface-violet-1);
++}
++:root [data-omni-activity='attachment_log'] > * {
++  color: var(--ink-violet-1);
++}
++:root [data-omni-activity='incoming_call'],
++:root [data-omni-activity='outgoing_call'] {
++  background-color: var(--surface-blue-1);
++}
++:root [data-omni-activity='incoming_call'] > [class~='text-ink-gray-8'],
++:root [data-omni-activity='outgoing_call'] > [class~='text-ink-gray-8'] {
++  color: var(--ink-blue-3);
++}
++:root [data-omni-activity='incoming_call'] > :not([class~='text-ink-gray-8']),
++:root [data-omni-activity='outgoing_call'] > :not([class~='text-ink-gray-8']) {
++  color: var(--ink-red-4);
++}
++/* Nền đỏ cho gọi nhỡ, máy bận cần :has(); trình duyệt chưa có thì vòng xanh, biểu tượng vẫn đỏ. */
++:root
++  [data-omni-activity='incoming_call']:not(:has(> [class~='text-ink-gray-8'])),
++:root
++  [data-omni-activity='outgoing_call']:not(:has(> [class~='text-ink-gray-8'])) {
++  background-color: var(--surface-red-1);
++}
+diff --git a/frontend/src/pages/MobileContact.vue b/frontend/src/pages/MobileContact.vue
+index e02cdc3..252d692 100644
+--- a/frontend/src/pages/MobileContact.vue
++++ b/frontend/src/pages/MobileContact.vue
+@@ -10,18 +10,24 @@
+       </Breadcrumbs>
+     </header>
+   </LayoutHeader>
+-  <div v-if="contact.doc" class="flex flex-col h-full overflow-hidden">
++  <div
++    v-if="contact.doc"
++    class="flex flex-col h-full overflow-hidden"
++    data-omni-entity="contact"
++  >
+     <FileUploader
+       :validateFile="validateIsImageFile"
+       @success="changeContactImage"
+     >
+       <template #default="{ openFileSelector, error }">
+-        <div class="flex flex-col items-start justify-start gap-4 p-4">
++        <div
++          class="omni-hero flex flex-col items-start justify-start gap-4 p-4"
++        >
+           <div class="flex gap-4 items-center">
+             <div class="group relative h-14.5 w-14.5">
+               <Avatar
+                 size="3xl"
+-                class="h-14.5 w-14.5"
++                class="omni-hero-avatar h-14.5 w-14.5"
+                 :label="contact.doc.full_name"
+                 :image="contact.doc.image"
+               />
+@@ -61,7 +67,10 @@
+               </component>
+             </div>
+             <div class="flex flex-col gap-2 truncate">
+-              <div class="truncate text-lg font-medium text-ink-gray-9">
++              <span class="omni-entity-chip">{{ __('Contact') }}</span>
++              <div
++                class="omni-hero-title truncate text-lg font-medium text-ink-gray-9"
++              >
+                 <span v-if="contact.doc.salutation">
+                   {{ contact.doc.salutation + '. ' }}
+                 </span>
+diff --git a/frontend/src/pages/MobileDeal.vue b/frontend/src/pages/MobileDeal.vue
+index e829a4e..b7dbdba 100644
+--- a/frontend/src/pages/MobileDeal.vue
++++ b/frontend/src/pages/MobileDeal.vue
+@@ -38,8 +38,10 @@
+   </LayoutHeader>
+   <div
+     v-if="doc.name"
+-    class="flex h-12 items-center justify-between gap-2 border-b px-3 py-2.5"
++    class="omni-hero-bar flex h-12 items-center justify-between gap-2 border-b px-3 py-2.5"
++    data-omni-entity="deal"
+   >
++    <span class="omni-entity-chip">{{ __('Deal') }}</span>
+     <AssignTo v-model="assignees.data" doctype="CRM Deal" :docname="dealId" />
+     <div class="flex items-center gap-2">
+       <CustomActions
+@@ -52,7 +54,11 @@
+       />
+     </div>
+   </div>
+-  <div v-if="doc.name" class="flex h-full overflow-hidden">
++  <div
++    v-if="doc.name"
++    class="flex h-full overflow-hidden"
++    data-omni-entity="deal"
++  >
+     <Tabs
+       v-model="tabIndex"
+       as="div"
+diff --git a/frontend/src/pages/MobileLead.vue b/frontend/src/pages/MobileLead.vue
+index 58b6241..dcac94a 100644
+--- a/frontend/src/pages/MobileLead.vue
++++ b/frontend/src/pages/MobileLead.vue
+@@ -38,8 +38,10 @@
+   </LayoutHeader>
+   <div
+     v-if="doc.name"
+-    class="flex h-12 items-center justify-between gap-2 border-b px-3 py-2.5"
++    class="omni-hero-bar flex h-12 items-center justify-between gap-2 border-b px-3 py-2.5"
++    data-omni-entity="lead"
+   >
++    <span class="omni-entity-chip">{{ __('Lead') }}</span>
+     <AssignTo v-model="assignees.data" doctype="CRM Lead" :docname="leadId" />
+     <div class="flex items-center gap-2">
+       <CustomActions
+@@ -57,7 +59,11 @@
+       />
+     </div>
+   </div>
+-  <div v-if="doc.name" class="flex h-full overflow-hidden">
++  <div
++    v-if="doc.name"
++    class="flex h-full overflow-hidden"
++    data-omni-entity="lead"
++  >
+     <Tabs
+       v-model="tabIndex"
+       as="div"
+diff --git a/frontend/src/pages/MobileOrganization.vue b/frontend/src/pages/MobileOrganization.vue
+index e370039..4e6fc5d 100644
+--- a/frontend/src/pages/MobileOrganization.vue
++++ b/frontend/src/pages/MobileOrganization.vue
+@@ -10,18 +10,24 @@
+       </Breadcrumbs>
+     </header>
+   </LayoutHeader>
+-  <div v-if="organization.doc" class="flex flex-col h-full overflow-hidden">
++  <div
++    v-if="organization.doc"
++    class="flex flex-col h-full overflow-hidden"
++    data-omni-entity="organization"
++  >
+     <FileUploader
+       :validateFile="validateIsImageFile"
+       @success="changeOrganizationImage"
+     >
+       <template #default="{ openFileSelector, error }">
+-        <div class="flex flex-col items-start justify-start gap-4 p-4">
++        <div
++          class="omni-hero flex flex-col items-start justify-start gap-4 p-4"
++        >
+           <div class="flex gap-4 items-center">
+             <div class="group relative h-14.5 w-14.5">
+               <Avatar
+                 size="3xl"
+-                class="h-14.5 w-14.5"
++                class="omni-hero-avatar h-14.5 w-14.5"
+                 :label="organization.doc.organization_name"
+                 :image="organization.doc.organization_logo"
+               />
+@@ -61,7 +67,10 @@
+               </component>
+             </div>
+             <div class="flex flex-col gap-2 truncate">
+-              <div class="truncate text-lg font-medium text-ink-gray-9">
++              <span class="omni-entity-chip">{{ __('Organization') }}</span>
++              <div
++                class="omni-hero-title truncate text-lg font-medium text-ink-gray-9"
++              >
+                 {{ organization.doc.name }}
+               </div>
+               <div class="flex items-center gap-1.5">
+diff --git a/frontend/src/utils/fieldPlaceholder.js b/frontend/src/utils/fieldPlaceholder.js
+new file mode 100644
+index 0000000..9fa2a83
+--- /dev/null
++++ b/frontend/src/utils/fieldPlaceholder.js
+@@ -0,0 +1,15 @@
++// Chữ gợi ý của ô trường trong bảng bên (components/SidePanelLayout.vue).
++// crm ghép sẵn chữ gợi ý tiếng Anh ở máy chủ (crm_fields_layout.py, get_field_obj): "Add <nhãn>..." hoặc
++// "Select <nhãn>...", nên __() không dịch được. Nhận đúng hai mẫu đó thì dựng lại từ chuỗi đã có bản dịch ("Add {0}",
++// "Select {0}") và nhãn đã dịch. Chữ gợi ý quản trị tự đặt thì dịch nguyên câu, như form (FieldLayout/Field.vue).
++export function sidePanelPlaceholder(field, translate) {
++  const label = field.label || ''
++  const placeholder = field.placeholder || label
++  if (label && placeholder === `Add ${label}...`) {
++    return translate('Add {0}', [translate(label)]) + '...'
++  }
++  if (label && placeholder === `Select ${label}...`) {
++    return translate('Select {0}', [translate(label)]) + '...'
++  }
++  return placeholder ? translate(placeholder) : placeholder
++}
+diff --git a/frontend/tests/unit/fieldPlaceholder.test.js b/frontend/tests/unit/fieldPlaceholder.test.js
+new file mode 100644
+index 0000000..9cfc1bb
+--- /dev/null
++++ b/frontend/tests/unit/fieldPlaceholder.test.js
+@@ -0,0 +1,86 @@
++// Chữ gợi ý ở bảng bên (utils/fieldPlaceholder.js) và mẫu chữ gợi ý mà máy chủ crm ghép.
++import fs from 'fs'
++import path from 'path'
++import { describe, expect, it } from 'vitest'
++import { sidePanelPlaceholder } from '@/utils/fieldPlaceholder'
++
++// Bản dịch giả lập như translation.js của crm: tra bảng, thay {0}.
++const BANG = {
++  'Add {0}': 'Thêm {0}',
++  'Select {0}': 'Chọn {0}',
++  Industry: 'Ngành nghề',
++  Territory: 'Khu vực',
++  'Lead Owner': 'Người phụ trách Lead',
++  'Type a short note': 'Gõ ghi chú ngắn',
++}
++const dich = (s, thay = []) =>
++  (BANG[s] || s).replace(/{(\d+)}/g, (m, i) => thay[i] ?? m)
++
++describe('sidePanelPlaceholder', () => {
++  it('dịch chữ gợi ý crm ghép sẵn "Add <nhãn>..." và "Select <nhãn>..."', () => {
++    expect(
++      sidePanelPlaceholder(
++        { label: 'Territory', placeholder: 'Add Territory...' },
++        dich,
++      ),
++    ).toBe('Thêm Khu vực...')
++    expect(
++      sidePanelPlaceholder(
++        { label: 'Industry', placeholder: 'Select Industry...' },
++        dich,
++      ),
++    ).toBe('Chọn Ngành nghề...')
++  })
++
++  it('nhãn chưa có bản dịch thì giữ nhãn gốc, khung câu vẫn dịch', () => {
++    expect(
++      sidePanelPlaceholder(
++        { label: 'Mã số thuế', placeholder: 'Add Mã số thuế...' },
++        dich,
++      ),
++    ).toBe('Thêm Mã số thuế...')
++  })
++
++  it('chữ gợi ý tự đặt thì dịch nguyên câu; không có thì dùng nhãn như crm', () => {
++    expect(
++      sidePanelPlaceholder(
++        { label: 'Industry', placeholder: 'Type a short note' },
++        dich,
++      ),
++    ).toBe('Gõ ghi chú ngắn')
++    expect(sidePanelPlaceholder({ label: 'Industry' }, dich)).toBe('Ngành nghề')
++    expect(sidePanelPlaceholder({}, dich)).toBe('')
++  })
++
++  it('không nhầm câu chỉ giống mẫu một phần', () => {
++    expect(
++      sidePanelPlaceholder(
++        { label: 'Industry', placeholder: 'Add Industry here...' },
++        dich,
++      ),
++    ).toBe('Add Industry here...')
++    expect(
++      sidePanelPlaceholder(
++        { label: 'Industry', placeholder: 'Add Territory...' },
++        dich,
++      ),
++    ).toBe('Add Territory...')
++  })
++
++  // Hàm chỉ nhận đúng mẫu máy chủ crm ghép. Nâng crm mà đổi mẫu thì test này đỏ, thay vì chữ gợi ý lặng lẽ về tiếng Anh.
++  it('máy chủ crm vẫn ghép đúng hai mẫu đó', () => {
++    const py = fs.readFileSync(
++      path.resolve(
++        __dirname,
++        '../../../crm/fcrm/doctype/crm_fields_layout/crm_fields_layout.py',
++      ),
++      'utf8',
++    )
++    expect(py).toContain(
++      'field["placeholder"] = field.get("placeholder") or "Add " + field.label + "..."',
++    )
++    expect(py).toContain(
++      'field["placeholder"] = field.get("placeholder") or "Select " + field.label + "..."',
++    )
++  })
++})
+diff --git a/frontend/tests/unit/omniTheme.test.js b/frontend/tests/unit/omniTheme.test.js
+index 2afe010..78b4d4a 100644
+--- a/frontend/tests/unit/omniTheme.test.js
++++ b/frontend/tests/unit/omniTheme.test.js
+@@ -162,6 +162,14 @@ describe('omni-ui.css (lớp hình khối) khớp frappe-ui và template', () =>
+     for (const x of selectors) expect(x.startsWith(':root'), x).toBe(true)
+   })
+ 
++  // Tailwind 3 nhân bản mọi luật có tên lớp tiện ích sang các lớp @apply lớp đó (frappe-ui: .form-input @apply
++  // text-ink-gray-8...). Bản sao của :not(.lớp) / :has(.lớp) khớp sai, nên trong hai hàm này chỉ dùng [class~='…'].
++  it('không có .lớp trong :not() hay :has()', () => {
++    const fn = [...rules.matchAll(/:(?:not|has)\(((?:[^()]|\([^()]*\))*)\)/g)]
++    expect(fn.length).toBeGreaterThan(0)
++    for (const m of fn) expect(m[1], m[0]).not.toMatch(/\.[a-zA-Z]/)
++  })
++
+   // Móc gắn trong template. Áp lại patch lên crm mới mà mất móc thì test đỏ, thay vì giao diện lặng lẽ về như cũ.
+   const HOOKS = {
+     'src/components/Layouts/DesktopLayout.vue': [
+@@ -234,6 +242,42 @@ describe('omni-ui.css (lớp hình khối) khớp frappe-ui và template', () =>
+       'omni-progress',
+       'omni-card-link',
+     ],
++    // Trang con trên điện thoại (nhóm 4): Lead, Deal có dải nhận diện; Liên hệ, Tổ chức có thẻ như bản máy tính.
++    'src/pages/MobileLead.vue': [
++      'omni-hero-bar ',
++      'data-omni-entity="lead"',
++      '<span class="omni-entity-chip">{{ __(\'Lead\') }}</span>',
++    ],
++    'src/pages/MobileDeal.vue': [
++      'omni-hero-bar ',
++      'data-omni-entity="deal"',
++      '<span class="omni-entity-chip">{{ __(\'Deal\') }}</span>',
++    ],
++    'src/pages/MobileContact.vue': [
++      'data-omni-entity="contact"',
++      'omni-entity-chip',
++      'omni-hero ',
++      'omni-hero-avatar',
++      'omni-hero-title',
++    ],
++    'src/pages/MobileOrganization.vue': [
++      'data-omni-entity="organization"',
++      'omni-entity-chip',
++      'omni-hero ',
++      'omni-hero-avatar',
++      'omni-hero-title',
++    ],
++    // Dòng thời gian: móc loại hoạt động; chữ tab trống bọc __() để dịch được (docs/12 UIUX-N-2).
++    'src/components/Activities/Activities.vue': [
++      ':data-omni-activity="activity.activity_type"',
++      'return __(text)',
++      'return __(description)',
++    ],
++    // Bảng bên: chữ gợi ý dịch được (utils/fieldPlaceholder.js).
++    'src/components/SidePanelLayout.vue': [
++      'placeholder: sidePanelPlaceholder(field, __),',
++      "__('Select {0}', [__(field.label)]) + '...'",
++    ],
+   }
+   it.each(Object.entries(HOOKS))('%s còn đủ móc', (file, hooks) => {
+     const src = fs.readFileSync(path.join(root, file), 'utf8')
+@@ -394,6 +438,68 @@ describe('omni-ui.css (lớp hình khối) khớp frappe-ui và template', () =>
+     )
+     expect(tabs).toContain('data-[state=active]')
+   })
++
++  // Mục 8: vòng tròn màu của dòng thời gian bám vào móc data-omni-activity và vào lớp màu crm đặt cho biểu tượng.
++  it('dòng thời gian: móc nằm ở ô biểu tượng; loại trong CSS đều là loại crm dùng; lớp màu biểu tượng còn như cũ', () => {
++    const act = fs.readFileSync(
++      path.join(root, 'src/components/Activities/Activities.vue'),
++      'utf8',
++    )
++    // Móc nằm đúng ở ô biểu tượng (ô có vạch dọc phía sau), không ở chỗ khác.
++    expect(act).toMatch(
++      /class="flex h-7 w-7 items-center justify-center bg-surface-white"\s+:data-omni-activity="activity\.activity_type"/,
++    )
++    expect(act.match(/data-omni-activity/g)).toHaveLength(1)
++    // Loại mà timelineIcon() vẽ biểu tượng riêng.
++    const loai = new Set(
++      [
++        ...act
++          .slice(act.indexOf('function timelineIcon'))
++          .matchAll(/case '([a-z_]+)':/g),
++      ].map((m) => m[1]),
++    )
++    expect([...loai].sort()).toEqual(
++      [
++        'attachment_log',
++        'comment',
++        'creation',
++        'deal',
++        'incoming_call',
++        'outgoing_call',
++      ].sort(),
++    )
++    const trongCss = new Set(
++      [...rules.matchAll(/\[data-omni-activity='([a-z_]+)'\]/g)].map(
++        (m) => m[1],
++      ),
++    )
++    expect([...trongCss].sort()).toEqual([...loai].sort())
++    // Cuộc gọi bình thường mang text-ink-gray-8; gọi nhỡ mang text-ink-red-4; máy bận không có lớp. CSS phân biệt bằng các lớp này.
++    expect(act).toMatch(/\? 'text-ink-gray-4'\s+: 'text-ink-gray-8'/)
++    expect(act).toMatch(/<MissedCallIcon[\s\S]{0,200}class="text-ink-red-4"/)
++    expect(act).toMatch(/<DeclinedCallIcon\s+v-else-if="[^"]*"\s*\/>/)
++    // Ô h-8 (dời xuống 2 px trong CSS) là của bình luận, email và cuộc gọi.
++    expect(act).toMatch(
++      /'h-8': \[\s*'comment',\s*'communication',\s*'incoming_call',\s*'outgoing_call',\s*\]/,
++    )
++  })
++
++  it('dải nhận diện trên điện thoại: chip đứng đầu, nhóm nút thao tác đứng cuối thanh', () => {
++    for (const [f, e] of [
++      ['src/pages/MobileLead.vue', 'lead'],
++      ['src/pages/MobileDeal.vue', 'deal'],
++    ]) {
++      const src = fs.readFileSync(path.join(root, f), 'utf8')
++      const dau = src.indexOf('omni-hero-bar')
++      const thanh = src.slice(dau, src.indexOf('\n  </div>', dau))
++      expect(thanh, f).toContain(`data-omni-entity="${e}"`)
++      // Thứ tự con: chip, AssignTo, rồi khối nút (luật `> :last-child` đẩy khối nút sang phải).
++      expect(thanh, f).toMatch(
++        /<span class="omni-entity-chip">[\s\S]*?<AssignTo[\s\S]*?<div class="flex items-center gap-2">[\s\S]*<\/div>$/,
++      )
++      expect(rules).toContain(`.omni-hero-bar[data-omni-entity='${e}']`)
++    }
++  })
+ })
+ 
+ describe('tương phản WCAG của bảng token', () => {
+@@ -499,6 +605,20 @@ describe('tương phản WCAG của bảng token', () => {
+     },
+   )
+ 
++  // Vòng tròn của dòng thời gian (omni-ui.css mục 8): biểu tượng là đồ họa, cần >= 3:1 trên nền vòng (WCAG 1.4.11).
++  it.each([
++    ['surface-cyan-1', 'ink-cyan-1'],
++    ['surface-green-1', 'ink-green-3'],
++    ['surface-amber-1', 'ink-amber-3'],
++    ['surface-violet-1', 'ink-violet-1'],
++    ['surface-blue-1', 'ink-blue-3'],
++    ['surface-red-1', 'ink-red-4'],
++    ['surface-gray-2', 'ink-gray-8'],
++  ])('dòng thời gian: biểu tượng %s / %s >= 3:1 ở cả hai chế độ', (bg, ink) => {
++    for (const T of [L, D])
++      expect(contrast(T[`--${ink}`], T[`--${bg}`])).toBeGreaterThanOrEqual(3)
++  })
++
+   it.each(['surface-gray-7', 'surface-gray-6', 'surface-gray-5'])(
+     'tối: chữ trên nút chính %s >= 4,5:1',
+     (name) => {

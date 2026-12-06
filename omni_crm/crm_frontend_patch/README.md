@@ -12,6 +12,7 @@ Ngoại lệ có chủ đích của quy tắc "không sửa app `crm`": chỉ **
 | `0005-ui-khung.patch` | Thiết kế lại /crm, nhóm Khung: thanh bên di động đủ mục, tô mục cha ở trang con, bảng thông báo khớp khung và dịch được (mục "Giao diện Miyano" dưới) |
 | `0006-ui-dashboard.patch` | Thiết kế lại /crm, Trang tổng quan: thẻ có viền ở cả hai chế độ, số liệu đậm, đầu trang di động gọn (mục "Giao diện Miyano" dưới) |
 | `0007-ui-nghiep-vu.patch` | Thiết kế lại /crm, trang danh sách: trạng thái Lead/Deal dạng viên, dòng rê chuột ở chế độ tối, thẻ kanban và thẻ Ghi chú nổi khi rê chuột, trạng thái trống có linh vật Miyano (mục "Giao diện Miyano" dưới) |
+| `0008-ui-chi-tiet.patch` | Thiết kế lại /crm, trang chi tiết: biểu tượng dòng thời gian tô màu theo loại, chữ gợi ý ô trường bảng bên tiếng Việt, chữ tab trống dịch được, nhận diện Lead/Deal/Liên hệ/Tổ chức trên điện thoại (mục "Giao diện Miyano" dưới) |
 | `apply.sh` | Áp / kiểm (`--check`) / gỡ (`--revert`) patch. Idempotent. Từ chối nếu crm không đúng commit, nếu tệp đích đang bị sửa, hoặc patch không khớp. Kiểm theo chuỗi (patch sau được sửa tệp patch trước đã sửa) |
 | `build.sh` | Dựng lại giao diện (`yarn build`) bằng Node >= 20.19; sao lưu giao diện đang chạy và tự phục hồi nếu build lỗi |
 | `CRM_VERSION` | tag và commit crm mà patch dành cho |
@@ -150,9 +151,26 @@ lời gọi API, DocType hay quyền.
     giữ nguyên. Trên điện thoại khối chữ rộng 20rem thay vì 4/12 màn hình. Khối "chưa cấu hình" trong Thiết lập (ERPNext,
     Phân cấp, Exotel, Twilio) trông giống nhưng rộng `w-64`, không bị trúng.
   - Patch có tệp nhị phân (ảnh), nên tạo bằng `git diff --binary`.
-- **Áp trên bench chỉ có chuỗi đánh số** (không có `extra/*`): `./apply.sh` áp đủ 0001–0007, `./apply.sh --revert` gỡ về sạch.
-  Đã thử trên bản clone crm v1.73.0 ngày 06/12/2026; vitest trên cây đó: 16 tệp, 385 test qua. Trên cây có
-  `extra/demo-calendar` là 386: test so thanh bên chạy thêm một lần cho mục "Lịch demo".
+- **0008, trang chi tiết** (Lead, Deal, Liên hệ, Tổ chức; máy tính và điện thoại). CSS trong `src/omni-ui.css` (mục 3, 8),
+  một tệp mới `utils/fieldPlaceholder.js`, và sửa nhỏ ở 6 tệp crm:
+  - Dòng thời gian (`Activities/Activities.vue`, thêm một thuộc tính `:data-omni-activity`): vòng tròn 28 px sau biểu tượng,
+    màu theo loại hoạt động — tạo Lead xanh lơ, tạo Deal và chuyển Deal xanh lá, bình luận hổ phách, tập tin tím, cuộc gọi
+    xanh dương; gọi nhỡ, máy bận đỏ. Dòng đổi trường (added/changed/removed) giữ chấm xám như cũ.
+  - CSS này dùng `[class~='…']` trong `:not()` và `:has()`, không dùng `.lớp`: Tailwind 3 chép mọi quy tắc có lớp tiện ích
+    sang các lớp `@apply` nó (`.form-input` của frappe-ui `@apply text-ink-gray-8`), bản chép trong `:not()` khớp sai và tô
+    đỏ cả cuộc gọi thành công. Test chặn cách viết `.lớp` trong `:not()`/`:has()`.
+  - Chữ tab trống trong `Activities.vue` (Chưa có email nào, Chưa có tập tin đính kèm nào…) đi qua `__()`; bản dịch nằm ở
+    `omni_crm/translations/vi.csv`. Chưa có dòng dịch thì chữ hiện tiếng Anh như trước.
+  - Bảng bên (`SidePanelLayout.vue`): chữ gợi ý crm ghép sẵn ở máy chủ (`crm_fields_layout.py`, `get_field_obj`:
+    "Add <nhãn>..." hoặc "Select <nhãn>...") được dựng lại từ chuỗi đã có bản dịch ("Add {0}", "Select {0}") và nhãn đã
+    dịch, nên thành "Thêm Khu vực...", "Chọn Người phụ trách Lead...". Chữ gợi ý quản trị tự đặt thì dịch nguyên câu. Sửa
+    phần script: một dòng import, hai dòng gán chữ gợi ý.
+  - Điện thoại: `MobileLead.vue`, `MobileDeal.vue` có dải nhận diện ở thanh thao tác (nền xanh lơ / xanh lá, nhãn Lead / Deal
+    đứng đầu, nút Chuyển đổi và thao tác dồn phải; không thêm chiều cao). `MobileContact.vue`, `MobileOrganization.vue` gắn
+    cùng móc hero như trang máy tính (`omni-hero`, `omni-hero-avatar`, `omni-entity-chip`, `omni-hero-title`).
+- **Áp trên bench chỉ có chuỗi đánh số** (không có `extra/*`): `./apply.sh` áp đủ 0001–0008, `./apply.sh --revert` gỡ về sạch.
+  Đã thử trên bản clone crm v1.73.0 ngày 06/12/2026; vitest trên cây đó: 17 tệp, 406 test qua. Trên cây có
+  `extra/demo-calendar` là 407: test so thanh bên chạy thêm một lần cho mục "Lịch demo".
 - **Áp trên máy đang chạy kiểu yhct** (`extra/*` áp tay, `apply.sh --check` từ chối vì tệp chưa commit): áp thẳng tại
   `apps/crm`, theo thứ tự:
 
@@ -161,9 +179,10 @@ lời gọi API, DocType hay quyền.
   git apply --check <đường dẫn>/0005-ui-khung.patch && git apply <đường dẫn>/0005-ui-khung.patch
   git apply --check <đường dẫn>/0006-ui-dashboard.patch && git apply <đường dẫn>/0006-ui-dashboard.patch
   git apply --check <đường dẫn>/0007-ui-nghiep-vu.patch && git apply <đường dẫn>/0007-ui-nghiep-vu.patch
+  git apply --check <đường dẫn>/0008-ui-chi-tiet.patch && git apply <đường dẫn>/0008-ui-chi-tiet.patch
   ```
 
-  Sau đó chạy `build.sh`. Cách gỡ: `git apply -R` từ patch cuối về 0004 (0007, 0006, 0005, 0004), sau đó `build.sh`.
+  Sau đó chạy `build.sh`. Cách gỡ: `git apply -R` từ patch cuối về 0004 (0008, 0007, 0006, 0005, 0004), sau đó `build.sh`.
   - Đã thử trên bản sao trạng thái yhct 02/12, cộng `extra/export-campaign`, `extra/kb-delete`, `0003`.
   - Áp xong: trùng từng tệp với nhánh thiết kế. Gỡ xong: trùng từng tệp với trạng thái trước, kể cả thư mục font và ảnh.
 - **Gỡ nhanh chỉ phần màu và hình khối:** xóa dòng `@import './omni-theme.css';` trong `src/index.css` rồi build.
@@ -183,6 +202,11 @@ lời gọi API, DocType hay quyền.
     `!text-…` của `parseColor`, `currentColor` của `IndicatorIcon`; `hover:bg-surface-menu-bar` trong `ListRow`;
     `data-column`, `data-name` của thẻ kanban; bộ lớp thẻ Ghi chú chỉ có ở `Notes.vue`; lớp của `EmptyState.vue` (khối, biểu
     tượng, tiêu đề, ba lớp độ rộng "/12"); không khối giữa trang nào khác mang lớp "/12"; ảnh mà CSS gọi có trên đĩa.
+  - Và của 0008: tập loại hoạt động CSS tô khớp đúng tập `case` trong `timelineIcon` của `Activities.vue`; lớp màu của biểu
+    tượng (`text-ink-gray-8` thường, `text-ink-gray-4` đổi trường, `MissedCallIcon` `text-ink-red-4`, `DeclinedCallIcon`
+    không lớp); danh sách loại có `h-8`; thứ tự con của thanh thao tác điện thoại; tương phản biểu tượng trên vòng tròn
+    ≥ 3:1 ở cả hai chế độ; không `.lớp` trong `:not()`/`:has()`. `tests/unit/fieldPlaceholder.test.js` neo vào đúng hai dòng
+    ghép chữ gợi ý trong `crm_fields_layout.py`: crm đổi cách ghép thì test đỏ.
   - Nâng crm hoặc frappe-ui mà đổi tên biến hay mất móc thì các test này báo đỏ.
 - **Tạo lại:**
   - Trong worktree crm nhánh `uiux/thiet-ke-lai`, nền là `af1098a`. Nền đó là crm v1.73.0, cộng 0001, 0002, `extra/bot-drafts`,
