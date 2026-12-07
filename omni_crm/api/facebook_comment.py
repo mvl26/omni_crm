@@ -214,7 +214,10 @@ def _thread(rows: list[Any], can_write) -> list[dict]:
 		if cids
 		else []
 	)
-	echoes = [r for r in rows if r.event_type == "oa_echo"]
+	# Câu Trang trả lời trên Facebook (ngoài CRM): worker ghi thành tin ra `Sent` cùng mã bình luận (worker_hooks, ADR 0038).
+	# Có tin ra rồi thì bỏ bản echo, để câu đó chỉ hiện một lần; chưa qua worker thì vẫn hiện bản echo.
+	out_ids = {o.external_message_id for o in outs if o.external_message_id}
+	echoes = [r for r in rows if r.event_type == "oa_echo" and r.external_message_id not in out_ids]
 	names = _user_names({o.sent_by for o in outs if o.sent_by})
 	lead_names = (
 		dict(
