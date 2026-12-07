@@ -490,7 +490,7 @@ index 85c6d3e..fc3eefe 100644
  
  /* 4. Vòng focus bàn phím ------------------------------------------------------------------------------- */
 diff --git a/frontend/src/omni-ui.css b/frontend/src/omni-ui.css
-index 7552bb7..df376d7 100644
+index 7552bb7..176bed7 100644
 --- a/frontend/src/omni-ui.css
 +++ b/frontend/src/omni-ui.css
 @@ -11,7 +11,9 @@
@@ -504,7 +504,7 @@ index 7552bb7..df376d7 100644
   *
   * Quy ước:
   *   - Chỉ tạo kiểu cho móc `omni-*` / `data-omni-*` đã gắn vào template, và thuộc tính ARIA ổn định (`role`, `data-state`).
-@@ -529,3 +531,42 @@
+@@ -529,3 +531,131 @@
    background-color: var(--surface-red-1);
    color: var(--ink-red-4);
  }
@@ -532,6 +532,12 @@ index 7552bb7..df376d7 100644
 +:root .omni-mobile-header > #app-header:has(> header[class~='flex-wrap']) {
 +  min-width: 0;
 +}
++/* Máy tính, trang Bài đăng: cùng lý do. Đường dẫn "Chiến dịch / tên chiến dịch / tên bài" dài làm #app-header nở quá
++   khung (đo 07/12/2026 ở 1024: 1052px trong khung 794px), đẩy nút Duyệt và lên lịch, Hủy lịch ra ngoài mép phải. Chỉ trang
++   đánh dấu đường dẫn bằng data-omni-crumbs; trang khác giữ như crm. */
++:root #app-header:has(> header [data-omni-crumbs]) {
++  min-width: 0;
++}
 +/* Thẻ nháp của bot trong tab Zalo (BotDrafts.vue): nền xanh, vàng nhạt và ô nguồn nền trắng là màu cố định, chữ là token,
 +   nên ở chế độ tối thành chữ sáng trên nền sáng. Tệp này chỉ có qua extra/bot-drafts-crm (chưa vào chuỗi patch đánh số),
 +   nên sửa bằng CSS, chỉ ở chế độ tối, bám đúng bộ lớp của thẻ (kiểm trong omniTheme.test.js); chế độ sáng giữ nguyên. */
@@ -547,11 +553,110 @@ index 7552bb7..df376d7 100644
 +  [class~='bg-white'][class~='max-h-48'][class~='whitespace-pre-wrap'] {
 +  background-color: var(--surface-gray-2);
 +}
++/* Trang bài đăng (MarketingPost.vue). Các bước duyệt (móc omni-step, data-state theo utils/marketingView.js postSteps):
++   xong là viên cùng cặp màu với nút chính (--surface-gray-7 / --ink-white), đang ở viền navy, chưa tới viền xám; bước cuối
++   thất bại đỏ, đăng một phần cam, đã hủy xám. Thước điểm (móc omni-score): xanh lá khi đạt ngưỡng, đỏ khi chưa; vạch là
++   ngưỡng. Màu đều là biến nên tự đổi ở chế độ tối. */
++:root .omni-step {
++  display: inline-flex;
++  flex-shrink: 0;
++  align-items: center;
++  justify-content: center;
++  width: 22px;
++  height: 22px;
++  border: 1.5px solid var(--outline-gray-3);
++  border-radius: 999px;
++  background-color: var(--surface-white);
++  color: var(--ink-gray-5);
++  font-size: 11px;
++  font-weight: 600;
++  line-height: 1;
++}
++:root .omni-step[data-state='done'] {
++  border-color: var(--surface-gray-7);
++  background-color: var(--surface-gray-7);
++  color: var(--ink-white);
++}
++:root .omni-step[data-state='current'] {
++  border-color: var(--surface-gray-7);
++  color: var(--ink-gray-9);
++  box-shadow: 0 0 0 3px color-mix(in srgb, var(--surface-gray-7) 15%, transparent);
++}
++:root .omni-step[data-state='error'] {
++  border-color: var(--ink-red-3);
++  background-color: var(--surface-red-1);
++  color: var(--ink-red-3);
++}
++:root .omni-step[data-state='warn'] {
++  border-color: var(--ink-amber-3);
++  background-color: var(--surface-amber-1);
++  color: var(--ink-amber-3);
++}
++:root .omni-step[data-state='cancel'] {
++  background-color: var(--surface-gray-2);
++  color: var(--ink-gray-6);
++}
++:root .omni-step-line {
++  width: 24px;
++  height: 1px;
++  background-color: var(--outline-gray-3);
++}
++/* Thanh các bước hẹp (điện thoại; máy tính 1024 khi ô điểm nằm bên cạnh) thì các bước xuống dòng: bỏ vạch nối để không
++   có vạch lửng ở cuối dòng. Đo theo bề rộng của chính thanh (container query), không theo màn hình; một dòng cần ~460px. */
++:root .omni-steps {
++  container-type: inline-size;
++}
++@container (max-width: 479px) {
++  :root .omni-step-line {
++    display: none;
++  }
++  :root .omni-steps > li {
++    margin-right: 0.5rem;
++  }
++}
++:root .omni-score {
++  position: relative;
++  height: 6px;
++  border-radius: 999px;
++  background-color: var(--surface-gray-2);
++}
++:root .omni-score > div {
++  height: 100%;
++  border-radius: 999px;
++  background-color: var(--ink-red-3);
++}
++:root .omni-score > div[data-pass='1'] {
++  background-color: var(--ink-green-3);
++}
++:root .omni-score > span {
++  position: absolute;
++  top: -3px;
++  width: 2px;
++  height: 12px;
++  border-radius: 1px;
++  background-color: var(--ink-gray-7);
++}
 diff --git a/frontend/src/pages/Deal.vue b/frontend/src/pages/Deal.vue
-index 15f7dad..c1890d0 100644
+index 15f7dad..c7ccdeb 100644
 --- a/frontend/src/pages/Deal.vue
 +++ b/frontend/src/pages/Deal.vue
-@@ -626,7 +626,7 @@ const tabs = computed(() => {
+@@ -42,6 +42,7 @@
+     data-omni-entity="deal"
+   >
+     <Tabs
++      ref="tabsEl"
+       v-model="tabIndex"
+       as="div"
+       :tabs="tabs"
+@@ -415,6 +416,7 @@ import {
+ } from 'vue'
+ import { useRoute, useRouter } from 'vue-router'
+ import { useActiveTabManager } from '@/composables/useActiveTabManager'
++import { useActiveTabInView } from '@/utils/omniTabs'
+ 
+ const { on } = useBroadcast()
+ const { brand } = getSettings()
+@@ -626,7 +628,7 @@ const tabs = computed(() => {
      },
      {
        name: 'FacebookComments',
@@ -560,6 +665,16 @@ index 15f7dad..c1890d0 100644
        icon: CommentsTabIcon,
        condition: () => fbCommentEnabled.value,
      },
+@@ -635,6 +637,9 @@ const tabs = computed(() => {
+ })
+ 
+ const { tabIndex } = useActiveTabManager(tabs, 'lastDealTab')
++// Thanh tab cuộn tới tab đang chọn (tab omni ở cuối dãy), xem utils/omniTabs.js
++const tabsEl = ref(null)
++useActiveTabInView(tabsEl, tabIndex, tabs)
+ 
+ const sections = createResource({
+   url: 'crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_sidepanel_sections',
 diff --git a/frontend/src/pages/FacebookComments.vue b/frontend/src/pages/FacebookComments.vue
 index d7ef260..9c5b8f6 100644
 --- a/frontend/src/pages/FacebookComments.vue
@@ -609,10 +724,26 @@ index d7ef260..9c5b8f6 100644
              />
              <div class="min-w-0 flex-1">
 diff --git a/frontend/src/pages/Lead.vue b/frontend/src/pages/Lead.vue
-index 0ee448e..71124be 100644
+index 0ee448e..939590d 100644
 --- a/frontend/src/pages/Lead.vue
 +++ b/frontend/src/pages/Lead.vue
-@@ -495,7 +495,7 @@ const tabs = computed(() => {
+@@ -53,6 +53,7 @@
+     data-omni-entity="lead"
+   >
+     <Tabs
++      ref="tabsEl"
+       v-model="tabIndex"
+       :tabs="tabs"
+       class="omni-tabs flex flex-1 overflow-hidden flex-col [&_[role='tab']]:px-0 [&_[role='tab']]:shrink-0 [&_[role='tablist']]:px-5 [&_[role='tablist']::-webkit-scrollbar]:h-0 [&_[role='tablist']]:min-h-[45px] [&_[role='tablist']]:gap-7.5 [&_[role='tabpanel']:not([hidden])]:flex [&_[role='tabpanel']:not([hidden])]:grow"
+@@ -317,6 +318,7 @@ import {
+ import { ref, computed, watch, nextTick, onMounted } from 'vue'
+ import { useRouter, useRoute } from 'vue-router'
+ import { useActiveTabManager } from '@/composables/useActiveTabManager'
++import { useActiveTabInView } from '@/utils/omniTabs'
+ 
+ const { brand } = getSettings()
+ const { $dialog, $socket, makeCall } = globalStore()
+@@ -495,7 +497,7 @@ const tabs = computed(() => {
      },
      {
        name: 'FacebookComments',
@@ -621,6 +752,76 @@ index 0ee448e..71124be 100644
        icon: CommentsTabIcon,
        condition: () => fbCommentEnabled.value,
      },
+@@ -510,6 +512,9 @@ const tabs = computed(() => {
+ })
+ 
+ const { tabIndex, changeTabTo } = useActiveTabManager(tabs, 'lastLeadTab')
++// Thanh tab cuộn tới tab đang chọn (tab omni ở cuối dãy), xem utils/omniTabs.js
++const tabsEl = ref(null)
++useActiveTabInView(tabsEl, tabIndex, tabs)
+ 
+ const sections = createResource({
+   url: 'crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_sidepanel_sections',
+diff --git a/frontend/src/pages/MobileDeal.vue b/frontend/src/pages/MobileDeal.vue
+index b7dbdba..585e483 100644
+--- a/frontend/src/pages/MobileDeal.vue
++++ b/frontend/src/pages/MobileDeal.vue
+@@ -60,6 +60,7 @@
+     data-omni-entity="deal"
+   >
+     <Tabs
++      ref="tabsEl"
+       v-model="tabIndex"
+       as="div"
+       :tabs="tabs"
+@@ -309,6 +310,7 @@ import { isMobileView } from '@/composables/settings'
+ import { whatsappEnabled } from '@/composables/whatsapp'
+ import { callEnabled } from '@/composables/telephony'
+ import { useActiveTabManager } from '@/composables/useActiveTabManager'
++import { useActiveTabInView } from '@/utils/omniTabs'
+ import {
+   createResource,
+   Dropdown,
+@@ -489,6 +491,9 @@ const tabs = computed(() => {
+   return tabOptions.filter((tab) => (tab.condition ? tab.condition() : true))
+ })
+ const { tabIndex } = useActiveTabManager(tabs, 'lastDealTab')
++// Thanh tab cuộn tới tab đang chọn (tab omni ở cuối dãy), xem utils/omniTabs.js
++const tabsEl = ref(null)
++useActiveTabInView(tabsEl, tabIndex, tabs)
+ 
+ const sections = createResource({
+   url: 'crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_sidepanel_sections',
+diff --git a/frontend/src/pages/MobileLead.vue b/frontend/src/pages/MobileLead.vue
+index dcac94a..c866cf0 100644
+--- a/frontend/src/pages/MobileLead.vue
++++ b/frontend/src/pages/MobileLead.vue
+@@ -65,6 +65,7 @@
+     data-omni-entity="lead"
+   >
+     <Tabs
++      ref="tabsEl"
+       v-model="tabIndex"
+       as="div"
+       :tabs="tabs"
+@@ -159,6 +160,7 @@ import { useDocument } from '@/data/document'
+ import { isMobileView } from '@/composables/settings'
+ import { whatsappEnabled } from '@/composables/whatsapp'
+ import { useActiveTabManager } from '@/composables/useActiveTabManager'
++import { useActiveTabInView } from '@/utils/omniTabs'
+ import {
+   createResource,
+   Dropdown,
+@@ -337,6 +339,9 @@ const tabs = computed(() => {
+ })
+ 
+ const { tabIndex } = useActiveTabManager(tabs, 'lastLeadTab')
++// Thanh tab cuộn tới tab đang chọn (tab omni ở cuối dãy), xem utils/omniTabs.js
++const tabsEl = ref(null)
++useActiveTabInView(tabsEl, tabIndex, tabs)
+ 
+ const sections = createResource({
+   url: 'crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_sidepanel_sections',
 diff --git a/frontend/src/pages/marketing/MarketingCalendar.vue b/frontend/src/pages/marketing/MarketingCalendar.vue
 index a39d2c5..7599c26 100644
 --- a/frontend/src/pages/marketing/MarketingCalendar.vue
@@ -777,10 +978,10 @@ index 98f3108..3ad6506 100644
    Object.assign(draft, {
      title: '',
 diff --git a/frontend/src/pages/marketing/MarketingCampaigns.vue b/frontend/src/pages/marketing/MarketingCampaigns.vue
-index 2a24fa7..a89f842 100644
+index 2a24fa7..7b9592c 100644
 --- a/frontend/src/pages/marketing/MarketingCampaigns.vue
 +++ b/frontend/src/pages/marketing/MarketingCampaigns.vue
-@@ -2,7 +2,7 @@
+@@ -2,55 +2,126 @@
    <div class="flex h-full flex-col overflow-hidden">
      <LayoutHeader>
        <template #left-header>
@@ -788,7 +989,200 @@ index 2a24fa7..a89f842 100644
 +        <div class="truncate text-lg font-medium text-ink-gray-8">Chiến dịch</div>
        </template>
        <template #right-header>
-         <Button label="Làm mới" icon-left="refresh-cw" @click="campaigns.reload()" />
+-        <Button label="Làm mới" icon-left="refresh-cw" @click="campaigns.reload()" />
++        <Button label="Làm mới" icon-left="refresh-cw" :loading="campaigns.loading" @click="campaigns.reload()" />
+         <Button label="Tạo chiến dịch bằng AI" variant="solid" icon-left="zap" @click="showChat = true" />
+       </template>
+     </LayoutHeader>
+ 
+-    <div class="flex flex-wrap gap-1.5 px-3 pt-3 sm:px-5">
+-      <Button
+-        v-for="s in statuses"
+-        :key="s.value"
+-        size="sm"
+-        :label="s.label"
+-        :variant="status === s.value ? 'solid' : 'subtle'"
+-        @click="status = s.value"
+-      />
++    <!-- Lọc theo trạng thái (kèm số chiến dịch) và tìm theo tên, mã UTM -->
++    <div class="flex flex-col gap-2 border-b border-outline-gray-1 px-3 py-3 sm:flex-row sm:items-center sm:gap-4 sm:px-5">
++      <div class="flex flex-wrap gap-1.5">
++        <Button
++          v-for="s in statuses"
++          :key="s.value"
++          size="sm"
++          :label="s.label"
++          :variant="status === s.value ? 'solid' : 'subtle'"
++          @click="status = s.value"
++        >
++          <template #suffix>
++            <span class="tabular-nums" :class="status === s.value ? 'opacity-75' : 'text-ink-gray-5'">
++              {{ counts[s.value] || 0 }}
++            </span>
++          </template>
++        </Button>
++      </div>
++      <TextInput v-model="query" type="text" size="sm" class="sm:ml-auto sm:w-72" placeholder="Tìm theo tên hoặc mã UTM">
++        <template #prefix>
++          <FeatherIcon name="search" class="h-4 w-4 text-ink-gray-5" />
++        </template>
++      </TextInput>
+     </div>
+ 
+-    <div class="flex-1 overflow-y-auto px-3 py-3 sm:px-5">
+-      <div v-if="campaigns.loading && !campaigns.data" class="py-10 text-center text-ink-gray-5">Đang tải…</div>
+-      <div
+-        v-else-if="!campaigns.data?.length"
+-        class="rounded border border-dashed border-outline-gray-2 py-10 text-center text-p-base text-ink-gray-5"
+-      >
+-        Chưa có chiến dịch nào có bài đăng. Bấm "Tạo chiến dịch bằng AI" để bắt đầu.
++    <div class="flex-1 overflow-y-auto px-3 py-4 sm:px-5">
++      <div v-if="campaigns.loading && !campaigns.data" class="flex items-center justify-center gap-2 py-16 text-ink-gray-5">
++        <LoadingIndicator class="h-4 w-4" />
++        Đang tải…
++      </div>
++
++      <!-- Chưa có chiến dịch nào -->
++      <div v-else-if="!all.length" class="flex flex-col items-center gap-3 py-16 text-center">
++        <div class="flex h-12 w-12 items-center justify-center rounded-full bg-surface-amber-1 text-ink-amber-3">
++          <LucideMegaphone class="h-6 w-6" />
++        </div>
++        <div class="text-lg font-medium text-ink-gray-8">Chưa có chiến dịch nào có bài đăng</div>
++        <div class="max-w-md text-p-base text-ink-gray-6">Bấm "Tạo chiến dịch bằng AI" để bắt đầu.</div>
++        <Button label="Tạo chiến dịch bằng AI" icon-left="zap" @click="showChat = true" />
++      </div>
++
++      <!-- Có chiến dịch nhưng không khớp bộ lọc -->
++      <div v-else-if="!shown.length" class="flex flex-col items-center gap-3 py-16 text-center">
++        <FeatherIcon name="search" class="h-7 w-7 text-ink-gray-5" />
++        <div class="text-lg font-medium text-ink-gray-8">Không có chiến dịch nào khớp</div>
++        <div class="text-p-base text-ink-gray-6">Đổi trạng thái đang lọc hoặc chữ tìm.</div>
++        <Button label="Xóa bộ lọc" icon-left="x" @click="clearFilters" />
+       </div>
+-      <div v-else class="grid grid-cols-1 gap-3 lg:grid-cols-2">
++
++      <div v-else class="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
+         <router-link
+-          v-for="c in campaigns.data"
++          v-for="c in shown"
+           :key="c.name"
+           :to="{ name: 'Marketing Campaign', params: { name: c.name } }"
+-          class="flex flex-col gap-2 rounded-lg border border-outline-gray-2 p-4 hover:bg-surface-gray-1"
++          class="omni-card-link group flex flex-col gap-4 p-4"
++          data-omni-entity="campaign"
+         >
+-          <div class="flex items-start justify-between gap-2">
+-            <div class="font-medium text-ink-gray-9">{{ c.campaign_name }}</div>
++          <!-- Tên, nền tảng, mã UTM, trạng thái -->
++          <div class="flex items-start gap-3">
++            <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-surface-amber-1 text-ink-amber-3">
++              <LucideMegaphone class="h-4 w-4" />
++            </div>
++            <div class="min-w-0 flex-1">
++              <div class="line-clamp-2 text-base font-medium leading-snug text-ink-gray-9">{{ c.campaign_name }}</div>
++              <div class="mt-0.5 truncate text-p-sm text-ink-gray-5" :title="c.utm_campaign || ''">
++                <span v-if="c.platform">{{ c.platform }} · </span>{{ c.utm_campaign || 'chưa có mã UTM' }}
++              </div>
++            </div>
+             <Badge :label="c.status || 'Nháp'" :theme="CAMPAIGN_THEME[c.status] || 'gray'" variant="subtle" />
+           </div>
+-          <div class="text-p-sm text-ink-gray-5">
+-            {{ c.start_date || '—' }} → {{ c.end_date || '—' }} · {{ c.utm_campaign || 'chưa có mã UTM' }}
++
++          <!-- Thời gian chạy -->
++          <div>
++            <div class="flex items-center justify-between gap-2 text-p-sm">
++              <span class="inline-flex items-center gap-1.5 text-ink-gray-7">
++                <FeatherIcon name="calendar" class="h-3.5 w-3.5 text-ink-gray-5" />
++                {{ fmtDate(c.start_date) }} → {{ fmtDate(c.end_date) }}
++              </span>
++              <span v-if="timelines[c.name]" class="shrink-0 text-ink-gray-5">{{ timelines[c.name].label }}</span>
++            </div>
++            <div v-if="timelines[c.name]" class="omni-progress mt-2">
++              <div :style="{ width: timelines[c.name].pct + '%' }" />
++            </div>
++          </div>
++
++          <!-- Bài đăng theo trạng thái -->
++          <div>
++            <div class="flex items-center justify-between gap-2 text-p-sm">
++              <span class="text-ink-gray-7">
++                <span class="font-semibold text-ink-gray-9">{{ c.posts }}</span> bài đăng
++              </span>
++              <span class="text-ink-gray-5">
++                Điểm TB <span class="font-semibold text-ink-gray-8">{{ c.avg_score ? c.avg_score + '/100' : '—' }}</span>
++              </span>
++            </div>
++            <div class="mt-2 flex h-1.5 gap-px overflow-hidden rounded-full bg-surface-gray-2">
++              <div v-for="m in mixes[c.name]" :key="m.key" :style="{ width: m.pct + '%', backgroundColor: m.color }" />
++            </div>
++            <div class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-p-sm">
++              <span v-for="m in mixes[c.name]" :key="m.key" class="inline-flex items-center gap-1.5" :class="m.text">
++                <span class="h-2 w-2 rounded-full" :style="{ backgroundColor: m.color }" />
++                {{ m.count }} {{ m.label }}
++              </span>
++            </div>
+           </div>
+-          <div class="flex flex-wrap gap-x-4 gap-y-1 text-p-sm text-ink-gray-7">
+-            <span>{{ c.posts }} bài</span>
+-            <span v-if="c.draft">{{ c.draft }} nháp</span>
+-            <span v-if="c.review" class="text-ink-amber-3">{{ c.review }} chờ duyệt</span>
+-            <span v-if="c.scheduled" class="text-ink-blue-3">{{ c.scheduled }} đã lên lịch</span>
+-            <span v-if="c.published" class="text-ink-green-3">{{ c.published }} đã đăng</span>
+-            <span v-if="c.failed" class="text-ink-red-3">{{ c.failed }} lỗi</span>
+-            <span class="ml-auto">Điểm TB: {{ dash(c.avg_score) }}</span>
++
++          <div class="mt-auto flex items-center justify-between gap-2 border-t border-outline-gray-1 pt-3 text-p-sm text-ink-gray-5">
++            <span>Cập nhật {{ fmtDate(c.last_activity) }}</span>
++            <span class="inline-flex items-center gap-1 font-medium text-ink-gray-7 group-hover:text-ink-gray-9">
++              Mở chiến dịch
++              <FeatherIcon name="arrow-right" class="h-3.5 w-3.5" />
++            </span>
+           </div>
+         </router-link>
+       </div>
+@@ -62,9 +133,12 @@
+ <script setup>
+ import LayoutHeader from '@/components/LayoutHeader.vue'
+ import PlannerChat from '@/components/Marketing/PlannerChat.vue'
+-import { Badge, createResource } from 'frappe-ui'
+-import { ref, watch } from 'vue'
+-import { API, CAMPAIGN_THEME, dash } from '@/composables/marketing'
++import LucideMegaphone from '~icons/lucide/megaphone'
++import { Badge, FeatherIcon, LoadingIndicator, TextInput, createResource } from 'frappe-ui'
++import { computed, ref } from 'vue'
++import { API, CAMPAIGN_THEME } from '@/composables/marketing'
++import { campaignTimeline } from '@/utils/campaignTimeline'
++import { countByStatus, fmtDate, matchCampaign, postMix } from '@/utils/marketingView'
+ 
+ const statuses = [
+   { label: 'Tất cả', value: '' },
+@@ -75,12 +149,19 @@ const statuses = [
+   { label: 'Có lỗi', value: 'Có lỗi' },
+ ]
+ const status = ref('')
++const query = ref('')
+ const showChat = ref(false)
+ 
+-const campaigns = createResource({
+-  url: API + 'list_campaigns',
+-  makeParams: () => ({ status: status.value || null }),
+-  auto: true,
+-})
+-watch(status, () => campaigns.reload())
++// Lấy mọi chiến dịch một lần (cùng API, không lọc), lọc trạng thái và tìm ngay trên trình duyệt để nút lọc có số đếm.
++const campaigns = createResource({ url: API + 'list_campaigns', auto: true })
++const all = computed(() => campaigns.data || [])
++const counts = computed(() => countByStatus(all.value))
++const shown = computed(() => all.value.filter((c) => matchCampaign(c, query.value, status.value)))
++const timelines = computed(() => Object.fromEntries(all.value.map((c) => [c.name, campaignTimeline(c.start_date, c.end_date)])))
++const mixes = computed(() => Object.fromEntries(all.value.map((c) => [c.name, postMix(c)])))
++
++function clearFilters() {
++  status.value = ''
++  query.value = ''
++}
+ </script>
 diff --git a/frontend/src/pages/marketing/MarketingKB.vue b/frontend/src/pages/marketing/MarketingKB.vue
 index f84c64d..9cab47a 100644
 --- a/frontend/src/pages/marketing/MarketingKB.vue
@@ -863,53 +1257,643 @@ index f84c64d..9cab47a 100644
    Object.assign(up, { title: '', category: category.value && category.value !== '-' ? category.value : '', file: null })
    showUpload.value = true
 diff --git a/frontend/src/pages/marketing/MarketingPost.vue b/frontend/src/pages/marketing/MarketingPost.vue
-index 4947fda..ef66662 100644
+index 4947fda..333a544 100644
 --- a/frontend/src/pages/marketing/MarketingPost.vue
 +++ b/frontend/src/pages/marketing/MarketingPost.vue
-@@ -2,7 +2,7 @@
+@@ -2,25 +2,33 @@
    <div class="flex h-full flex-col overflow-hidden">
      <LayoutHeader>
        <template #left-header>
 -        <router-link :to="{ name: 'Marketing Campaigns' }" class="text-lg font-medium text-ink-gray-5 hover:text-ink-gray-7">
-+        <router-link :to="{ name: 'Marketing Campaigns' }" class="shrink-0 whitespace-nowrap text-lg font-medium text-ink-gray-5 hover:text-ink-gray-7">
-           Chiến dịch
-         </router-link>
-         <template v-if="d?.campaign">
-@@ -40,7 +40,7 @@
+-          Chiến dịch
+-        </router-link>
+-        <template v-if="d?.campaign">
+-          <span class="text-ink-gray-4">/</span>
+-          <router-link
+-            :to="{ name: 'Marketing Campaign', params: { name: d.campaign.name } }"
+-            class="truncate text-lg font-medium text-ink-gray-5 hover:text-ink-gray-7"
+-          >
+-            {{ d.campaign.campaign_name }}
++        <!-- data-omni-crumbs: đầu trang co theo màn hình, tên dài tự cắt bằng dấu … (omni-ui.css), nút bên phải luôn thấy -->
++        <nav class="flex min-w-0 items-center gap-2" aria-label="Đường dẫn" data-omni-crumbs>
++          <router-link :to="{ name: 'Marketing Campaigns' }" class="shrink-0 whitespace-nowrap text-lg font-medium text-ink-gray-5 hover:text-ink-gray-7">
++            Chiến dịch
+           </router-link>
+-        </template>
+-        <span class="text-ink-gray-4">/</span>
+-        <span class="truncate text-lg font-medium text-ink-gray-8">{{ item?.title || name }}</span>
++          <template v-if="d?.campaign">
++            <span class="text-ink-gray-4">/</span>
++            <router-link
++              :to="{ name: 'Marketing Campaign', params: { name: d.campaign.name } }"
++              class="truncate text-lg font-medium text-ink-gray-5 hover:text-ink-gray-7"
++              :title="d.campaign.campaign_name"
++            >
++              {{ d.campaign.campaign_name }}
++            </router-link>
++          </template>
++          <span class="text-ink-gray-4">/</span>
++          <span class="truncate text-lg font-medium text-ink-gray-8" :title="item?.title || name">{{ item?.title || name }}</span>
++        </nav>
+       </template>
+       <template #right-header>
+-        <Badge v-if="item" :label="item.status" :theme="ITEM_THEME[item.status] || 'gray'" size="lg" />
+-        <Button v-if="canScore" label="Chấm điểm lại" icon-left="star" :loading="busy === 'score'" @click="rescore" />
+-        <Button v-if="item?.status === 'Nháp' && d.can_edit" label="Gửi duyệt" :loading="busy === 'submit'" @click="act('submit_item')" />
++        <Button
++          v-if="item?.status === 'Nháp' && d.can_edit"
++          label="Gửi duyệt"
++          icon-left="send"
++          :loading="busy === 'submit'"
++          @click="act('submit_item')"
++        />
+         <Button
+           v-if="canApprove"
+           label="Duyệt và lên lịch"
+@@ -39,260 +47,357 @@
+       </template>
      </LayoutHeader>
  
-     <div v-if="d" class="flex-1 overflow-y-auto px-3 py-4 sm:px-5">
+-    <div v-if="d" class="flex-1 overflow-y-auto px-3 py-4 sm:px-5">
 -      <div v-if="d.dry_run" class="mb-3 rounded bg-surface-amber-1 px-3 py-2 text-p-sm text-ink-amber-4">
-+      <div v-if="d.dry_run" class="mb-3 rounded bg-surface-amber-1 px-3 py-2 text-p-sm text-ink-amber-3">
-         Chế độ chạy thử đang bật: bài được "đăng" chỉ ghi nhật ký, không gửi lên Facebook / Zalo.
-       </div>
+-        Chế độ chạy thử đang bật: bài được "đăng" chỉ ghi nhật ký, không gửi lên Facebook / Zalo.
+-      </div>
++    <div v-if="d" class="flex flex-1 flex-col overflow-y-auto" data-omni-entity="campaign">
++      <div class="flex-1 px-3 py-4 sm:px-5">
++        <div v-if="d.dry_run" class="mb-3 flex items-start gap-2 rounded-lg bg-surface-amber-1 px-3 py-2 text-p-sm text-ink-amber-3">
++          <FeatherIcon name="info" class="mt-0.5 h-4 w-4 shrink-0" />
++          <span>Chế độ chạy thử đang bật: bài được "đăng" chỉ ghi nhật ký, không gửi lên Facebook / Zalo.</span>
++        </div>
  
-@@ -48,7 +48,7 @@
-         <div class="flex flex-col gap-4">
-           <!-- Nội dung -->
-           <section class="rounded-lg border border-outline-gray-2 p-4">
+-      <div class="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
+-        <div class="flex flex-col gap-4">
+-          <!-- Nội dung -->
+-          <section class="rounded-lg border border-outline-gray-2 p-4">
 -            <div class="mb-3 flex items-center justify-between">
-+            <div class="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-               <h3 class="text-base font-medium text-ink-gray-8">Nội dung</h3>
-               <div class="flex items-center gap-2 text-p-sm">
-                 Điểm chất lượng:
-@@ -69,12 +69,12 @@
-               <FormControl v-model="form.title" label="Tiêu đề" :disabled="!d.can_edit" />
-               <FormControl v-model="form.caption" type="textarea" :rows="9" label="Caption" :disabled="!d.can_edit" />
-               <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
--                <FormControl v-model="form.pillar" type="select" label="Trụ cột" :options="pillarOptions" :disabled="!d.can_edit" />
-+                <FormControl v-model="pillarChoice" type="select" label="Trụ cột" :options="pillarOptions" :disabled="!d.can_edit" />
-                 <FormControl
--                  v-model="form.funnel_stage"
-+                  v-model="funnelChoice"
-                   type="select"
-                   label="Giai đoạn phễu"
--                  :options="['', ...FUNNEL]"
-+                  :options="funnelOptions"
-                   :disabled="!d.can_edit"
-                 />
+-              <h3 class="text-base font-medium text-ink-gray-8">Nội dung</h3>
+-              <div class="flex items-center gap-2 text-p-sm">
+-                Điểm chất lượng:
+-                <span class="text-base font-semibold" :class="scoreClass(item.quality_score, d.threshold)">
+-                  {{ item.quality_score ? item.quality_score + '/100' : 'Chưa chấm' }}
+-                </span>
+-                <span class="text-ink-gray-5">(ngưỡng {{ d.threshold }})</span>
++        <!-- Thẻ nhận diện của bài: trạng thái, chiến dịch, các bước duyệt, điểm chất lượng -->
++        <div class="omni-hero omni-hero-page">
++          <div class="flex flex-col gap-5 lg:flex-row lg:items-start">
++            <div class="min-w-0 flex-1">
++              <div class="flex flex-wrap items-center gap-2">
++                <span class="omni-entity-chip">Bài đăng</span>
++                <Badge :label="item.status" :theme="ITEM_THEME[item.status] || 'gray'" variant="subtle" />
++                <Badge v-if="d.can_edit && dirty" label="Chưa lưu" theme="orange" variant="outline" />
                </div>
-@@ -311,10 +311,10 @@
+-            </div>
+-            <div
+-              v-if="item.quality_note"
+-              class="mb-3 whitespace-pre-wrap rounded bg-surface-gray-1 px-3 py-2 text-p-sm"
+-              :class="item.quality_score >= d.threshold ? 'text-ink-gray-6' : 'text-ink-red-3'"
+-            >
+-              {{ item.quality_note }}
+-            </div>
+-            <div class="flex flex-col gap-3">
+-              <FormControl v-model="form.title" label="Tiêu đề" :disabled="!d.can_edit" />
+-              <FormControl v-model="form.caption" type="textarea" :rows="9" label="Caption" :disabled="!d.can_edit" />
+-              <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+-                <FormControl v-model="form.pillar" type="select" label="Trụ cột" :options="pillarOptions" :disabled="!d.can_edit" />
+-                <FormControl
+-                  v-model="form.funnel_stage"
+-                  type="select"
+-                  label="Giai đoạn phễu"
+-                  :options="['', ...FUNNEL]"
+-                  :disabled="!d.can_edit"
+-                />
+-              </div>
+-              <div v-if="d.can_edit" class="flex items-center gap-2">
+-                <Button label="Lưu nội dung" variant="solid" :disabled="!dirty" :loading="busy === 'save'" @click="save" />
+-                <span class="text-p-sm text-ink-gray-5">Sửa tiêu đề / caption / ảnh / video / PDF sau khi chấm sẽ phải chấm lại.</span>
++              <div class="omni-hero-title mt-2 break-words">{{ item.title || name }}</div>
++              <div class="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-p-sm text-ink-gray-6">
++                <router-link
++                  v-if="d.campaign"
++                  :to="{ name: 'Marketing Campaign', params: { name: d.campaign.name } }"
++                  class="inline-flex min-w-0 items-center gap-1.5 hover:text-ink-gray-8"
++                >
++                  <LucideMegaphone class="h-3.5 w-3.5 shrink-0" />
++                  <span class="truncate">{{ d.campaign.campaign_name }}</span>
++                </router-link>
++                <span>Trụ cột: {{ item.pillar || '—' }}</span>
++                <span>Giai đoạn phễu: {{ item.funnel_stage || '—' }}</span>
+               </div>
++              <ol class="omni-steps mt-4 flex flex-wrap items-center gap-x-2 gap-y-2" aria-label="Các bước duyệt bài">
++                <li v-for="(s, i) in steps" :key="s.label" class="flex items-center gap-2">
++                  <span class="omni-step" :data-state="s.state" :aria-current="s.state === 'current' ? 'step' : undefined">
++                    <FeatherIcon v-if="s.state === 'done'" name="check" class="h-3 w-3" />
++                    <FeatherIcon v-else-if="s.state === 'error' || s.state === 'cancel'" name="x" class="h-3 w-3" />
++                    <FeatherIcon v-else-if="s.state === 'warn'" name="alert-triangle" class="h-3 w-3" />
++                    <template v-else>{{ i + 1 }}</template>
++                  </span>
++                  <span class="whitespace-nowrap text-p-sm" :class="STEP_TEXT[s.state]">{{ s.label }}</span>
++                  <span v-if="i < steps.length - 1" class="omni-step-line" />
++                </li>
++              </ol>
+             </div>
+-          </section>
+ 
+-          <!-- Ảnh -->
+-          <section class="rounded-lg border border-outline-gray-2 p-4">
+-            <h3 class="mb-3 text-base font-medium text-ink-gray-8">Ảnh</h3>
+-            <div class="flex flex-wrap gap-3">
+-              <div v-for="(img, i) in images" :key="img.url + i" class="relative">
+-                <img :src="img.url" class="h-28 w-28 rounded border border-outline-gray-2 object-cover" />
+-                <span class="absolute left-1 top-1 rounded bg-surface-white px-1 text-xs">{{ img.label }}</span>
+-                <Button
+-                  v-if="d.can_edit"
+-                  class="absolute right-1 top-1"
+-                  size="sm"
+-                  icon="x"
+-                  @click="removeImage(img)"
+-                />
++            <div class="w-full shrink-0 rounded-[10px] border border-outline-gray-1 bg-surface-white p-3 lg:w-64">
++              <div class="flex items-baseline justify-between gap-2">
++                <span class="omni-label">Điểm chất lượng</span>
++                <span class="text-p-xs text-ink-gray-5">ngưỡng {{ d.threshold }}</span>
+               </div>
+-              <div v-if="!images.length" class="text-p-base text-ink-gray-5">Chưa có ảnh.</div>
+-            </div>
+-            <div v-if="d.can_edit" class="mt-3 flex flex-wrap items-center gap-2">
+-              <FileUploader fileTypes="image/*" @success="addImage">
+-                <template #default="{ openFileSelector, uploading }">
+-                  <Button :label="uploading ? 'Đang tải…' : 'Tải ảnh lên'" icon-left="upload" @click="openFileSelector" />
++              <div class="mt-1 text-2xl font-semibold leading-8" :class="scoreClass(item.quality_score, d.threshold)">
++                <template v-if="item.quality_score">
++                  {{ item.quality_score }}<span class="text-base font-medium text-ink-gray-5">/100</span>
+                 </template>
+-              </FileUploader>
+-              <Tooltip text="Chưa hỗ trợ: AI chỉ gợi ý mô tả ảnh, thiết kế ảnh do người làm.">
+-                <Button label="Tạo ảnh bằng AI" icon-left="image" disabled />
+-              </Tooltip>
+-              <span class="text-p-sm text-ink-gray-5">Ảnh đầu tiên là ảnh bìa (bắt buộc với Zalo OA và Facebook một ảnh).</span>
++                <template v-else>Chưa chấm</template>
++              </div>
++              <div class="omni-score mt-2">
++                <div v-if="meter" :data-pass="meter.pass ? '1' : '0'" :style="{ width: meter.pct + '%' }" />
++                <span :style="{ left: `calc(${d.threshold}% - 1px)` }" title="Ngưỡng" />
++              </div>
++              <Button
++                v-if="canScore"
++                class="mt-3 w-full"
++                label="Chấm điểm lại"
++                icon-left="star"
++                :loading="busy === 'score'"
++                @click="rescore"
++              />
+             </div>
+-          </section>
++          </div>
++        </div>
+ 
+-          <!-- Video và tài liệu PDF đăng kèm (ADR 0035) -->
+-          <section v-if="fileSlotsOn" class="rounded-lg border border-outline-gray-2 p-4">
+-            <h3 class="mb-1 text-base font-medium text-ink-gray-8">Video và tài liệu PDF</h3>
+-            <p class="mb-3 text-p-sm text-ink-gray-5">
+-              Cho định dạng video (Facebook: MP4, MOV; Zalo OA: chỉ MP4, tối đa 50 MB) hoặc có link tới PDF. Tệp tải lên
+-              ở chế độ công khai: ai có link đều mở được.
+-            </p>
+-            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+-              <div v-for="s in slots" :key="s.key" class="flex min-w-0 flex-col gap-2">
+-                <div class="text-p-sm font-medium text-ink-gray-7">{{ s.title }}</div>
+-                <template v-if="s.url">
+-                  <video
+-                    v-if="s.key === 'video'"
+-                    :src="s.url"
+-                    controls
+-                    preload="metadata"
+-                    class="max-h-56 w-full rounded border border-outline-gray-2 bg-black"
+-                  />
+-                  <div class="flex min-w-0 items-center gap-1 text-p-sm">
+-                    <a :href="s.url" target="_blank" rel="noopener noreferrer" class="truncate text-ink-blue-3 underline">
+-                      {{ s.name }}
+-                    </a>
+-                    <Tooltip v-if="d.can_edit" text="Gỡ khỏi bài (tệp vẫn còn trong CRM)">
+-                      <Button size="sm" variant="ghost" icon="x" :loading="busy === s.key" @click="setFile(s.key, null)" />
+-                    </Tooltip>
+-                  </div>
+-                </template>
+-                <div v-else-if="s.raw" class="break-all text-p-sm text-ink-red-3">
+-                  Địa chỉ tệp không hợp lệ: {{ s.raw }}
+-                  <Button v-if="d.can_edit" size="sm" variant="ghost" icon="x" :loading="busy === s.key" @click="setFile(s.key, null)" />
++        <div class="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
++          <div class="flex min-w-0 flex-col gap-4">
++            <!-- Nội dung -->
++            <section class="omni-card p-4 sm:p-5">
++              <div class="mb-3 flex items-center justify-between gap-2">
++                <h3 class="text-base font-semibold text-ink-gray-9">Nội dung</h3>
++                <span class="text-p-sm text-ink-gray-5">{{ captionLength }} ký tự caption</span>
++              </div>
++              <div
++                v-if="item.quality_note"
++                class="mb-4 flex gap-2 rounded-lg bg-surface-gray-1 px-3 py-2.5 text-p-sm"
++                :class="item.quality_score >= d.threshold ? 'text-ink-gray-6' : 'text-ink-red-3'"
++              >
++                <FeatherIcon name="message-square" class="mt-0.5 h-4 w-4 shrink-0" />
++                <div class="min-w-0">
++                  <div class="font-medium">Nhận xét khi chấm điểm</div>
++                  <div class="whitespace-pre-wrap">{{ item.quality_note }}</div>
+                 </div>
+-                <div v-else class="text-p-base text-ink-gray-5">Chưa có {{ s.label }}.</div>
+-                <div v-if="d.can_edit" class="flex flex-wrap items-center gap-2">
+-                  <FileUploader
+-                    :fileTypes="s.accept"
+-                    :uploadArgs="uploadArgs(s.key)"
+-                    :validateFile="(f) => checkFile(s.key, f)"
+-                    @success="(f) => setFile(s.key, f.file_url)"
+-                  >
+-                    <template #default="{ openFileSelector, uploading, progress, error }">
+-                      <Button
+-                        :label="uploading ? `Đang tải ${progress}%` : s.url ? 'Thay tệp' : `Tải ${s.label} lên`"
+-                        icon-left="upload"
+-                        :disabled="uploading || busy === s.key"
+-                        @click="openFileSelector"
+-                      />
+-                      <div v-if="error" class="mt-1 text-p-sm text-ink-red-3">{{ error }}</div>
+-                    </template>
+-                  </FileUploader>
++              </div>
++              <div class="flex flex-col gap-3">
++                <FormControl v-model="form.title" label="Tiêu đề" :disabled="!d.can_edit" />
++                <FormControl v-model="form.caption" type="textarea" :rows="10" label="Caption" :disabled="!d.can_edit" />
++                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
++                  <FormControl v-model="pillarChoice" type="select" label="Trụ cột" :options="pillarOptions" :disabled="!d.can_edit" />
+                   <FormControl
+-                    v-if="s.choices.length"
++                    v-model="funnelChoice"
+                     type="select"
+-                    :options="s.choices"
+-                    placeholder="Chọn tệp đã đính kèm…"
+-                    :modelValue="''"
+-                    :disabled="busy === s.key"
+-                    @update:modelValue="(v) => v && setFile(s.key, v)"
++                    label="Giai đoạn phễu"
++                    :options="funnelOptions"
++                    :disabled="!d.can_edit"
+                   />
+                 </div>
++                <p v-if="d.can_edit" class="text-p-sm text-ink-gray-5">
++                  Sửa tiêu đề / caption / ảnh / video / PDF sau khi chấm sẽ phải chấm lại.
++                </p>
+               </div>
+-            </div>
+-          </section>
++            </section>
+ 
+-          <!-- Nền tảng -->
+-          <section class="rounded-lg border border-outline-gray-2 p-4">
+-            <div class="mb-3 flex items-center justify-between">
+-              <h3 class="text-base font-medium text-ink-gray-8">Nền tảng đăng</h3>
+-              <Button v-if="d.can_edit" size="sm" label="Thêm nền tảng" icon-left="plus" @click="openTarget()" />
+-            </div>
+-            <div class="flex flex-col divide-y divide-outline-gray-1">
+-              <div v-if="!d.targets.length" class="py-2 text-p-base text-ink-gray-5">Chưa chọn nền tảng.</div>
+-              <div v-for="t in d.targets" :key="t.name" class="flex flex-col gap-1 py-2">
+-                <div class="flex flex-wrap items-center gap-2">
+-                  <span class="font-medium">{{ t.platform }}</span>
+-                  <span class="text-p-sm text-ink-gray-5">{{ formatLabel(t) }} · {{ channelName(t.channel_account) }}</span>
+-                  <span class="text-p-sm">{{ fmtDateTime(t.scheduled_at) }}</span>
+-                  <Badge class="ml-auto" :label="t.status" :theme="TARGET_THEME[t.status] || 'gray'" />
+-                  <Button
+-                    v-if="d.can_edit && t.status === 'Chờ duyệt'"
+-                    size="sm"
+-                    variant="ghost"
+-                    icon="edit-2"
+-                    @click="openTarget(t)"
+-                  />
++            <!-- Ảnh -->
++            <section class="omni-card p-4 sm:p-5">
++              <div class="mb-3 flex flex-wrap items-start justify-between gap-2">
++                <div class="min-w-0">
++                  <h3 class="text-base font-semibold text-ink-gray-9">
++                    Ảnh <span class="font-normal text-ink-gray-5">({{ images.length }})</span>
++                  </h3>
++                  <p class="mt-0.5 text-p-sm text-ink-gray-5">Ảnh đầu tiên là ảnh bìa (bắt buộc với Zalo OA và Facebook một ảnh).</p>
+                 </div>
+-                <div v-if="needsFile(t)" class="text-p-sm text-ink-red-3">
+-                  Chưa có {{ FILE_SLOTS[NEED_FILE[t.post_format]].label }}: thêm ở mục "Video và tài liệu PDF" trước khi duyệt.
+-                </div>
+-                <div v-if="t.permalink" class="text-p-sm">
+-                  <a :href="t.permalink" target="_blank" rel="noopener" class="text-ink-blue-3 underline">Xem bài đã đăng</a>
+-                  <span class="text-ink-gray-5"> · {{ fmtDateTime(t.published_at) }}</span>
++                <div v-if="d.can_edit" class="flex flex-wrap items-center gap-2">
++                  <Tooltip text="Chưa hỗ trợ: AI chỉ gợi ý mô tả ảnh, thiết kế ảnh do người làm.">
++                    <Button label="Tạo ảnh bằng AI" icon-left="image" disabled />
++                  </Tooltip>
++                  <FileUploader fileTypes="image/*" @success="addImage">
++                    <template #default="{ openFileSelector, uploading }">
++                      <Button :label="uploading ? 'Đang tải…' : 'Tải ảnh lên'" icon-left="upload" @click="openFileSelector" />
++                    </template>
++                  </FileUploader>
+                 </div>
+-                <div v-if="t.last_error" class="text-p-sm text-ink-red-3">
+-                  {{ t.last_error }}
+-                  <span v-if="t.next_retry_at" class="text-ink-gray-5"> · thử lại lúc {{ fmtDateTime(t.next_retry_at) }}</span>
++              </div>
++              <div v-if="images.length" class="grid grid-cols-[repeat(auto-fill,minmax(120px,1fr))] gap-3">
++                <div
++                  v-for="(img, i) in images"
++                  :key="img.url + i"
++                  class="relative aspect-square overflow-hidden rounded-lg border border-outline-gray-1 bg-surface-gray-1"
++                >
++                  <img :src="img.url" class="h-full w-full object-cover" />
++                  <span class="absolute left-1.5 top-1.5 rounded bg-surface-white px-1.5 py-0.5 text-xs font-medium text-ink-gray-8">
++                    {{ img.field === 'media' ? 'Ảnh bìa' : img.label }}
++                  </span>
++                  <Tooltip v-if="d.can_edit" text="Gỡ ảnh khỏi bài">
++                    <Button class="absolute right-1.5 top-1.5" size="sm" icon="x" :loading="busy === 'media'" @click="removeImage(img)" />
++                  </Tooltip>
+                 </div>
+               </div>
+-            </div>
+-          </section>
+-
+-          <!-- Link & UTM -->
+-          <section class="rounded-lg border border-outline-gray-2 p-4">
+-            <h3 class="mb-3 text-base font-medium text-ink-gray-8">Link và UTM</h3>
+-            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+-              <FormControl
+-                v-model="form.landing_page"
+-                label="Trang đích của bài"
+-                :placeholder="d.campaign?.landing_page || 'Theo chiến dịch'"
+-                :disabled="!d.can_edit"
+-              />
+-              <FormControl v-model="form.utm_content" label="utm_content (mã bài)" :disabled="!d.can_edit" />
+-            </div>
+-            <div class="mt-2 text-p-sm text-ink-gray-5">
+-              utm_campaign: <b>{{ d.campaign?.utm_campaign || '—' }}</b>. Link theo từng nền tảng được tạo khi duyệt.
+-            </div>
+-            <div v-for="t in d.targets.filter((x) => x.tracking_url)" :key="t.name" class="mt-1 break-all text-p-sm">
+-              {{ t.platform }}: <span class="text-ink-gray-7">{{ t.tracking_url }}</span>
+-            </div>
+-          </section>
+-        </div>
++              <div
++                v-else
++                class="flex items-center justify-center gap-2 rounded-lg border border-dashed border-outline-gray-2 py-8 text-p-base text-ink-gray-5"
++              >
++                <FeatherIcon name="image" class="h-4 w-4" />
++                Chưa có ảnh.
++              </div>
++            </section>
+ 
+-        <div class="flex flex-col gap-4">
+-          <!-- Xem trước -->
+-          <section class="rounded-lg border border-outline-gray-2 p-4">
+-            <h3 class="mb-3 text-base font-medium text-ink-gray-8">Xem trước</h3>
+-            <div class="rounded-lg border border-outline-gray-2 bg-surface-white">
+-              <div class="flex items-center gap-2 p-3">
+-                <div class="h-8 w-8 rounded-full bg-surface-gray-3" />
+-                <div>
+-                  <div class="text-p-sm font-medium">{{ previewChannel }}</div>
+-                  <div class="text-xs text-ink-gray-5">{{ fmtDateTime(d.targets[0]?.scheduled_at) }}</div>
++            <!-- Video và tài liệu PDF đăng kèm (ADR 0035) -->
++            <section v-if="fileSlotsOn" class="omni-card p-4 sm:p-5">
++              <h3 class="text-base font-semibold text-ink-gray-9">Video và tài liệu PDF</h3>
++              <p class="mb-3 mt-0.5 text-p-sm text-ink-gray-5">
++                Cho định dạng video (Facebook: MP4, MOV; Zalo OA: chỉ MP4, tối đa 50 MB) hoặc có link tới PDF. Tệp tải lên
++                ở chế độ công khai: ai có link đều mở được.
++              </p>
++              <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
++                <div v-for="s in slots" :key="s.key" class="flex min-w-0 flex-col gap-2 rounded-lg border border-outline-gray-1 p-3">
++                  <div class="flex items-center gap-2 text-p-sm font-medium text-ink-gray-8">
++                    <FeatherIcon :name="s.key === 'video' ? 'film' : 'file-text'" class="h-4 w-4 text-ink-gray-5" />
++                    {{ s.title }}
++                  </div>
++                  <template v-if="s.url">
++                    <video
++                      v-if="s.key === 'video'"
++                      :src="s.url"
++                      controls
++                      preload="metadata"
++                      class="max-h-56 w-full rounded border border-outline-gray-2 bg-black"
++                    />
++                    <div class="flex min-w-0 items-center gap-1 text-p-sm">
++                      <a :href="s.url" target="_blank" rel="noopener noreferrer" class="truncate text-ink-blue-3 underline">
++                        {{ s.name }}
++                      </a>
++                      <Tooltip v-if="d.can_edit" text="Gỡ khỏi bài (tệp vẫn còn trong CRM)">
++                        <Button size="sm" variant="ghost" icon="x" :loading="busy === s.key" @click="setFile(s.key, null)" />
++                      </Tooltip>
++                    </div>
++                  </template>
++                  <div v-else-if="s.raw" class="break-all text-p-sm text-ink-red-3">
++                    Địa chỉ tệp không hợp lệ: {{ s.raw }}
++                    <Button v-if="d.can_edit" size="sm" variant="ghost" icon="x" :loading="busy === s.key" @click="setFile(s.key, null)" />
++                  </div>
++                  <div v-else class="text-p-base text-ink-gray-5">Chưa có {{ s.label }}.</div>
++                  <div v-if="d.can_edit" class="flex flex-wrap items-center gap-2">
++                    <FileUploader
++                      :fileTypes="s.accept"
++                      :uploadArgs="uploadArgs(s.key)"
++                      :validateFile="(f) => checkFile(s.key, f)"
++                      @success="(f) => setFile(s.key, f.file_url)"
++                    >
++                      <template #default="{ openFileSelector, uploading, progress, error }">
++                        <Button
++                          :label="uploading ? `Đang tải ${progress}%` : s.url ? 'Thay tệp' : `Tải ${s.label} lên`"
++                          icon-left="upload"
++                          :disabled="uploading || busy === s.key"
++                          @click="openFileSelector"
++                        />
++                        <div v-if="error" class="mt-1 text-p-sm text-ink-red-3">{{ error }}</div>
++                      </template>
++                    </FileUploader>
++                    <FormControl
++                      v-if="s.choices.length"
++                      type="select"
++                      :options="s.choices"
++                      placeholder="Chọn tệp đã đính kèm…"
++                      :modelValue="''"
++                      :disabled="busy === s.key"
++                      @update:modelValue="(v) => v && setFile(s.key, v)"
++                    />
++                  </div>
+                 </div>
+               </div>
+-              <div class="whitespace-pre-wrap px-3 pb-3 text-p-sm text-ink-gray-8">{{ form.caption || '(chưa có caption)' }}</div>
+-              <div v-if="previewLink" class="break-all px-3 pb-3 text-p-sm text-ink-blue-3">{{ previewLink }}</div>
+-              <video
+-                v-if="pKind === 'video' && fileUrl('video')"
+-                :src="fileUrl('video')"
+-                controls
+-                preload="metadata"
+-                class="max-h-72 w-full bg-black"
+-              />
+-              <a
+-                v-else-if="pKind === 'pdf' && fileUrl('document')"
+-                :href="fileUrl('document')"
+-                target="_blank"
+-                rel="noopener noreferrer"
+-                class="flex items-center gap-2 border-t border-outline-gray-2 bg-surface-gray-1 px-3 py-3 text-p-sm text-ink-gray-8"
+-              >
+-                <FeatherIcon name="file-text" class="h-4 w-4 shrink-0 text-ink-gray-6" />
+-                <span class="truncate">{{ slots.find((s) => s.key === 'document')?.name }}</span>
+-              </a>
+-              <img v-else-if="pKind === 'image' && images[0]" :src="images[0].url" class="max-h-72 w-full object-cover" />
+-              <div v-else-if="pKind !== 'image'" class="border-t border-outline-gray-2 px-3 py-3 text-p-sm text-ink-gray-5">
+-                (chưa có {{ pKind === 'video' ? 'video' : 'tài liệu PDF' }})
++            </section>
++
++            <!-- Link & UTM -->
++            <section class="omni-card p-4 sm:p-5">
++              <h3 class="mb-3 text-base font-semibold text-ink-gray-9">Link và UTM</h3>
++              <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
++                <FormControl
++                  v-model="form.landing_page"
++                  label="Trang đích của bài"
++                  :placeholder="d.campaign?.landing_page || 'Theo chiến dịch'"
++                  :disabled="!d.can_edit"
++                />
++                <FormControl v-model="form.utm_content" label="utm_content (mã bài)" :disabled="!d.can_edit" />
+               </div>
+-            </div>
+-          </section>
++              <div class="mt-3 text-p-sm text-ink-gray-5">
++                utm_campaign: <b class="break-all text-ink-gray-8">{{ d.campaign?.utm_campaign || '—' }}</b>. Link theo từng nền tảng được tạo khi duyệt.
++              </div>
++              <div v-for="t in d.targets.filter((x) => x.tracking_url)" :key="t.name" class="mt-1 break-all text-p-sm">
++                {{ t.platform }}: <span class="text-ink-gray-7">{{ t.tracking_url }}</span>
++              </div>
++            </section>
++          </div>
+ 
+-          <!-- Nhật ký -->
+-          <section class="rounded-lg border border-outline-gray-2 p-4">
+-            <h3 class="mb-3 text-base font-medium text-ink-gray-8">Nhật ký đăng</h3>
+-            <div v-if="!d.logs.length" class="text-p-base text-ink-gray-5">Chưa có lần đăng nào.</div>
+-            <div v-for="l in d.logs" :key="l.name" class="border-b border-outline-gray-1 py-1.5 text-p-sm last:border-0">
+-              <div class="flex items-center gap-2">
+-                <span>{{ platformOf(l.target) }} · lần {{ l.attempt_no }}</span>
+-                <span class="ml-auto font-medium" :class="l.outcome === 'Thành công' ? 'text-ink-green-3' : 'text-ink-red-3'">
+-                  {{ l.outcome }}
+-                </span>
++          <div class="flex min-w-0 flex-col gap-4">
++            <!-- Nền tảng đăng -->
++            <section class="omni-card p-4 sm:p-5">
++              <div class="mb-1 flex items-center justify-between gap-2">
++                <h3 class="text-base font-semibold text-ink-gray-9">Nền tảng đăng</h3>
++                <Button v-if="d.can_edit" size="sm" label="Thêm nền tảng" icon-left="plus" @click="openTarget()" />
+               </div>
+-              <div class="text-xs text-ink-gray-5">
+-                {{ fmtDateTime(l.started_at) }}<span v-if="l.http_status"> · HTTP {{ l.http_status }}</span>
++              <div class="flex flex-col divide-y divide-outline-gray-1">
++                <div v-if="!d.targets.length" class="py-3 text-p-base text-ink-gray-5">Chưa chọn nền tảng.</div>
++                <div v-for="t in d.targets" :key="t.name" class="flex flex-col gap-1 py-3">
++                  <div class="flex items-center gap-2">
++                    <span class="font-medium text-ink-gray-9">{{ t.platform }}</span>
++                    <Badge class="ml-auto" :label="t.status" :theme="TARGET_THEME[t.status] || 'gray'" />
++                    <Tooltip v-if="d.can_edit && t.status === 'Chờ duyệt'" text="Sửa nền tảng">
++                      <Button size="sm" variant="ghost" icon="edit-2" @click="openTarget(t)" />
++                    </Tooltip>
++                  </div>
++                  <div class="text-p-sm text-ink-gray-6">{{ formatLabel(t) }} · {{ channelName(t.channel_account) }}</div>
++                  <div class="inline-flex items-center gap-1.5 text-p-sm text-ink-gray-8">
++                    <FeatherIcon name="clock" class="h-3.5 w-3.5 text-ink-gray-5" />
++                    {{ fmtDateTime(t.scheduled_at) }}
++                  </div>
++                  <div v-if="needsFile(t)" class="text-p-sm text-ink-red-3">
++                    Chưa có {{ FILE_SLOTS[NEED_FILE[t.post_format]].label }}: thêm ở mục "Video và tài liệu PDF" trước khi duyệt.
++                  </div>
++                  <div v-if="t.permalink" class="text-p-sm">
++                    <a :href="t.permalink" target="_blank" rel="noopener" class="text-ink-blue-3 underline">Xem bài đã đăng</a>
++                    <span class="text-ink-gray-5"> · {{ fmtDateTime(t.published_at) }}</span>
++                  </div>
++                  <div v-if="t.last_error" class="text-p-sm text-ink-red-3">
++                    {{ t.last_error }}
++                    <span v-if="t.next_retry_at" class="text-ink-gray-5"> · thử lại lúc {{ fmtDateTime(t.next_retry_at) }}</span>
++                  </div>
++                </div>
+               </div>
+-              <div v-if="l.message" class="text-xs text-ink-gray-7">{{ l.message }}</div>
+-            </div>
+-          </section>
++            </section>
++
++            <!-- Xem trước -->
++            <section class="omni-card p-4 sm:p-5">
++              <h3 class="mb-3 text-base font-semibold text-ink-gray-9">Xem trước</h3>
++              <div class="overflow-hidden rounded-lg border border-outline-gray-1 bg-surface-white">
++                <div class="flex items-center gap-2.5 p-3">
++                  <Avatar :label="previewChannel" size="lg" />
++                  <div class="min-w-0">
++                    <div class="truncate text-p-sm font-semibold text-ink-gray-9">{{ previewChannel }}</div>
++                    <div class="text-xs text-ink-gray-5">{{ fmtDateTime(d.targets[0]?.scheduled_at) }}</div>
++                  </div>
++                </div>
++                <div class="whitespace-pre-wrap px-3 pb-3 text-p-sm text-ink-gray-8">{{ form.caption || '(chưa có caption)' }}</div>
++                <div v-if="previewLink" class="break-all px-3 pb-3 text-p-sm text-ink-blue-3">{{ previewLink }}</div>
++                <video
++                  v-if="pKind === 'video' && fileUrl('video')"
++                  :src="fileUrl('video')"
++                  controls
++                  preload="metadata"
++                  class="max-h-72 w-full bg-black"
++                />
++                <a
++                  v-else-if="pKind === 'pdf' && fileUrl('document')"
++                  :href="fileUrl('document')"
++                  target="_blank"
++                  rel="noopener noreferrer"
++                  class="flex items-center gap-2 border-t border-outline-gray-2 bg-surface-gray-1 px-3 py-3 text-p-sm text-ink-gray-8"
++                >
++                  <FeatherIcon name="file-text" class="h-4 w-4 shrink-0 text-ink-gray-6" />
++                  <span class="truncate">{{ slots.find((s) => s.key === 'document')?.name }}</span>
++                </a>
++                <img v-else-if="pKind === 'image' && images[0]" :src="images[0].url" class="max-h-72 w-full object-cover" />
++                <div v-else-if="pKind !== 'image'" class="border-t border-outline-gray-2 px-3 py-3 text-p-sm text-ink-gray-5">
++                  (chưa có {{ pKind === 'video' ? 'video' : 'tài liệu PDF' }})
++                </div>
++              </div>
++            </section>
++
++            <!-- Nhật ký -->
++            <section class="omni-card p-4 sm:p-5">
++              <h3 class="mb-3 text-base font-semibold text-ink-gray-9">Nhật ký đăng</h3>
++              <div v-if="!d.logs.length" class="text-p-base text-ink-gray-5">Chưa có lần đăng nào.</div>
++              <ol v-else class="flex flex-col gap-3">
++                <li v-for="l in d.logs" :key="l.name" class="flex gap-2.5 text-p-sm">
++                  <span
++                    class="mt-1.5 h-2 w-2 shrink-0 rounded-full"
++                    :style="{ backgroundColor: l.outcome === 'Thành công' ? 'var(--ink-green-3)' : 'var(--ink-red-3)' }"
++                  />
++                  <div class="min-w-0 flex-1">
++                    <div class="flex items-center gap-2">
++                      <span class="text-ink-gray-8">{{ platformOf(l.target) }} · lần {{ l.attempt_no }}</span>
++                      <span class="ml-auto font-medium" :class="l.outcome === 'Thành công' ? 'text-ink-green-3' : 'text-ink-red-3'">
++                        {{ l.outcome }}
++                      </span>
++                    </div>
++                    <div class="text-xs text-ink-gray-5">
++                      {{ fmtDateTime(l.started_at) }}<span v-if="l.http_status"> · HTTP {{ l.http_status }}</span>
++                    </div>
++                    <div v-if="l.message" class="text-xs text-ink-gray-7">{{ l.message }}</div>
++                  </div>
++                </li>
++              </ol>
++            </section>
++          </div>
+         </div>
+       </div>
++
++      <!-- Thanh lưu: chỉ hiện khi có chữ đã sửa ở Nội dung hoặc Link và UTM -->
++      <div
++        v-if="d.can_edit && dirty"
++        class="sticky bottom-0 z-10 flex items-center gap-3 border-t border-outline-gray-2 bg-surface-white px-3 py-2.5 sm:px-5"
++      >
++        <FeatherIcon name="edit-3" class="h-4 w-4 shrink-0 text-ink-amber-3" />
++        <span class="min-w-0 text-p-sm text-ink-gray-7">Có thay đổi chưa lưu ở Nội dung hoặc Link và UTM.</span>
++        <Button class="ml-auto shrink-0" label="Lưu nội dung" variant="solid" :loading="busy === 'save'" @click="save" />
++      </div>
+     </div>
+ 
+     <Dialog v-model="showTarget" :options="{ title: tdraft.name ? 'Sửa nền tảng' : 'Thêm nền tảng' }">
+@@ -311,10 +416,10 @@
              label="Định dạng"
              :options="formatOptions(FORMATS[tdraft.platform], item)"
            />
@@ -922,15 +1906,26 @@ index 4947fda..ef66662 100644
            <FormControl v-model="tdraft.when" type="datetime-local" label="Giờ đăng" />
          </div>
        </template>
-@@ -344,6 +344,7 @@ import {
+@@ -327,7 +432,8 @@
+ 
+ <script setup>
+ import LayoutHeader from '@/components/LayoutHeader.vue'
+-import { Badge, Dialog, FeatherIcon, FormControl, FileUploader, Tooltip, createResource, call, toast } from 'frappe-ui'
++import { Avatar, Badge, Dialog, FeatherIcon, FormControl, FileUploader, Tooltip, createResource, call, toast } from 'frappe-ui'
++import LucideMegaphone from '~icons/lucide/megaphone'
+ import { ref, reactive, computed, watch, onBeforeUnmount } from 'vue'
+ import { globalStore } from '@/stores/global'
+ import {
+@@ -344,6 +450,8 @@ import {
    errorText,
    callShowMessages,
  } from '@/composables/marketing'
 +import { choicesWithEmpty, emptyChoiceModel } from '@/utils/marketingSelect'
++import { postSteps, scoreMeter } from '@/utils/marketingView'
  import {
    FILE_SLOTS,
    NEED_FILE,
-@@ -372,6 +373,9 @@ const FIELDS = ['title', 'caption', 'pillar', 'funnel_stage', 'landing_page', 'u
+@@ -372,8 +480,23 @@ const FIELDS = ['title', 'caption', 'pillar', 'funnel_stage', 'landing_page', 'u
  const form = reactive({})
  watch(item, (v) => v && FIELDS.forEach((f) => (form[f] = v[f] || '')), { immediate: true })
  const dirty = computed(() => item.value && FIELDS.some((f) => (form[f] || '') !== (item.value[f] || '')))
@@ -939,8 +1934,22 @@ index 4947fda..ef66662 100644
 +const funnelOptions = choicesWithEmpty('—', FUNNEL)
  
  const canScore = computed(() => d.value?.can_edit && (form.caption || '').trim())
++// Thẻ nhận diện: các bước duyệt, thước điểm (utils/marketingView.js); số ký tự caption đang soạn
++const steps = computed(() => postSteps(item.value?.status))
++const STEP_TEXT = {
++  done: 'text-ink-gray-7',
++  current: 'font-semibold text-ink-gray-9',
++  todo: 'text-ink-gray-5',
++  error: 'font-semibold text-ink-red-3',
++  warn: 'font-semibold text-ink-amber-3',
++  cancel: 'font-semibold text-ink-gray-6',
++}
++const meter = computed(() => scoreMeter(item.value?.quality_score, d.value?.threshold))
++const captionLength = computed(() => (form.caption || '').length.toLocaleString('vi-VN'))
  const canApprove = computed(
-@@ -576,7 +580,7 @@ const pillars = createResource({
+   () =>
+     item.value &&
+@@ -576,7 +699,7 @@ const pillars = createResource({
    params: { doctype: 'Omni Content Pillar', filters: { is_active: 1 }, fields: ['name'], limit_page_length: 0 },
    auto: true,
  })
@@ -1055,6 +2064,184 @@ index 0000000..41ad46c
 +      if (o) o[key] = v === EMPTY_CHOICE ? '' : v
 +    },
 +  })
++}
+diff --git a/frontend/src/utils/marketingView.js b/frontend/src/utils/marketingView.js
+new file mode 100644
+index 0000000..f8dac84
+--- /dev/null
++++ b/frontend/src/utils/marketingView.js
+@@ -0,0 +1,114 @@
++// Hàm thuần cho trang Chiến dịch (danh sách) và trang Bài đăng: chỉ tính trên dữ liệu API đã trả, không gọi gì thêm.
++
++// Ngày 'YYYY-MM-DD' (hoặc 'YYYY-MM-DD hh:mm:ss') thành 'DD/MM/YYYY'; thiếu thì '—'.
++export function fmtDate(value) {
++  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value || ''))
++  return m ? `${m[3]}/${m[2]}/${m[1]}` : '—'
++}
++
++// Bỏ dấu tiếng Việt và chữ hoa để tìm "chien dich" ra "Chiến dịch".
++export function foldText(value) {
++  return String(value || '')
++    .normalize('NFD')
++    .replace(/[̀-ͯ]/g, '')
++    .replace(/đ/g, 'd')
++    .replace(/Đ/g, 'D')
++    .toLowerCase()
++    .trim()
++}
++
++// Chiến dịch khớp ô tìm (tên hoặc mã UTM) và trạng thái đang lọc ('' là tất cả).
++export function matchCampaign(c, query = '', status = '') {
++  if (status && c.status !== status) return false
++  const q = foldText(query)
++  if (!q) return true
++  return (
++    foldText(c.campaign_name).includes(q) ||
++    foldText(c.utm_campaign).includes(q)
++  )
++}
++
++// Đếm chiến dịch theo trạng thái cho nút lọc: { '': tổng, 'Đang chạy': 1, ... }.
++export function countByStatus(list = []) {
++  const out = { '': list.length }
++  for (const c of list) if (c.status) out[c.status] = (out[c.status] || 0) + 1
++  return out
++}
++
++// Thứ tự và màu của các nhóm bài trong một chiến dịch (khớp màu Badge trạng thái bài: ITEM_THEME).
++export const POST_MIX = [
++  {
++    key: 'draft',
++    label: 'nháp',
++    color: 'var(--ink-gray-4)',
++    text: 'text-ink-gray-6',
++  },
++  {
++    key: 'review',
++    label: 'chờ duyệt',
++    color: 'var(--ink-amber-3)',
++    text: 'text-ink-amber-3',
++  },
++  {
++    key: 'scheduled',
++    label: 'đã lên lịch',
++    color: 'var(--ink-blue-3)',
++    text: 'text-ink-blue-3',
++  },
++  {
++    key: 'published',
++    label: 'đã đăng',
++    color: 'var(--ink-green-3)',
++    text: 'text-ink-green-3',
++  },
++  {
++    key: 'failed',
++    label: 'lỗi',
++    color: 'var(--ink-red-3)',
++    text: 'text-ink-red-3',
++  },
++]
++
++// Các đoạn của thanh phân bổ bài (chỉ nhóm có bài). Bài thuộc trạng thái khác (Đã hủy...) không vẽ, nên tổng phần trăm có
++// thể dưới 100: phần còn lại là nền của thanh.
++export function postMix(c = {}) {
++  const total = Number(c.posts) || 0
++  if (!total) return []
++  return POST_MIX.map((m) => ({ ...m, count: Number(c[m.key]) || 0 }))
++    .filter((m) => m.count > 0)
++    .map((m) => ({ ...m, pct: Math.round((m.count / total) * 1000) / 10 }))
++}
++
++// Các bước duyệt của bài: Nháp → Chờ duyệt → Đã lên lịch → Đã đăng. Trạng thái giữa chừng và kết cục khác được đặt vào
++// bước tương ứng: Đang xử lý là đang ở bước đăng; Thất bại, Đăng một phần, Đã hủy là bước cuối có trạng thái lỗi/cảnh báo.
++export const POST_STEPS = ['Nháp', 'Chờ duyệt', 'Đã lên lịch', 'Đã đăng']
++const STEP_OF = {
++  Nháp: [0, 'current'],
++  'Chờ duyệt': [1, 'current'],
++  'Đã lên lịch': [2, 'current'],
++  'Đang xử lý': [3, 'current'],
++  'Đã đăng': [3, 'done'],
++  'Đăng một phần': [3, 'warn'],
++  'Thất bại': [3, 'error'],
++  'Đã hủy': [3, 'cancel'],
++}
++export function postSteps(status) {
++  const [at, state] = STEP_OF[status] || [0, 'current']
++  return POST_STEPS.map((label, i) => {
++    if (i < at) return { label, state: 'done' }
++    if (i > at) return { label, state: 'todo' }
++    // bước hiện tại mang nhãn của trạng thái thật khi khác tên bước (Đang xử lý, Thất bại...)
++    return {
++      label: status && status !== label && STEP_OF[status] ? status : label,
++      state,
++    }
++  })
++}
++
++// Thước điểm chất lượng: phần trăm điểm, vị trí vạch ngưỡng, đạt hay chưa. Chưa chấm thì null.
++export function scoreMeter(score, threshold) {
++  const s = Number(score) || 0
++  if (!s) return null
++  const t = Math.min(100, Math.max(0, Number(threshold) || 0))
++  return { pct: Math.min(100, Math.max(0, s)), threshold: t, pass: s >= t }
++}
+diff --git a/frontend/src/utils/omniTabs.js b/frontend/src/utils/omniTabs.js
+new file mode 100644
+index 0000000..5660c04
+--- /dev/null
++++ b/frontend/src/utils/omniTabs.js
+@@ -0,0 +1,52 @@
++// Thanh tab của trang chi tiết (Lead, Deal, cả bản điện thoại) cuộn ngang khi nhiều tab. Tab đang chọn được giữ qua địa
++// chỉ (#zalo) và localStorage (useActiveTabManager của crm), nhưng Tabs của frappe-ui không cuộn tới nó: mở lại trang, thanh
++// tab về đầu, tab ở cuối (Zalo, Messenger, Bình luận FB, Trợ lý) nằm ngoài tầm nhìn như thể đã về tab đầu.
++import { nextTick, watch } from 'vue'
++
++// Khoảng chừa hai bên tab khi cuộn tới, để thấy một phần tab kế bên (biết còn tab để cuộn).
++export const TAB_PAD = 24
++
++// Vị trí cuộn ngang để thấy trọn tab [tabLeft, tabLeft + tabWidth] trong khung rộng viewWidth đang cuộn ở scrollLeft.
++// Tab đã thấy trọn thì giữ nguyên vị trí (không giật thanh tab khi bấm tab đang hiện).
++export function scrollLeftToShow({
++  tabLeft,
++  tabWidth,
++  scrollLeft,
++  viewWidth,
++  pad = TAB_PAD,
++}) {
++  if (tabLeft - pad < scrollLeft) return Math.max(0, tabLeft - pad)
++  if (tabLeft + tabWidth + pad > scrollLeft + viewWidth)
++    return tabLeft + tabWidth + pad - viewWidth
++  return scrollLeft
++}
++
++// Cuộn thanh tab (role=tablist, cuộn ngang) trong `root` để tab đang chọn (data-state=active của reka-ui) hiện trọn.
++export function showActiveTab(root) {
++  const list = root?.querySelector?.("[role='tablist']")
++  const tab = list?.querySelector("[role='tab'][data-state='active']")
++  if (!tab || list.scrollWidth <= list.clientWidth) return
++  // tablist của frappe-ui là `relative`, nên offsetLeft của tab tính từ mép trong của nó, cùng hệ với scrollLeft.
++  const left = scrollLeftToShow({
++    tabLeft: tab.offsetLeft,
++    tabWidth: tab.offsetWidth,
++    scrollLeft: list.scrollLeft,
++    viewWidth: list.clientWidth,
++  })
++  if (left !== list.scrollLeft) list.scrollLeft = left
++}
++
++// Giữ tab đang chọn trong tầm nhìn: khi Tabs vừa dựng, khi đổi tab, khi danh sách tab đổi (tab omni hiện sau khi công tắc
++// tải xong). `tabsRef` là ref của component Tabs (hoặc phần tử gốc).
++export function useActiveTabInView(tabsRef, tabIndex, tabs) {
++  watch(
++    [tabsRef, tabIndex, () => tabs.value?.length],
++    () =>
++      nextTick(() =>
++        requestAnimationFrame(() =>
++          showActiveTab(tabsRef.value?.$el ?? tabsRef.value),
++        ),
++      ),
++    { flush: 'post', immediate: true },
++  )
 +}
 diff --git a/frontend/tests/unit/marketingSelect.test.js b/frontend/tests/unit/marketingSelect.test.js
 new file mode 100644
@@ -1207,6 +2394,344 @@ index 0000000..b38b2c4
 +      'src/pages/marketing/MarketingCampaign.vue',
 +    ]) {
 +      expect(read(f), f).toMatch(/label="Kênh" placeholder="Chọn kênh"/)
++    }
++  })
++})
+diff --git a/frontend/tests/unit/marketingView.test.js b/frontend/tests/unit/marketingView.test.js
+new file mode 100644
+index 0000000..0da79ab
+--- /dev/null
++++ b/frontend/tests/unit/marketingView.test.js
+@@ -0,0 +1,224 @@
++import { describe, expect, it } from 'vitest'
++import fs from 'fs'
++import path from 'path'
++import {
++  POST_MIX,
++  POST_STEPS,
++  countByStatus,
++  fmtDate,
++  foldText,
++  matchCampaign,
++  postMix,
++  postSteps,
++  scoreMeter,
++} from '../../src/utils/marketingView.js'
++
++const root = path.resolve(__dirname, '../..')
++const read = (f) => fs.readFileSync(path.join(root, f), 'utf8')
++
++describe('marketingView: trang Chiến dịch', () => {
++  const list = [
++    {
++      name: 'a',
++      campaign_name: 'Ra mắt dịch vụ vận hành SPD',
++      utm_campaign: 'ra-mat-spd',
++      status: 'Đang chạy',
++    },
++    {
++      name: 'b',
++      campaign_name: 'Đấu thầu Quý 1',
++      utm_campaign: 'dau-thau-q1',
++      status: 'Nháp',
++    },
++    {
++      name: 'c',
++      campaign_name: 'Tri ân khách hàng',
++      utm_campaign: null,
++      status: 'Đang chạy',
++    },
++  ]
++
++  it('ngày dạng DD/MM/YYYY, thiếu thì —', () => {
++    expect(fmtDate('2026-12-01')).toBe('01/12/2026')
++    expect(fmtDate('2026-12-07 15:20:11.123456')).toBe('07/12/2026')
++    expect(fmtDate(null)).toBe('—')
++    expect(fmtDate('')).toBe('—')
++  })
++
++  it('tìm không phân biệt dấu, chữ hoa; theo tên hoặc mã UTM', () => {
++    expect(foldText('  Đấu THẦU  ')).toBe('dau thau')
++    expect(
++      list.filter((c) => matchCampaign(c, 'dau thau')).map((c) => c.name),
++    ).toEqual(['b'])
++    expect(
++      list.filter((c) => matchCampaign(c, 'van hanh')).map((c) => c.name),
++    ).toEqual(['a'])
++    expect(
++      list.filter((c) => matchCampaign(c, 'q1')).map((c) => c.name),
++    ).toEqual(['b'])
++    expect(list.filter((c) => matchCampaign(c, '')).length).toBe(3)
++  })
++
++  it('lọc trạng thái như tham số status của list_campaigns (bằng đúng trạng thái), kết hợp với ô tìm', () => {
++    expect(
++      list.filter((c) => matchCampaign(c, '', 'Đang chạy')).map((c) => c.name),
++    ).toEqual(['a', 'c'])
++    expect(
++      list
++        .filter((c) => matchCampaign(c, 'tri an', 'Đang chạy'))
++        .map((c) => c.name),
++    ).toEqual(['c'])
++    expect(list.filter((c) => matchCampaign(c, 'tri an', 'Nháp'))).toEqual([])
++  })
++
++  it('đếm theo trạng thái cho nút lọc; "" là tổng', () => {
++    expect(countByStatus(list)).toEqual({ '': 3, 'Đang chạy': 2, Nháp: 1 })
++    expect(countByStatus([])).toEqual({ '': 0 })
++  })
++
++  it('thanh phân bổ bài: chỉ nhóm có bài, phần trăm trên tổng bài, đúng thứ tự', () => {
++    const mix = postMix({
++      posts: 8,
++      draft: 3,
++      review: 1,
++      scheduled: 0,
++      published: 4,
++      failed: null,
++    })
++    expect(mix.map((m) => [m.key, m.count, m.pct])).toEqual([
++      ['draft', 3, 37.5],
++      ['review', 1, 12.5],
++      ['published', 4, 50],
++    ])
++    expect(postMix({ posts: 0 })).toEqual([])
++    // bài Đã hủy không vẽ: tổng phần trăm dưới 100
++    expect(postMix({ posts: 4, draft: 1 }).reduce((a, m) => a + m.pct, 0)).toBe(
++      25,
++    )
++  })
++
++  it('nhóm bài khớp đúng các cột đếm của list_campaigns (views.campaigns)', () => {
++    expect(POST_MIX.map((m) => m.key)).toEqual([
++      'draft',
++      'review',
++      'scheduled',
++      'published',
++      'failed',
++    ])
++  })
++
++  it('trang danh sách lấy mọi chiến dịch một lần, giữ tiêu đề đầu trang và nút tạo bằng AI', () => {
++    const src = read('src/pages/marketing/MarketingCampaigns.vue')
++    expect(src).toContain(
++      "createResource({ url: API + 'list_campaigns', auto: true })",
++    )
++    expect(src).toContain('label="Tạo chiến dịch bằng AI"')
++    expect(src).toContain(
++      '<PlannerChat v-model="showChat" @created="campaigns.reload()" />',
++    )
++    expect(src).toContain(
++      "name: 'Marketing Campaign', params: { name: c.name }",
++    )
++  })
++})
++
++describe('marketingView: trang Bài đăng', () => {
++  it('các bước duyệt theo trạng thái bài', () => {
++    expect(POST_STEPS).toEqual(['Nháp', 'Chờ duyệt', 'Đã lên lịch', 'Đã đăng'])
++    expect(postSteps('Nháp').map((s) => s.state)).toEqual([
++      'current',
++      'todo',
++      'todo',
++      'todo',
++    ])
++    expect(postSteps('Chờ duyệt').map((s) => s.state)).toEqual([
++      'done',
++      'current',
++      'todo',
++      'todo',
++    ])
++    expect(postSteps('Đã lên lịch').map((s) => s.state)).toEqual([
++      'done',
++      'done',
++      'current',
++      'todo',
++    ])
++    expect(postSteps('Đã đăng').map((s) => s.state)).toEqual([
++      'done',
++      'done',
++      'done',
++      'done',
++    ])
++  })
++
++  it('trạng thái giữa chừng và kết cục khác nằm ở bước cuối, mang nhãn của trạng thái thật', () => {
++    const last = (st) => postSteps(st)[3]
++    expect(last('Đang xử lý')).toEqual({
++      label: 'Đang xử lý',
++      state: 'current',
++    })
++    expect(last('Thất bại')).toEqual({ label: 'Thất bại', state: 'error' })
++    expect(last('Đăng một phần')).toEqual({
++      label: 'Đăng một phần',
++      state: 'warn',
++    })
++    expect(last('Đã hủy')).toEqual({ label: 'Đã hủy', state: 'cancel' })
++  })
++
++  it('mọi trạng thái bài có màu Badge (ITEM_THEME) đều có chỗ trong các bước', () => {
++    const theme = read('src/composables/marketing.js')
++    const block = theme.slice(
++      theme.indexOf('export const ITEM_THEME'),
++      theme.indexOf('}', theme.indexOf('export const ITEM_THEME')),
++    )
++    const statuses = [...block.matchAll(/'([^']+)':/g)].map((m) => m[1])
++    expect(statuses.length).toBe(8)
++    for (const st of statuses) {
++      expect(
++        postSteps(st).some((s) => s.label === st),
++        st,
++      ).toBe(true)
++    }
++  })
++
++  it('thước điểm: chưa chấm là null; đạt khi bằng hoặc trên ngưỡng', () => {
++    expect(scoreMeter(0, 80)).toBeNull()
++    expect(scoreMeter(null, 80)).toBeNull()
++    expect(scoreMeter(80, 80)).toEqual({ pct: 80, threshold: 80, pass: true })
++    expect(scoreMeter(65, 80)).toEqual({ pct: 65, threshold: 80, pass: false })
++  })
++
++  it('đầu trang bài co theo màn hình: đường dẫn đánh dấu data-omni-crumbs, CSS cho #app-header co khi có dấu đó', () => {
++    const src = read('src/pages/marketing/MarketingPost.vue')
++    const left = src.slice(
++      src.indexOf('<template #left-header>'),
++      src.indexOf('<template #right-header>'),
++    )
++    expect(left).toMatch(
++      /<nav class="flex min-w-0 items-center gap-2"[^>]*data-omni-crumbs>/,
++    )
++    expect(read('src/omni-ui.css')).toMatch(
++      /:root #app-header:has\(> header \[data-omni-crumbs\]\) \{\s*min-width: 0;\s*\}/,
++    )
++  })
++
++  it('trang bài giữ đủ thao tác: lưu, chấm điểm, gửi duyệt, duyệt, hủy lịch, ảnh, tệp, nền tảng', () => {
++    const src = read('src/pages/marketing/MarketingPost.vue')
++    for (const s of [
++      'label="Lưu nội dung"',
++      'label="Chấm điểm lại"',
++      'label="Gửi duyệt"',
++      'label="Duyệt và lên lịch"',
++      'label="Hủy lịch"',
++      "'Tải ảnh lên'",
++      'label="Tạo ảnh bằng AI"',
++      '@click="removeImage(img)"',
++      'label="Thêm nền tảng"',
++      '@click="openTarget(t)"',
++      '@click="setFile(s.key, null)"',
++      "$socket?.on('oc_publish_update', onUpdate)",
++    ]) {
++      expect(src, s).toContain(s)
++    }
++  })
++})
+diff --git a/frontend/tests/unit/omniTabs.test.js b/frontend/tests/unit/omniTabs.test.js
+new file mode 100644
+index 0000000..98891b4
+--- /dev/null
++++ b/frontend/tests/unit/omniTabs.test.js
+@@ -0,0 +1,102 @@
++import { describe, expect, it } from 'vitest'
++import fs from 'fs'
++import path from 'path'
++import {
++  scrollLeftToShow,
++  showActiveTab,
++  TAB_PAD,
++} from '../../src/utils/omniTabs.js'
++
++const root = path.resolve(__dirname, '../..')
++const read = (f) => fs.readFileSync(path.join(root, f), 'utf8')
++
++describe('omniTabs: cuộn thanh tab tới tab đang chọn', () => {
++  const view = { scrollLeft: 0, viewWidth: 858 }
++
++  it('tab đã thấy trọn thì giữ nguyên vị trí cuộn', () => {
++    expect(scrollLeftToShow({ ...view, tabLeft: 100, tabWidth: 60 })).toBe(0)
++    expect(
++      scrollLeftToShow({
++        tabLeft: 400,
++        tabWidth: 60,
++        scrollLeft: 300,
++        viewWidth: 858,
++      }),
++    ).toBe(300)
++  })
++
++  it('tab ở cuối dãy (Zalo, Trợ lý) ngoài tầm nhìn bên phải thì cuộn để thấy trọn, chừa khoảng đệm', () => {
++    // thanh tab rộng 1400, thấy 858: tab Trợ lý ở 1300..1360
++    expect(scrollLeftToShow({ ...view, tabLeft: 1300, tabWidth: 60 })).toBe(
++      1300 + 60 + TAB_PAD - 858,
++    )
++  })
++
++  it('tab ở đầu dãy ngoài tầm nhìn bên trái thì cuộn ngược lại, không âm', () => {
++    expect(
++      scrollLeftToShow({
++        tabLeft: 20,
++        tabWidth: 80,
++        scrollLeft: 500,
++        viewWidth: 858,
++      }),
++    ).toBe(0)
++    expect(
++      scrollLeftToShow({
++        tabLeft: 300,
++        tabWidth: 80,
++        scrollLeft: 500,
++        viewWidth: 858,
++      }),
++    ).toBe(300 - TAB_PAD)
++  })
++
++  it('không có thanh tab, không có tab đang chọn hay thanh không tràn thì không làm gì', () => {
++    expect(() => showActiveTab(null)).not.toThrow()
++    const tab = { offsetLeft: 1300, offsetWidth: 60 }
++    const list = {
++      scrollWidth: 800,
++      clientWidth: 858,
++      scrollLeft: 0,
++      querySelector: () => tab,
++    }
++    showActiveTab({ querySelector: () => list })
++    expect(list.scrollLeft).toBe(0)
++    const tran = {
++      scrollWidth: 1400,
++      clientWidth: 858,
++      scrollLeft: 0,
++      querySelector: () => tab,
++    }
++    showActiveTab({ querySelector: () => tran })
++    expect(tran.scrollLeft).toBe(1300 + 60 + TAB_PAD - 858)
++  })
++
++  it('bộ chọn khớp Tabs của frappe-ui: role=tablist, tab đang chọn mang data-state="active" (reka-ui)', () => {
++    const tabs = read('node_modules/frappe-ui/src/components/Tabs/Tabs.vue')
++    expect(tabs).toMatch(/<TabsList/)
++    expect(tabs).toMatch(/overflow-x-auto/)
++    const src = read('src/utils/omniTabs.js')
++    expect(src).toContain(`"[role='tablist']"`)
++    expect(src).toContain(`"[role='tab'][data-state='active']"`)
++  })
++
++  it('bốn trang chi tiết gắn ref lên Tabs và gọi useActiveTabInView sau useActiveTabManager', () => {
++    for (const f of [
++      'src/pages/Lead.vue',
++      'src/pages/Deal.vue',
++      'src/pages/MobileLead.vue',
++      'src/pages/MobileDeal.vue',
++    ]) {
++      const src = read(f)
++      expect(src, f).toMatch(/<Tabs\s+ref="tabsEl"\s+v-model="tabIndex"/)
++      expect(src, f).toContain(
++        "import { useActiveTabInView } from '@/utils/omniTabs'",
++      )
++      const mgr = src.indexOf('= useActiveTabManager(tabs,')
++      const view = src.indexOf('useActiveTabInView(tabsEl, tabIndex, tabs)')
++      expect(mgr, f).toBeGreaterThan(-1)
++      expect(view, f).toBeGreaterThan(mgr)
 +    }
 +  })
 +})
