@@ -1,0 +1,45 @@
+.omni-inbox { display: flex; gap: 12px; height: calc(100vh - 170px); min-height: 420px; }
+.omni-inbox .oi-left { width: 340px; flex: none; display: flex; flex-direction: column; border: 1px solid var(--border-color); border-radius: 8px; background: var(--card-bg); }
+.omni-inbox .oi-right { flex: 1; min-width: 0; display: flex; flex-direction: column; border: 1px solid var(--border-color); border-radius: 8px; background: var(--card-bg); }
+.omni-inbox .oi-filters { padding: 8px; border-bottom: 1px solid var(--border-color); display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.omni-inbox .oi-filters .form-control { height: 28px; font-size: 12px; }
+.omni-inbox .oi-filters label { margin: 0; font-size: 12px; display: flex; align-items: center; gap: 4px; }
+.omni-inbox .oi-list { flex: 1; overflow-y: auto; }
+.omni-inbox .oi-item { padding: 8px 12px; border-bottom: 1px solid var(--border-color); cursor: pointer; }
+.omni-inbox .oi-item:hover, .omni-inbox .oi-item.active { background: var(--control-bg); }
+.omni-inbox .oi-item .oi-top { display: flex; justify-content: space-between; gap: 8px; font-weight: 600; }
+.omni-inbox .oi-item .oi-time, .omni-inbox .oi-meta { font-size: 11px; color: var(--text-muted); font-weight: 400; }
+.omni-inbox .oi-snippet { font-size: 12px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.omni-inbox .oi-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--red-500, #e03636); margin-right: 4px; }
+.omni-inbox .oi-chan { font-size: 10px; padding: 0 5px; border-radius: 8px; background: var(--gray-200, #e2e2e2); color: var(--text-color); margin-right: 3px; }
+.omni-inbox .oi-head { padding: 10px 14px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.omni-inbox .oi-thread { flex: 1; overflow-y: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.omni-inbox .oi-msg { max-width: 75%; padding: 6px 10px; border-radius: 10px; background: var(--control-bg); word-break: break-word; }
+.omni-inbox .oi-msg.out { align-self: flex-end; background: var(--blue-100, #dbeafe); }
+.omni-inbox .oi-msg .oi-meta { margin-bottom: 2px; }
+.omni-inbox .oi-empty { padding: 24px; text-align: center; color: var(--text-muted); }
+@media (max-width: 768px) { .omni-inbox { flex-direction: column; height: auto; } .omni-inbox .oi-left { width: 100%; max-height: 40vh; } }
+
+.omni-inbox .oi-compose { border-top: 1px solid var(--border-color); padding: 8px 12px; }
+.omni-inbox .oi-actions { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
+.omni-inbox .oi-error { color: var(--red-600, #c0392b); font-size: 12px; margin-top: 4px; }
+.omni-inbox .oi-warn { color: var(--orange-600, #b9770e); font-size: 12px; margin-top: 4px; }
+.omni-inbox .oi-status.Queued { color: var(--orange-600, #b9770e); }
+.omni-inbox .oi-status.Sent { color: var(--green-600, #1e8449); }
+.omni-inbox .oi-status.Failed, .omni-inbox .oi-status.Blocked { color: var(--red-600, #c0392b); font-weight: 600; }
+.oi-system-status { margin-bottom: 8px; padding: 8px 12px; border: 1px solid var(--yellow-300, #f5d66a); border-radius: 8px; background: var(--yellow-50, #fff8e1); color: var(--text-color); font-size: 12px; }
+.omni-inbox .oi-bot { padding: 8px 14px; border-bottom: 1px solid var(--border-color); font-size: 12px; background: var(--control-bg); }
+.omni-inbox .oi-bot .oi-meta { display: block; }
+.omni-inbox .oi-intent { background: var(--blue-100, #dbeafe); }
+.omni-inbox .oi-score { background: var(--gray-100, #f3f4f6); cursor: help; }
+.omni-inbox .oi-score.oi-hot { background: var(--orange-100, #ffedd5); font-weight: 600; }
+
+.omni-inbox .oi-draft { align-self: flex-start; max-width: 85%; padding: 8px 12px; border: 1px dashed var(--orange-500, #e08a1e); border-radius: 10px; background: var(--orange-50, #fff7ed); word-break: break-word; }
+.omni-inbox .oi-draft-handoff { border-color: var(--red-400, #e57373); background: var(--red-50, #fdecea); }
+.omni-inbox .oi-draft .oi-draft-text { margin: 4px 0; }
+.omni-inbox .oi-draft-body { margin: 4px 0; }
+.omni-inbox .oi-draft .oi-kb { font-size: 11px; margin-right: 4px; }
+.omni-inbox .oi-rate { align-self: flex-start; display: flex; gap: 6px; align-items: center; border-style: solid; }
+.omni-inbox .oi-draftchip { background: var(--orange-100, #ffedd5); font-weight: 600; }
+.omni-inbox .oi-botsent { margin-top: 4px; font-size: 12px; color: var(--text-muted, #6b7280); }
+.omni-inbox .oi-botsent-chip { background: var(--blue-50, #eff6ff); color: var(--blue-700, #1d4ed8); }

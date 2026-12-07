@@ -1,0 +1,804 @@
+{
+ "issingle": 1,
+ "track_changes": 1,
+ "description": "Công tắc và tham số chung của Omni CRM",
+ "index_web_pages_for_search": 0,
+ "name": "Omni Settings",
+ "doctype": "DocType",
+ "module": "Omni CRM",
+ "engine": "InnoDB",
+ "field_order": [
+  "sec_general",
+  "sandbox_mode",
+  "debounce_seconds",
+  "sec_retry",
+  "max_attempts",
+  "retry_backoff_minutes",
+  "stuck_after_minutes",
+  "sec_retention",
+  "raw_payload_retention_days",
+  "col_ret",
+  "recording_retention_days",
+  "sec_mapping",
+  "default_lead_source_map",
+  "business_hours",
+  "holidays",
+  "sec_alert",
+  "alert_recipients",
+  "assignment_fallback_users",
+  "sec_tel",
+  "missed_call_callback_minutes",
+  "col_tel",
+  "callback_fallback_user",
+  "sec_bot",
+  "bot_analyze_enabled",
+  "bot_reply_mode",
+  "ai_api_key",
+  "daily_token_budget",
+  "col_bot",
+  "analyze_model",
+  "reply_model",
+  "analyze_prompt_version",
+  "reply_prompt_version",
+  "summarize_prompt_version",
+  "kb_version",
+  "sec_assistant",
+  "assistant_enabled",
+  "assistant_model",
+  "col_assistant",
+  "assistant_daily_token_limit",
+  "assistant_max_writes_per_turn",
+  "sec_prospect",
+  "fit_scoring_enabled",
+  "prospect_import_enabled",
+  "fit_period_months",
+  "fit_min_hospitals",
+  "fit_min_items",
+  "fit_max_hospitals",
+  "fit_max_items",
+  "fit_max_value_bn",
+  "col_fit",
+  "fit_w_hospitals",
+  "fit_w_items",
+  "fit_w_value",
+  "fit_w_active",
+  "fit_tier_a",
+  "fit_categories",
+  "sec_score",
+  "lead_scoring_enabled",
+  "hot_lead_threshold",
+  "score_rules",
+  "sec_handoff",
+  "handoff_pause_hours",
+  "handoff_notify_channels",
+  "bot_active_hours",
+  "col_handoff",
+  "handoff_message_in_hours",
+  "handoff_message_after_hours",
+  "sec_care",
+  "dashboard_enabled",
+  "care_log_enabled",
+  "response_sla_minutes",
+  "col_care",
+  "care_session_gap_hours",
+  "team_lead_role",
+  "sec_ads",
+  "ads_silence_hours",
+  "webform_rate_limit",
+  "webform_rate_window_minutes",
+  "webform_global_rate_per_hour",
+  "webform_accept_unknown_form",
+  "meta_token_warn_days",
+  "meta_token_check_disabled",
+  "meta_requeue_hours",
+  "meta_requeue_batch",
+  "meta_requeue_disabled",
+  "webhook_spool_disabled",
+  "zalo_tab_disabled",
+  "messenger_tab_disabled",
+  "zalo_in_activity_enabled",
+  "messenger_in_activity_enabled",
+  "lead_contact_button_disabled",
+  "sec_zalo_growth",
+  "phone_request_enabled",
+  "phone_request_title",
+  "phone_request_subtitle",
+  "phone_request_image_url",
+  "col_zalo_growth",
+  "zalo_quota_total",
+  "zalo_quota_cycle_end",
+  "zalo_media_send_enabled",
+  "messenger_media_send_enabled",
+  "sec_release_gate",
+  "q1_allowed",
+  "q11_allowed",
+  "col_release_gate",
+  "gate_phan_tich_passed_at",
+  "gate_nhap_passed_at"
+ ],
+ "fields": [
+  {
+   "fieldname": "sec_general",
+   "fieldtype": "Section Break",
+   "label": "Chung"
+  },
+  {
+   "fieldname": "sandbox_mode",
+   "fieldtype": "Check",
+   "label": "Chế độ thử (sandbox)",
+   "default": "1",
+   "description": "Bật: chiều ra không gọi API thật, chỉ ghi log. Production phải tắt có chủ đích."
+  },
+  {
+   "fieldname": "debounce_seconds",
+   "fieldtype": "Int",
+   "label": "Giây chờ gộp tin liên tiếp",
+   "default": "5"
+  },
+  {
+   "fieldname": "sec_retry",
+   "fieldtype": "Section Break",
+   "label": "Xử lý và thử lại"
+  },
+  {
+   "fieldname": "max_attempts",
+   "fieldtype": "Int",
+   "label": "Số lần thử tối đa",
+   "default": "3",
+   "description": "Quá số lần này tin chuyển sang Manual."
+  },
+  {
+   "fieldname": "retry_backoff_minutes",
+   "fieldtype": "Data",
+   "label": "Chờ giữa các lần thử (phút)",
+   "default": "1,5",
+   "description": "Danh sách số nguyên dương, phần tử thứ n là thời gian chờ sau lần lỗi thứ n. Có (số lần thử tối đa - 1) phần tử."
+  },
+  {
+   "fieldname": "stuck_after_minutes",
+   "fieldtype": "Int",
+   "label": "Tin kẹt ở Processing quá (phút)",
+   "default": "10"
+  },
+  {
+   "fieldname": "sec_retention",
+   "fieldtype": "Section Break",
+   "label": "Thời hạn lưu"
+  },
+  {
+   "fieldname": "raw_payload_retention_days",
+   "fieldtype": "Int",
+   "label": "Giữ payload gốc (ngày)",
+   "default": "180"
+  },
+  {
+   "fieldname": "col_ret",
+   "fieldtype": "Column Break",
+   "label": ""
+  },
+  {
+   "fieldname": "recording_retention_days",
+   "fieldtype": "Int",
+   "label": "Giữ ghi âm (ngày)",
+   "default": "365"
+  },
+  {
+   "fieldname": "sec_mapping",
+   "fieldtype": "Section Break",
+   "label": "Ánh xạ và giờ làm việc"
+  },
+  {
+   "fieldname": "default_lead_source_map",
+   "fieldtype": "JSON",
+   "label": "Ánh xạ kênh sang nguồn Lead",
+   "default": "{\"Email\":\"Email\",\"Zalo OA\":\"Zalo OA\",\"Telephony\":\"Điện thoại\",\"Meta Lead Ads\":\"Quảng cáo Meta\",\"Google Lead Form\":\"Quảng cáo Google\",\"Web Form\":\"Website\"}"
+  },
+  {
+   "fieldname": "business_hours",
+   "fieldtype": "JSON",
+   "label": "Giờ làm việc",
+   "default": "{\"mon-fri\":\"08:00-17:30\",\"sat\":\"08:00-12:00\"}"
+  },
+  {
+   "fieldname": "holidays",
+   "fieldtype": "JSON",
+   "label": "Ngày nghỉ lễ",
+   "default": "[]",
+   "description": "Danh sách ngày dạng [\"2027-01-01\", ...]; ngày nghỉ không tính vào giờ làm việc."
+  },
+  {
+   "fieldname": "sec_alert",
+   "fieldtype": "Section Break",
+   "label": "Cảnh báo và gán Lead"
+  },
+  {
+   "fieldname": "alert_recipients",
+   "fieldtype": "Small Text",
+   "label": "Email nhận cảnh báo",
+   "description": "Mỗi dòng một địa chỉ."
+  },
+  {
+   "fieldname": "assignment_fallback_users",
+   "fieldtype": "Small Text",
+   "label": "Người nhận Lead dự phòng",
+   "description": "Chỉ dùng nếu Assignment Rule của CRM không áp dụng được. Mỗi dòng một user, chia vòng tròn."
+  },
+  {
+   "fieldname": "sec_tel",
+   "fieldtype": "Section Break",
+   "label": "Tổng đài"
+  },
+  {
+   "fieldname": "missed_call_callback_minutes",
+   "fieldtype": "Int",
+   "label": "Hạn gọi lại khách gọi nhỡ (phút)",
+   "default": "30",
+   "description": "Tính trong giờ làm việc"
+  },
+  {
+   "fieldname": "col_tel",
+   "fieldtype": "Column Break",
+   "label": ""
+  },
+  {
+   "fieldname": "callback_fallback_user",
+   "fieldtype": "Link",
+   "label": "Người nhận việc gọi lại dự phòng",
+   "options": "User",
+   "description": "Dùng khi Lead chưa có người phụ trách"
+  },
+  {
+   "fieldname": "sec_bot",
+   "fieldtype": "Section Break",
+   "label": "Bot AI (Đợt 2)"
+  },
+  {
+   "fieldname": "bot_analyze_enabled",
+   "fieldtype": "Check",
+   "label": "Bật bot phân tích",
+   "default": "0",
+   "description": "Tắt: không gọi AI phân tích"
+  },
+  {
+   "fieldname": "bot_reply_mode",
+   "fieldtype": "Select",
+   "label": "Chế độ bot trả lời",
+   "options": "Off\nShadow\nDraft",
+   "default": "Off",
+   "description": "Off: không soạn trả lời. Shadow: soạn ngầm để đo, sale không thấy. Draft: nháp hiện trong Hộp thư cho sale duyệt (chỉ bật ở môi trường thật sau khi cổng nhap đo bằng AI thật trên bộ đề đã duyệt). Tự động bật theo nhóm ở Omni Question Group"
+  },
+  {
+   "fieldname": "ai_api_key",
+   "fieldtype": "Password",
+   "label": "Khóa Claude API",
+   "description": "Chỉ nhập trên máy chủ; không ghi vào log"
+  },
+  {
+   "fieldname": "daily_token_budget",
+   "fieldtype": "Int",
+   "label": "Hạn mức token mỗi ngày",
+   "default": "2000000",
+   "description": "Vượt thì bot tạm dừng đến hôm sau và gửi cảnh báo. Đặt 0 để dừng hẳn mọi AI"
+  },
+  {
+   "fieldname": "col_bot",
+   "fieldtype": "Column Break",
+   "label": ""
+  },
+  {
+   "fieldname": "analyze_model",
+   "fieldtype": "Data",
+   "label": "Mô hình phân tích",
+   "default": "claude-haiku-5-5"
+  },
+  {
+   "fieldname": "reply_model",
+   "fieldtype": "Data",
+   "label": "Mô hình soạn trả lời",
+   "default": "claude-sonnet-5-5"
+  },
+  {
+   "description": "Phiên bản được GHIM cho đường chạy thật (vd v1). Chỉ đổi sau khi bộ đề đạt cổng đổi câu lệnh. Để trống = bản mặc định trong mã.",
+   "fieldname": "analyze_prompt_version",
+   "fieldtype": "Data",
+   "label": "Phiên bản câu lệnh phân tích"
+  },
+  {
+   "description": "Phiên bản được GHIM cho đường chạy thật (vd v1). Chỉ đổi sau khi bộ đề đạt cổng đổi câu lệnh. Để trống = bản mặc định trong mã.",
+   "fieldname": "reply_prompt_version",
+   "fieldtype": "Data",
+   "label": "Phiên bản câu lệnh trả lời"
+  },
+  {
+   "fieldname": "summarize_prompt_version",
+   "fieldtype": "Data",
+   "label": "Phiên bản câu lệnh tóm tắt",
+   "read_only": 1
+  },
+  {
+   "fieldname": "kb_version",
+   "fieldtype": "Int",
+   "label": "Phiên bản kho tri thức",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sec_score",
+   "fieldtype": "Section Break",
+   "label": "Chấm điểm Lead (Đợt 2)"
+  },
+  {
+   "fieldname": "lead_scoring_enabled",
+   "fieldtype": "Check",
+   "label": "Bật chấm điểm Lead",
+   "default": "0",
+   "description": "Tắt: không tính điểm mới, điểm cũ giữ nguyên. Cần nhập bảng điểm trước (bench execute omni_crm.bot.scoring.import_rules)."
+  },
+  {
+   "fieldname": "hot_lead_threshold",
+   "fieldtype": "Int",
+   "label": "Ngưỡng Lead nóng",
+   "default": "60",
+   "description": "Từ ngưỡng này là Lead nóng, báo người phụ trách một lần"
+  },
+  {
+   "fieldname": "score_rules",
+   "fieldtype": "Table",
+   "label": "Bảng điểm",
+   "options": "Omni Score Rule"
+  },
+  {
+   "fieldname": "sec_handoff",
+   "fieldtype": "Section Break",
+   "label": "Chuyển người (Đợt 3)"
+  },
+  {
+   "fieldname": "handoff_pause_hours",
+   "fieldtype": "Int",
+   "label": "Bot im sau khi chuyển người (giờ)",
+   "default": "24",
+   "description": "Sau khi chuyển người, bot không soạn nháp cho khách đó trong khoảng này; sale bấm Cho bot tiếp tục để mở lại sớm"
+  },
+  {
+   "fieldname": "handoff_notify_channels",
+   "fieldtype": "Small Text",
+   "label": "Kênh báo sale khi chuyển người",
+   "default": "system",
+   "description": "system = thông báo trong hệ thống; email = thêm email nếu thông báo hệ thống chưa được mở sau 10 phút. Ví dụ: system,email (mặc định tạm, chờ chủ dự án chốt Q8)"
+  },
+  {
+   "fieldname": "bot_active_hours",
+   "fieldtype": "Small Text",
+   "label": "Giờ bot hoạt động (JSON)",
+   "description": "Cùng định dạng Giờ làm việc, ví dụ {\"mon-fri\":\"08:00-17:30\"}. Để trống = theo Giờ làm việc (mặc định tạm, chờ chủ dự án chốt Q6). Chế độ tự gửi (D3-05) dùng; chế độ Nháp không bị chặn bởi giờ này"
+  },
+  {
+   "fieldname": "col_handoff",
+   "fieldtype": "Column Break",
+   "label": ""
+  },
+  {
+   "fieldname": "handoff_message_in_hours",
+   "fieldtype": "Small Text",
+   "label": "Câu giữ chân trong giờ làm việc",
+   "default": "Cảm ơn anh/chị đã liên hệ Miyano. Nhân viên sẽ phản hồi anh/chị sớm nhất có thể.",
+   "description": "Chỉ dùng khi một nhóm câu hỏi được mở chế độ tự gửi (D3-05); chế độ Nháp không gửi câu này"
+  },
+  {
+   "fieldname": "handoff_message_after_hours",
+   "fieldtype": "Small Text",
+   "label": "Câu giữ chân ngoài giờ làm việc",
+   "default": "Cảm ơn anh/chị đã liên hệ Miyano. Nhân viên sẽ phản hồi anh/chị vào {gio_lam_viec_ke_tiep}.",
+   "description": "{gio_lam_viec_ke_tiep} được thay bằng thời điểm mở cửa kế tiếp"
+  },
+  {
+   "fieldname": "sec_assistant",
+   "fieldtype": "Section Break",
+   "label": "Trợ lý AI nội bộ (V3-05)"
+  },
+  {
+   "fieldname": "assistant_enabled",
+   "fieldtype": "Check",
+   "label": "Bật trợ lý AI nội bộ",
+   "default": "0",
+   "description": "Công tắc tổng của tab Trợ lý trên trang Lead. Tắt thì tab ẩn và API từ chối ngay."
+  },
+  {
+   "fieldname": "assistant_model",
+   "fieldtype": "Data",
+   "label": "Mô hình của trợ lý",
+   "default": "claude-sonnet-5-5"
+  },
+  {
+   "fieldname": "col_assistant",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "assistant_daily_token_limit",
+   "fieldtype": "Int",
+   "label": "Hạn mức token/ngày của trợ lý",
+   "default": "300000",
+   "description": "Tổng token vào + ra mỗi ngày của trợ lý, toàn hệ thống."
+  },
+  {
+   "fieldname": "assistant_max_writes_per_turn",
+   "fieldtype": "Int",
+   "label": "Số thao tác ghi tối đa mỗi lượt",
+   "default": "5"
+  },
+  {
+   "fieldname": "sec_prospect",
+   "fieldtype": "Section Break",
+   "label": "Nhà thầu B2B (V2-02)"
+  },
+  {
+   "fieldname": "fit_scoring_enabled",
+   "fieldtype": "Check",
+   "label": "Bật tính điểm phù hợp",
+   "default": "1",
+   "description": "Tắt: không tính lại điểm phù hợp của nhà thầu (giữ giá trị cũ). Điểm tính bằng code, không dùng AI."
+  },
+  {
+   "fieldname": "prospect_import_enabled",
+   "fieldtype": "Check",
+   "label": "Bật nhập danh sách nhà thầu",
+   "default": "1",
+   "description": "Tắt: không chạy được nhập danh sách nhà thầu (V2-03)."
+  },
+  {
+   "fieldname": "fit_period_months",
+   "fieldtype": "Int",
+   "label": "Khoảng thời gian xét gói thầu (tháng)",
+   "default": "24"
+  },
+  {
+   "fieldname": "fit_min_hospitals",
+   "fieldtype": "Int",
+   "label": "Tiêu chí: số bệnh viện tối thiểu",
+   "default": "5"
+  },
+  {
+   "fieldname": "fit_min_items",
+   "fieldtype": "Int",
+   "label": "Tiêu chí: số mã hàng tối thiểu",
+   "default": "200"
+  },
+  {
+   "fieldname": "fit_max_hospitals",
+   "fieldtype": "Int",
+   "label": "Số bệnh viện đạt điểm tối đa",
+   "default": "10"
+  },
+  {
+   "fieldname": "fit_max_items",
+   "fieldtype": "Int",
+   "label": "Số mã hàng đạt điểm tối đa",
+   "default": "500"
+  },
+  {
+   "fieldname": "fit_max_value_bn",
+   "fieldtype": "Float",
+   "label": "Tổng giá trị đạt điểm tối đa (tỷ đồng)",
+   "default": "20"
+  },
+  {
+   "fieldname": "col_fit",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "fit_w_hospitals",
+   "fieldtype": "Int",
+   "label": "Trọng số: số bệnh viện",
+   "default": "40"
+  },
+  {
+   "fieldname": "fit_w_items",
+   "fieldtype": "Int",
+   "label": "Trọng số: số mã hàng",
+   "default": "30"
+  },
+  {
+   "fieldname": "fit_w_value",
+   "fieldtype": "Int",
+   "label": "Trọng số: tổng giá trị",
+   "default": "20"
+  },
+  {
+   "fieldname": "fit_w_active",
+   "fieldtype": "Int",
+   "label": "Trọng số: còn hợp đồng đang thực hiện",
+   "default": "10",
+   "description": "Tổng 4 trọng số nên bằng 100"
+  },
+  {
+   "fieldname": "fit_tier_a",
+   "fieldtype": "Int",
+   "label": "Ngưỡng hạng A",
+   "default": "70",
+   "description": "A: đạt tiêu chí và điểm >= ngưỡng; B: đạt tiêu chí; C: chưa đạt"
+  },
+  {
+   "fieldname": "fit_categories",
+   "fieldtype": "Small Text",
+   "label": "Loại hàng được tính điểm",
+   "default": "VTYT tiêu hao\nHóa chất – sinh phẩm",
+   "description": "Mỗi dòng một loại hàng"
+  },
+  {
+   "fieldname": "sec_care",
+   "fieldtype": "Section Break",
+   "label": "Chăm sóc khách (Dashboard CSKH, nhật ký chăm sóc)"
+  },
+  {
+   "fieldname": "dashboard_enabled",
+   "fieldtype": "Check",
+   "label": "Bật Dashboard CSKH",
+   "default": "1",
+   "description": "Tắt: API Tổng quan (snapshot) trả enabled=false không số liệu và việc ghi nhật ký chăm sóc (save_care_log) bị từ chối; Chi tiết khách vẫn đọc được, Hộp thư vẫn dùng bình thường. Không mất dữ liệu."
+  },
+  {
+   "fieldname": "care_log_enabled",
+   "fieldtype": "Check",
+   "label": "Tự ghi nhật ký chăm sóc",
+   "default": "1",
+   "description": "Tắt: worker không tạo/cập nhật phiên chăm sóc tự động; sale vẫn ghi tay được."
+  },
+  {
+   "fieldname": "response_sla_minutes",
+   "fieldtype": "Int",
+   "label": "Ngưỡng quá hạn phản hồi (phút làm việc)",
+   "default": "15"
+  },
+  {
+   "fieldname": "col_care",
+   "fieldtype": "Column Break",
+   "label": ""
+  },
+  {
+   "fieldname": "care_session_gap_hours",
+   "fieldtype": "Int",
+   "label": "Khoảng im lặng kết thúc một phiên (giờ)",
+   "default": "4"
+  },
+  {
+   "fieldname": "team_lead_role",
+   "fieldtype": "Link",
+   "label": "Vai trò trưởng nhóm",
+   "options": "Role",
+   "default": "Sales Manager"
+  },
+  {
+   "fieldname": "sec_ads",
+   "fieldtype": "Section Break",
+   "label": "Lead quảng cáo (V2-05)",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "ads_silence_hours",
+   "fieldtype": "Int",
+   "label": "Cảnh báo im lặng: số giờ",
+   "default": "6",
+   "description": "Cảnh báo nếu không có lead quảng cáo nào trong N giờ (chỉ trong giờ làm việc) khi có chiến dịch Đang chạy và kênh bật. Chưa từng lưu = 6."
+  },
+  {
+   "fieldname": "webform_rate_limit",
+   "fieldtype": "Int",
+   "label": "Web Form: số lần gửi tối đa mỗi IP",
+   "default": "5"
+  },
+  {
+   "fieldname": "webform_rate_window_minutes",
+   "fieldtype": "Int",
+   "label": "Web Form: cửa sổ giới hạn (phút)",
+   "default": "10"
+  },
+  {
+   "fieldname": "webform_global_rate_per_hour",
+   "fieldtype": "Int",
+   "label": "Web Form: trần toàn kênh mỗi giờ",
+   "default": "300",
+   "description": "Vượt trần: 429 cho mọi IP và cảnh báo giám sát. Chưa từng lưu = 300."
+  },
+  {
+   "fieldname": "webform_accept_unknown_form",
+   "fieldtype": "Check",
+   "label": "Web Form: nhận biểu mẫu chưa cấu hình",
+   "default": "0",
+   "description": "Tắt (mặc định): form có mã chưa cấu hình Omni Lead Form bị bỏ qua và trả thành công giả. Bật: nhận, ghi chú 'biểu mẫu chưa cấu hình' và KHÔNG tự giao sale."
+  },
+  {
+   "fieldname": "meta_token_warn_days",
+   "fieldtype": "Int",
+   "label": "Token Meta: cảnh báo trước (ngày)",
+   "default": "7",
+   "description": "Cảnh báo khi token Page Meta còn ≤ N ngày tới hạn (hoặc hạn quyền dữ liệu). Chưa từng lưu hoặc ≤ 0 = 7."
+  },
+  {
+   "fieldname": "meta_token_check_disabled",
+   "fieldtype": "Check",
+   "label": "Tắt kiểm token Meta hằng ngày",
+   "default": "0",
+   "description": "Bật: tác vụ kiểm token Page Meta (debug_token) thoát ngay, không gọi Graph. Chưa từng lưu hoặc 0 = kiểm (cực tính ngược để lần lưu Omni Settings đầu tiên không vô tình tắt)."
+  },
+  {
+   "fieldname": "meta_requeue_hours",
+   "fieldtype": "Int",
+   "label": "Kéo lại lead Meta: trong N giờ",
+   "default": "72",
+   "description": "Đối soát hằng giờ đưa tin Meta ở Manual (lỗi tạm thời) nhận trong N giờ qua về hàng đợi. Chưa từng lưu hoặc ≤ 0 = 72."
+  },
+  {
+   "fieldname": "meta_requeue_batch",
+   "fieldtype": "Int",
+   "label": "Kéo lại lead Meta: tối đa mỗi lần",
+   "default": "200",
+   "description": "Số tin tối đa kéo lại mỗi lần đối soát. Chưa từng lưu hoặc ≤ 0 = 200."
+  },
+  {
+   "fieldname": "meta_requeue_disabled",
+   "fieldtype": "Check",
+   "label": "Tắt tự kéo lại lead Meta",
+   "default": "0",
+   "description": "Bật: đối soát không kéo lại tin Manual (vẫn bù lead sót). Chưa từng lưu hoặc 0 = kéo lại (cực tính ngược để lần lưu Omni Settings đầu tiên không vô tình tắt)."
+  },
+  {
+   "fieldname": "webhook_spool_disabled",
+   "fieldtype": "Check",
+   "label": "Tắt hàng dự phòng webhook",
+   "default": "0",
+   "description": "Bật: khi DB không ghi được tin, webhook trả 503 như trước V21-04 (không ghi hàng dự phòng); tác vụ quét vẫn chèn lại các tin đã có trong hàng. Chưa từng lưu hoặc 0 = dùng hàng dự phòng (cực tính ngược để lần lưu Omni Settings đầu tiên không vô tình tắt)."
+  },
+  {
+   "fieldname": "zalo_tab_disabled",
+   "fieldtype": "Check",
+   "label": "Tắt tab Zalo trong trang Lead/Deal",
+   "default": "0",
+   "description": "Bật: ẩn tab Zalo (bong bóng chat + khung trả lời) trong giao diện CRM. Chưa từng lưu hoặc 0 = hiện (cực tính ngược để lần lưu Omni Settings đầu tiên không vô tình tắt). Hộp thư và dòng thời gian không bị ảnh hưởng."
+  },
+  {
+   "fieldname": "messenger_tab_disabled",
+   "fieldtype": "Check",
+   "label": "Tắt tab Messenger trong trang Lead/Deal",
+   "default": "0",
+   "description": "Bật: ẩn tab Messenger (bong bóng chat + khung trả lời) trong giao diện CRM (ADR 0023). Chưa từng lưu hoặc 0 = hiện. Hộp thư không bị ảnh hưởng; nên bật thêm 'Hiện tin Messenger mới trong tab Hoạt động/Email' nếu tắt tab."
+  },
+  {
+   "fieldname": "zalo_in_activity_enabled",
+   "fieldtype": "Check",
+   "label": "Hiện tin Zalo mới trong tab Hoạt động/Email",
+   "default": "0",
+   "description": "Bật: tin Zalo OA GHI MỚI vẫn hiện thành thẻ trong tab Hoạt động/Email của Lead/Deal như trước V3-02. Chưa từng lưu hoặc 0 (mặc định) = ẩn: tin Zalo chỉ ở tab Zalo và Hộp thư. Công tắc này chỉ áp cho tin ghi sau đó; tin cũ đổi bằng lệnh omni_crm.ops.hide_zalo_activity.run (tham số reverse). Email không bị ảnh hưởng."
+  },
+  {
+   "fieldname": "messenger_in_activity_enabled",
+   "fieldtype": "Check",
+   "label": "Hiện tin Messenger mới trong tab Hoạt động/Email",
+   "default": "0",
+   "description": "Bật: tin Messenger GHI MỚI hiện thành thẻ trong tab Hoạt động/Email của Lead/Deal (như ADR 0022). Chưa từng lưu hoặc 0 (mặc định) = ẩn: tin Messenger chỉ ở tab Messenger và Hộp thư (ADR 0023). Tin cũ đổi bằng lệnh omni_crm.ops.hide_messenger_activity.run (tham số reverse)."
+  },
+  {
+   "fieldname": "lead_contact_button_disabled",
+   "fieldtype": "Check",
+   "label": "Ẩn nút Tạo liên hệ trên Lead",
+   "default": "0",
+   "description": "V3-06: nút tạo/cập nhật Liên hệ từ dữ liệu Lead (không cần chuyển Deal). Tích để ẩn nút và chặn API."
+  },
+  {
+   "fieldname": "sec_zalo_growth",
+   "fieldtype": "Section Break",
+   "label": "Zalo gói Tăng trưởng (V3-07)",
+   "description": "Xin số điện thoại qua Zalo, hạn mức tin tư vấn ngoài khung 48 giờ. Sửa tay các trường hạn mức khi gia hạn gói OA."
+  },
+  {
+   "fieldname": "phone_request_enabled",
+   "fieldtype": "Check",
+   "label": "Bật luồng xin số điện thoại qua Zalo",
+   "default": "0",
+   "description": "Tắt (mặc định): thẻ xin số (gửi tự động lẫn nút bấm) chỉ tới được tài khoản Zalo thử nghiệm ghi cứng trong code, mọi khách khác bị chặn ở tầng gửi. Bật: tự gửi thẻ xin số sau tin của khách (đủ điều kiện) và sale bấm nút được với mọi khách."
+  },
+  {
+   "fieldname": "phone_request_title",
+   "fieldtype": "Data",
+   "label": "Tiêu đề thẻ xin số",
+   "length": 100,
+   "description": "Tối đa 100 ký tự. Trống = \"Miyano xin phép nhận thông tin liên hệ\"."
+  },
+  {
+   "fieldname": "phone_request_subtitle",
+   "fieldtype": "Small Text",
+   "label": "Nội dung thẻ xin số",
+   "description": "Tối đa 500 ký tự. Trống = câu mặc định của brief V3-07."
+  },
+  {
+   "fieldname": "phone_request_image_url",
+   "fieldtype": "Data",
+   "label": "Ảnh thẻ xin số (URL HTTPS công khai)",
+   "description": "Zalo bắt buộc có ảnh. Trống = logo trên miyano.com.vn."
+  },
+  {
+   "fieldname": "col_zalo_growth",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "zalo_quota_total",
+   "fieldtype": "Int",
+   "label": "Quỹ tin tư vấn ngoài khung 48 giờ (tin/năm)",
+   "default": "500",
+   "description": "Trống hoặc 0 = 500. Cảnh báo ở 80%, chỉ Omni Admin gửi được từ 95%, từ chối ở 100%."
+  },
+  {
+   "fieldname": "zalo_quota_cycle_end",
+   "fieldtype": "Date",
+   "label": "Ngày hết hạn gói OA (cuối chu kỳ quỹ)",
+   "default": "2027-11-09",
+   "description": "Chu kỳ quỹ là 1 năm kết thúc ở ngày này (không phải năm dương lịch). Trống = 09/11/2027."
+  },
+  {
+   "fieldname": "zalo_media_send_enabled",
+   "fieldtype": "Check",
+   "label": "Bật gửi ảnh / tệp qua Zalo cho mọi khách",
+   "default": "0",
+   "description": "Tắt (mặc định): nút đính kèm trên tab Zalo chỉ gửi được tới tài khoản Zalo thử nghiệm ghi cứng trong code, mọi khách khác bị chặn ở tầng gửi. Bật: sale gửi ảnh (JPG/PNG/GIF) và tệp (PDF/DOC/DOCX/CSV) cho mọi khách."
+  },
+  {
+   "fieldname": "messenger_media_send_enabled",
+   "fieldtype": "Check",
+   "label": "Bật gửi ảnh / tệp qua Messenger",
+   "default": "0",
+   "description": "Tắt (mặc định): tab Messenger không có nút đính kèm, máy chủ từ chối gửi tệp. Bật: sale gửi ảnh (JPG/PNG/GIF), video (MP4), âm thanh (MP3/M4A) và tệp (PDF, Word, Excel, CSV, TXT, ZIP) tối đa 25 MB, trong 24 giờ kể từ tin cuối của khách (ADR 0023)."
+  },
+  {
+   "fieldname": "sec_release_gate",
+   "fieldtype": "Section Break",
+   "label": "Quyết định phát hành (V21-08)",
+   "description": "Người chốt quyết định (chủ dự án / người phụ trách) cập nhật các trường này khi quyết định thay đổi. Lệnh kiểm trước phát hành (omni_crm.ops.preflight) đọc chúng; không đoán từ docs/12. Chỉ Omni Admin ghi."
+  },
+  {
+   "fieldname": "q1_allowed",
+   "fieldtype": "Check",
+   "label": "Q1: cho phép bot tự gửi",
+   "default": "0",
+   "description": "Chủ dự án đã chốt Q1 (docs/12) cho phép bot tự gửi. Trường này chỉ GHI NHẬN quyết định để lệnh kiểm đối chiếu; nó KHÔNG mở khóa gì (khóa hạ tầng vẫn là site_config omni_auto_send_allowed)."
+  },
+  {
+   "fieldname": "q11_allowed",
+   "fieldtype": "Check",
+   "label": "Q11: cho phép gửi hội thoại khách sang AI",
+   "default": "0",
+   "description": "Chủ dự án đã chốt Q11 (docs/12) cho phép gửi hội thoại thật sang dịch vụ AI. Chỉ GHI NHẬN quyết định để lệnh kiểm đối chiếu với site_config omni_ai_allow_customer_data; nó KHÔNG mở khóa gì."
+  },
+  {
+   "fieldname": "col_release_gate",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "gate_phan_tich_passed_at",
+   "fieldtype": "Datetime",
+   "label": "Cổng phân tích đã đạt lúc",
+   "description": "Thời điểm cổng phan_tich (docs/08 mục 10) được đo bằng AI thật trên bộ đề đã duyệt và đạt. Trống = chưa đạt."
+  },
+  {
+   "fieldname": "gate_nhap_passed_at",
+   "fieldtype": "Datetime",
+   "label": "Cổng nháp đã đạt lúc",
+   "description": "Thời điểm cổng nhap (docs/08 mục 10) được đo bằng AI thật trên bộ đề đã duyệt và đạt. Trống = chưa đạt."
+  }
+ ],
+ "permissions": [
+  {
+   "role": "Omni Admin",
+   "read": 1,
+   "write": 1,
+   "create": 0,
+   "delete": 0,
+   "report": 1,
+   "export": 0,
+   "email": 0,
+   "print": 0,
+   "share": 0
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "modified": "2026-11-10 16:00:00.000000"
+}
