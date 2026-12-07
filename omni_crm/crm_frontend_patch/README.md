@@ -179,7 +179,8 @@ lời gọi API, DocType hay quyền.
   - Tab Zalo, Messenger, Bình luận: nút và nhãn dùng `FeatherIcon` thay emoji, tên nút qua `label` hoặc `title` (frappe-ui
     xóa `aria-label` truyền vào `Button`); màu bong bóng, viền dùng biến của
     frappe-ui thay lớp màu cố định (`bg-blue-100`, `border-red-400`...). Emoji trong nội dung tin giữ nguyên.
-  - `ActivityHeader.vue`: tiêu đề của 4 tab omni lấy nhãn của tab ("Bình luận", "Trợ lý"), không còn tên kỹ thuật.
+  - `ActivityHeader.vue`: tiêu đề của 4 tab omni lấy nhãn của tab ("Bình luận FB", "Trợ lý"), không còn tên kỹ thuật.
+    Tab bình luận Facebook ở `Lead.vue`, `Deal.vue` đổi nhãn thành "Bình luận FB" để không trùng tab Bình luận của crm.
   - `LayoutHeader.vue`: trên điện thoại, không đủ chỗ thì nhóm nút xuống dòng dưới, canh phải; từ `sm` một dòng như cũ.
     `#app-header` của `MobileAppHeader.vue` được co theo màn hình bằng CSS (`omni-ui.css` mục 9, bám móc
     `omni-mobile-header` của 0005), nên tên dài (chiến dịch, bài viết) cắt bằng dấu … thay vì đẩy nút ra ngoài. Chỉ áp khi
@@ -189,11 +190,16 @@ lời gọi API, DocType hay quyền.
   - `omni-ui.css` mục 9: đệm cột của bảng số liệu (móc `omni-table`), thẻ nháp của bot ở chế độ tối (bám bộ lớp của
     `BotDrafts.vue` trong `extra/bot-drafts-crm`, không sửa tệp extra).
   - Lớp `text-ink-amber-4` (không có trong frappe-ui, chữ thành màu mặc định) đổi thành `text-ink-amber-3`.
+  - Ô chọn có dòng "rỗng" ở trang Marketing (Tất cả, Mọi nền tảng, Mọi chiến dịch, (chưa phân loại), —): `Select` của
+    frappe-ui 0.1.261 bỏ lựa chọn giá trị rỗng, và chỉ đổi chuỗi thành `{ label, value }` khi lựa chọn đầu là chuỗi, nên
+    trước đây không chọn lại được "Tất cả", ô Nền tảng hiện dòng trống. `utils/marketingSelect.js` (mới): dòng rỗng mang
+    giá trị canh `__tat_ca__`, `v-model` đi qua `emptyChoiceModel`, dữ liệu của trang và tham số API vẫn là `''`. Dùng ở
+    Lịch, Báo cáo, Bài viết, Chiến dịch (hộp Thêm bài), Kho tri thức, Thiết lập AI & kiểm duyệt (`docs/12` UIUX-O-1).
   - Không đụng đoạn nào của `extra/*`: patch không chứa các đoạn mà `extra/export-campaign`, `extra/kb-delete`,
     `extra/bot-drafts-crm`, `extra/demo-calendar` sửa.
 - **Áp trên bench chỉ có chuỗi đánh số** (không có `extra/*`): `./apply.sh` áp đủ 0001–0009, `./apply.sh --revert` gỡ về sạch.
-  Đã thử trên bản clone crm v1.73.0 ngày 07/12/2026; vitest trên cây đó: 17 tệp, 423 test qua. Trên cây có
-  `extra/demo-calendar` là 424: test so thanh bên chạy thêm một lần cho mục "Lịch demo".
+  Đã thử trên bản clone crm v1.73.0 ngày 07/12/2026; vitest trên cây đó: 18 tệp, 430 test qua. Trên cây có
+  `extra/demo-calendar` là 431: test so thanh bên chạy thêm một lần cho mục "Lịch demo".
 - **Áp trên máy đang chạy kiểu yhct** (`extra/*` áp tay, `apply.sh --check` từ chối vì tệp chưa commit): áp thẳng tại
   `apps/crm`, theo thứ tự:
 
@@ -232,6 +238,10 @@ lời gọi API, DocType hay quyền.
     ≥ 3:1 ở cả hai chế độ; không `.lớp` trong `:not()`/`:has()`; tập trạng thái tô đỏ ở tab Cuộc gọi khớp tập trạng thái có
     biểu tượng riêng trong tab đó. `tests/unit/fieldPlaceholder.test.js` neo vào đúng hai dòng
     ghép chữ gợi ý trong `crm_fields_layout.py`: crm đổi cách ghép thì test đỏ.
+  - Và của 0009: `tests/unit/marketingSelect.test.js` neo vào bộ lọc lựa chọn trong `Select.vue` của frappe-ui (đổi thì
+    test đỏ để xem lại giá trị canh), kiểm 6 tệp Marketing không còn lựa chọn giá trị rỗng hay mảng trộn, và mọi ô có dòng
+    rỗng gắn `v-model` qua `emptyChoiceModel` (10 ô). `omniTheme.test.js`: nhãn tab bình luận Facebook khác bản dịch tiếng
+    Việt của tab Comments của crm.
   - Nâng crm hoặc frappe-ui mà đổi tên biến hay mất móc thì các test này báo đỏ.
 - **Tạo lại:**
   - Trong worktree crm nhánh `uiux/thiet-ke-lai`, nền là `af1098a`. Nền đó là crm v1.73.0, cộng 0001, 0002, `extra/bot-drafts`,

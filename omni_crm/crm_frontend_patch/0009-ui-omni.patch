@@ -412,6 +412,39 @@ index 0adc1a4..55c6f61 100644
            <slot name="right-header" class="flex items-center gap-2" />
          </div>
        </header>
+diff --git a/frontend/src/components/Settings/Marketing/MarketingAISettings.vue b/frontend/src/components/Settings/Marketing/MarketingAISettings.vue
+index 0863c7f..463d56b 100644
+--- a/frontend/src/components/Settings/Marketing/MarketingAISettings.vue
++++ b/frontend/src/components/Settings/Marketing/MarketingAISettings.vue
+@@ -69,10 +69,10 @@
+         desc="Người có vai trò Marketing Manager."
+       >
+         <FormControl
+-          v-model="form.default_approver"
++          v-model="approverChoice"
+           type="select"
+           class="w-56"
+-          :options="[{ label: '—', value: '' }, ...(approvers.data || [])]"
++          :options="choicesWithEmpty('—', approvers.data || [])"
+           :disabled="!canEditMarketingSettings"
+         />
+       </Row>
+@@ -146,6 +146,7 @@ import {
+   toast,
+ } from 'frappe-ui'
+ import { computed, h, ref, watch } from 'vue'
++import { choicesWithEmpty, emptyChoiceModel } from '@/utils/marketingSelect'
+ 
+ const FIELDS = [
+   'dry_run',
+@@ -178,6 +179,7 @@ const Sep = () =>
+ 
+ const form = ref(null)
+ const original = ref('')
++const approverChoice = emptyChoiceModel(() => form.value, 'default_approver')
+ 
+ const doc = createDocumentResource({
+   doctype: 'Omni Marketing Settings',
 diff --git a/frontend/src/omni-theme.css b/frontend/src/omni-theme.css
 index 85c6d3e..fc3eefe 100644
 --- a/frontend/src/omni-theme.css
@@ -514,6 +547,19 @@ index 7552bb7..df376d7 100644
 +  [class~='bg-white'][class~='max-h-48'][class~='whitespace-pre-wrap'] {
 +  background-color: var(--surface-gray-2);
 +}
+diff --git a/frontend/src/pages/Deal.vue b/frontend/src/pages/Deal.vue
+index 15f7dad..c1890d0 100644
+--- a/frontend/src/pages/Deal.vue
++++ b/frontend/src/pages/Deal.vue
+@@ -626,7 +626,7 @@ const tabs = computed(() => {
+     },
+     {
+       name: 'FacebookComments',
+-      label: __('Bình luận'),
++      label: __('Bình luận FB'),
+       icon: CommentsTabIcon,
+       condition: () => fbCommentEnabled.value,
+     },
 diff --git a/frontend/src/pages/FacebookComments.vue b/frontend/src/pages/FacebookComments.vue
 index d7ef260..9c5b8f6 100644
 --- a/frontend/src/pages/FacebookComments.vue
@@ -562,11 +608,24 @@ index d7ef260..9c5b8f6 100644
                alt=""
              />
              <div class="min-w-0 flex-1">
+diff --git a/frontend/src/pages/Lead.vue b/frontend/src/pages/Lead.vue
+index 0ee448e..71124be 100644
+--- a/frontend/src/pages/Lead.vue
++++ b/frontend/src/pages/Lead.vue
+@@ -495,7 +495,7 @@ const tabs = computed(() => {
+     },
+     {
+       name: 'FacebookComments',
+-      label: __('Bình luận'),
++      label: __('Bình luận FB'),
+       icon: CommentsTabIcon,
+       condition: () => fbCommentEnabled.value,
+     },
 diff --git a/frontend/src/pages/marketing/MarketingCalendar.vue b/frontend/src/pages/marketing/MarketingCalendar.vue
-index a39d2c5..2a2770f 100644
+index a39d2c5..7599c26 100644
 --- a/frontend/src/pages/marketing/MarketingCalendar.vue
 +++ b/frontend/src/pages/marketing/MarketingCalendar.vue
-@@ -2,11 +2,11 @@
+@@ -2,26 +2,27 @@
    <div class="flex h-full flex-col overflow-hidden">
      <LayoutHeader>
        <template #left-header>
@@ -580,7 +639,15 @@ index a39d2c5..2a2770f 100644
          <Button icon="chevron-right" @click="shift(1)" />
          <Button label="Hôm nay" @click="today" />
        </template>
-@@ -20,8 +20,9 @@
+     </LayoutHeader>
+ 
+     <div class="flex flex-wrap items-center gap-2 px-3 pt-3 sm:px-5">
+-      <FormControl v-model="platform" type="select" class="w-40" :options="[{ label: 'Mọi nền tảng', value: '' }, ...PLATFORMS]" />
+-      <FormControl v-model="campaign" type="select" class="w-64" :options="campaignOptions" />
++      <FormControl v-model="platformChoice" type="select" class="w-40" :options="platformOptions" />
++      <FormControl v-model="campaignChoice" type="select" class="w-64" :options="campaignOptions" />
+       <div class="ml-auto flex flex-wrap gap-2 text-xs">
+         <span v-for="(theme, st) in TARGET_THEME" :key="st"><Badge :label="st" :theme="theme" /></span>
        </div>
      </div>
  
@@ -609,7 +676,11 @@ index a39d2c5..2a2770f 100644
              </router-link>
            </div>
          </div>
-@@ -62,12 +63,14 @@ import { API, PLATFORMS, TARGET_THEME } from '@/composables/marketing'
+@@ -59,15 +60,18 @@ import { Badge, FormControl, createResource } from 'frappe-ui'
+ import { ref, computed, watch, onBeforeUnmount } from 'vue'
+ import { globalStore } from '@/stores/global'
+ import { API, PLATFORMS, TARGET_THEME } from '@/composables/marketing'
++import { choicesWithEmpty, emptyChoiceModel } from '@/utils/marketingSelect'
  
  const { $socket } = globalStore()
  const WEEKDAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
@@ -628,8 +699,30 @@ index a39d2c5..2a2770f 100644
  }
  
  const now = new Date()
+@@ -75,12 +79,17 @@ const month = ref(now.getMonth() + 1)
+ const year = ref(now.getFullYear())
+ const platform = ref('')
+ const campaign = ref('')
++const platformChoice = emptyChoiceModel(platform)
++const campaignChoice = emptyChoiceModel(campaign)
++const platformOptions = choicesWithEmpty('Mọi nền tảng', PLATFORMS)
+ 
+ const campaigns = createResource({ url: API + 'list_campaigns', auto: true })
+-const campaignOptions = computed(() => [
+-  { label: 'Mọi chiến dịch', value: '' },
+-  ...(campaigns.data || []).map((c) => ({ label: c.campaign_name, value: c.name })),
+-])
++const campaignOptions = computed(() =>
++  choicesWithEmpty(
++    'Mọi chiến dịch',
++    (campaigns.data || []).map((c) => ({ label: c.campaign_name, value: c.name })),
++  ),
++)
+ 
+ const cal = createResource({
+   url: API + 'get_calendar',
 diff --git a/frontend/src/pages/marketing/MarketingCampaign.vue b/frontend/src/pages/marketing/MarketingCampaign.vue
-index 98f3108..a857c59 100644
+index 98f3108..3ad6506 100644
 --- a/frontend/src/pages/marketing/MarketingCampaign.vue
 +++ b/frontend/src/pages/marketing/MarketingCampaign.vue
 @@ -2,7 +2,7 @@
@@ -641,6 +734,48 @@ index 98f3108..a857c59 100644
            Chiến dịch
          </router-link>
          <span class="text-ink-gray-4">/</span>
+@@ -113,11 +113,11 @@
+           <FormControl v-model="draft.title" label="Tiêu đề" />
+           <FormControl v-model="draft.caption" type="textarea" :rows="6" label="Caption" />
+           <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+-            <FormControl v-model="draft.pillar" type="select" label="Trụ cột" :options="pillarOptions" />
+-            <FormControl v-model="draft.funnel_stage" type="select" label="Giai đoạn phễu" :options="['', ...FUNNEL]" />
++            <FormControl v-model="pillarChoice" type="select" label="Trụ cột" :options="pillarOptions" />
++            <FormControl v-model="funnelChoice" type="select" label="Giai đoạn phễu" :options="funnelOptions" />
+             <FormControl v-model="draft.platform" type="select" label="Nền tảng" :options="['Facebook', 'Zalo OA']" />
+             <FormControl v-model="draft.post_format" type="select" label="Định dạng" :options="FORMATS[draft.platform]" />
+-            <FormControl v-model="draft.channel_account" type="select" label="Kênh" :options="channelOptions" />
++            <FormControl v-model="draft.channel_account" type="select" label="Kênh" placeholder="Chọn kênh" :options="channelOptions" />
+             <FormControl v-model="draft.when" type="datetime-local" label="Giờ đăng" />
+           </div>
+           <p class="text-p-sm text-ink-gray-5">Bài mới ở trạng thái Nháp. Mở bài để chấm điểm AI, thêm ảnh (hoặc video, PDF) và gửi duyệt.</p>
+@@ -149,6 +149,7 @@ import {
+   errorText,
+ } from '@/composables/marketing'
+ import { campaignTimeline } from '@/utils/campaignTimeline'
++import { choicesWithEmpty, emptyChoiceModel } from '@/utils/marketingSelect'
+ 
+ const props = defineProps({ name: { type: String, required: true } })
+ const router = useRouter()
+@@ -192,7 +193,8 @@ const pillars = createResource({
+   params: { doctype: 'Omni Content Pillar', filters: { is_active: 1 }, fields: ['name'], limit_page_length: 0 },
+   auto: true,
+ })
+-const pillarOptions = computed(() => ['', ...(pillars.data || []).map((p) => p.name)])
++const pillarOptions = computed(() => choicesWithEmpty('—', (pillars.data || []).map((p) => p.name)))
++const funnelOptions = choicesWithEmpty('—', FUNNEL)
+ const channels = createResource({ url: API + 'get_social_channels', auto: true })
+ const channelOptions = computed(() =>
+   (channels.data || [])
+@@ -203,6 +205,8 @@ const channelOptions = computed(() =>
+ const showNew = ref(false)
+ const saving = ref(false)
+ const draft = reactive({})
++const pillarChoice = emptyChoiceModel(draft, 'pillar')
++const funnelChoice = emptyChoiceModel(draft, 'funnel_stage')
+ function openNew() {
+   Object.assign(draft, {
+     title: '',
 diff --git a/frontend/src/pages/marketing/MarketingCampaigns.vue b/frontend/src/pages/marketing/MarketingCampaigns.vue
 index 2a24fa7..a89f842 100644
 --- a/frontend/src/pages/marketing/MarketingCampaigns.vue
@@ -655,7 +790,7 @@ index 2a24fa7..a89f842 100644
        <template #right-header>
          <Button label="Làm mới" icon-left="refresh-cw" @click="campaigns.reload()" />
 diff --git a/frontend/src/pages/marketing/MarketingKB.vue b/frontend/src/pages/marketing/MarketingKB.vue
-index f84c64d..c127686 100644
+index f84c64d..9cab47a 100644
 --- a/frontend/src/pages/marketing/MarketingKB.vue
 +++ b/frontend/src/pages/marketing/MarketingKB.vue
 @@ -2,7 +2,7 @@
@@ -685,8 +820,50 @@ index f84c64d..c127686 100644
                  <div class="whitespace-pre-wrap rounded bg-surface-gray-1 px-3 py-2 text-p-base">{{ answer.answer }}</div>
                  <div v-if="answer.sources.length" class="flex flex-col gap-1">
                    <div class="text-p-sm text-ink-gray-5">Nguồn:</div>
+@@ -135,7 +135,7 @@
+       <template #body-content>
+         <div class="flex flex-col gap-3">
+           <FormControl v-model="up.title" label="Tên tài liệu" />
+-          <FormControl v-model="up.category" type="select" label="Danh mục" :options="categoryOptions" />
++          <FormControl v-model="categoryChoice" type="select" label="Danh mục" :options="categoryOptions" />
+           <FileUploader :uploadArgs="{ private: true }" fileTypes=".pdf,.docx,.txt,.md" @success="(f) => (up.file = f)">
+             <template #default="{ openFileSelector, uploading }">
+               <Button :label="uploading ? 'Đang tải…' : up.file ? up.file.file_name : 'Chọn tệp (PDF, DOCX, TXT, MD)'" icon-left="paperclip" @click="openFileSelector" />
+@@ -187,6 +187,7 @@ import { Badge, Dialog, FormControl, FileUploader, Switch, createResource, call,
+ import { ref, reactive, computed } from 'vue'
+ import { marketingHub } from '@/composables/marketingHub'
+ import { API, api, fmtDateTime, errorText } from '@/composables/marketing'
++import { choicesWithEmpty, emptyChoiceModel } from '@/utils/marketingSelect'
+ 
+ const DOC_THEME = { 'Đang xử lý': 'blue', 'Đã lập chỉ mục': 'green', 'Lỗi': 'red' }
+ const isManager = computed(() => Boolean(marketingHub.data?.is_manager))
+@@ -197,10 +198,12 @@ const category = ref('')
+ const shown = computed(() =>
+   docs.value.filter((d) => !category.value || (category.value === '-' ? !d.category : d.category === category.value)),
+ )
+-const categoryOptions = computed(() => [
+-  { label: '(chưa phân loại)', value: '' },
+-  ...(kb.data?.categories || []).filter((c) => c.is_active).map((c) => ({ label: c.category_name, value: c.name })),
+-])
++const categoryOptions = computed(() =>
++  choicesWithEmpty(
++    '(chưa phân loại)',
++    (kb.data?.categories || []).filter((c) => c.is_active).map((c) => ({ label: c.category_name, value: c.name })),
++  ),
++)
+ 
+ async function toggle(doc, value) {
+   try {
+@@ -247,6 +250,7 @@ async function remove() {
+ const showUpload = ref(false)
+ const saving = ref(false)
+ const up = reactive({})
++const categoryChoice = emptyChoiceModel(up, 'category')
+ function openUpload() {
+   Object.assign(up, { title: '', category: category.value && category.value !== '-' ? category.value : '', file: null })
+   showUpload.value = true
 diff --git a/frontend/src/pages/marketing/MarketingPost.vue b/frontend/src/pages/marketing/MarketingPost.vue
-index 4947fda..293809f 100644
+index 4947fda..ef66662 100644
 --- a/frontend/src/pages/marketing/MarketingPost.vue
 +++ b/frontend/src/pages/marketing/MarketingPost.vue
 @@ -2,7 +2,7 @@
@@ -716,7 +893,23 @@ index 4947fda..293809f 100644
                <h3 class="text-base font-medium text-ink-gray-8">Nội dung</h3>
                <div class="flex items-center gap-2 text-p-sm">
                  Điểm chất lượng:
-@@ -311,7 +311,7 @@
+@@ -69,12 +69,12 @@
+               <FormControl v-model="form.title" label="Tiêu đề" :disabled="!d.can_edit" />
+               <FormControl v-model="form.caption" type="textarea" :rows="9" label="Caption" :disabled="!d.can_edit" />
+               <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+-                <FormControl v-model="form.pillar" type="select" label="Trụ cột" :options="pillarOptions" :disabled="!d.can_edit" />
++                <FormControl v-model="pillarChoice" type="select" label="Trụ cột" :options="pillarOptions" :disabled="!d.can_edit" />
+                 <FormControl
+-                  v-model="form.funnel_stage"
++                  v-model="funnelChoice"
+                   type="select"
+                   label="Giai đoạn phễu"
+-                  :options="['', ...FUNNEL]"
++                  :options="funnelOptions"
+                   :disabled="!d.can_edit"
+                 />
+               </div>
+@@ -311,10 +311,10 @@
              label="Định dạng"
              :options="formatOptions(FORMATS[tdraft.platform], item)"
            />
@@ -724,9 +917,40 @@ index 4947fda..293809f 100644
 +          <p v-if="dialogNeed" class="text-p-sm text-ink-amber-3">
              Bài chưa có {{ dialogNeed }}: tải lên ở mục "Video và tài liệu PDF" trước khi duyệt.
            </p>
-           <FormControl v-model="tdraft.channel_account" type="select" label="Kênh" :options="channelOptions" />
+-          <FormControl v-model="tdraft.channel_account" type="select" label="Kênh" :options="channelOptions" />
++          <FormControl v-model="tdraft.channel_account" type="select" label="Kênh" placeholder="Chọn kênh" :options="channelOptions" />
+           <FormControl v-model="tdraft.when" type="datetime-local" label="Giờ đăng" />
+         </div>
+       </template>
+@@ -344,6 +344,7 @@ import {
+   errorText,
+   callShowMessages,
+ } from '@/composables/marketing'
++import { choicesWithEmpty, emptyChoiceModel } from '@/utils/marketingSelect'
+ import {
+   FILE_SLOTS,
+   NEED_FILE,
+@@ -372,6 +373,9 @@ const FIELDS = ['title', 'caption', 'pillar', 'funnel_stage', 'landing_page', 'u
+ const form = reactive({})
+ watch(item, (v) => v && FIELDS.forEach((f) => (form[f] = v[f] || '')), { immediate: true })
+ const dirty = computed(() => item.value && FIELDS.some((f) => (form[f] || '') !== (item.value[f] || '')))
++const pillarChoice = emptyChoiceModel(form, 'pillar')
++const funnelChoice = emptyChoiceModel(form, 'funnel_stage')
++const funnelOptions = choicesWithEmpty('—', FUNNEL)
+ 
+ const canScore = computed(() => d.value?.can_edit && (form.caption || '').trim())
+ const canApprove = computed(
+@@ -576,7 +580,7 @@ const pillars = createResource({
+   params: { doctype: 'Omni Content Pillar', filters: { is_active: 1 }, fields: ['name'], limit_page_length: 0 },
+   auto: true,
+ })
+-const pillarOptions = computed(() => ['', ...(pillars.data || []).map((p) => p.name)])
++const pillarOptions = computed(() => choicesWithEmpty('—', (pillars.data || []).map((p) => p.name)))
+ 
+ function onUpdate(data) {
+   if ((data?.item || data?.content_item) === props.name) detail.reload()
 diff --git a/frontend/src/pages/marketing/MarketingReport.vue b/frontend/src/pages/marketing/MarketingReport.vue
-index 9da812a..fea7131 100644
+index 9da812a..8bdcc0f 100644
 --- a/frontend/src/pages/marketing/MarketingReport.vue
 +++ b/frontend/src/pages/marketing/MarketingReport.vue
 @@ -2,7 +2,7 @@
@@ -738,6 +962,23 @@ index 9da812a..fea7131 100644
        </template>
        <template #right-header>
          <Button label="Làm mới" icon-left="refresh-cw" :loading="report.loading" @click="report.reload()" />
+@@ -11,13 +11,13 @@
+     </LayoutHeader>
+ 
+     <div class="flex flex-wrap items-end gap-2 px-3 pt-3 sm:px-5">
+-      <FormControl v-model="f.campaign" type="select" label="Chiến dịch" class="w-64" :options="campaignOptions" />
++      <FormControl v-model="campaignChoice" type="select" label="Chiến dịch" class="w-64" :options="campaignOptions" />
+       <FormControl
+-        v-model="f.platform"
++        v-model="platformChoice"
+         type="select"
+         label="Nền tảng"
+         class="w-40"
+-        :options="[{ label: 'Tất cả', value: '' }, ...PLATFORMS]"
++        :options="platformOptions"
+       />
+       <FormControl v-model="f.from_date" type="date" label="Từ ngày" class="w-40" />
+       <FormControl v-model="f.to_date" type="date" label="Đến ngày" class="w-40" />
 @@ -41,7 +41,7 @@
          <div class="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
            <section class="rounded-lg border border-outline-gray-2 p-4">
@@ -756,8 +997,221 @@ index 9da812a..fea7131 100644
                <thead class="text-ink-gray-5">
                  <tr>
                    <th class="py-1 text-left font-normal">Bài viết</th>
+@@ -142,15 +142,21 @@ import { Badge, FormControl, createResource } from 'frappe-ui'
+ import { reactive, computed, watch } from 'vue'
+ import { showSettings, activeSettingsPage } from '@/composables/settings'
+ import { API, PLATFORMS, ITEM_THEME, dash, fmtDateTime, errorText } from '@/composables/marketing'
++import { choicesWithEmpty, emptyChoiceModel } from '@/utils/marketingSelect'
+ 
+ const f = reactive({ campaign: '', platform: '', from_date: '', to_date: '' })
+ const cleanFilters = () => Object.fromEntries(Object.entries(f).filter(([, v]) => v))
++const campaignChoice = emptyChoiceModel(f, 'campaign')
++const platformChoice = emptyChoiceModel(f, 'platform')
++const platformOptions = choicesWithEmpty('Tất cả', PLATFORMS)
+ 
+ const campaigns = createResource({ url: API + 'list_campaigns', auto: true })
+-const campaignOptions = computed(() => [
+-  { label: 'Tất cả', value: '' },
+-  ...(campaigns.data || []).map((c) => ({ label: c.campaign_name, value: c.name })),
+-])
++const campaignOptions = computed(() =>
++  choicesWithEmpty(
++    'Tất cả',
++    (campaigns.data || []).map((c) => ({ label: c.campaign_name, value: c.name })),
++  ),
++)
+ 
+ const report = createResource({
+   url: API + 'marketing_report',
+diff --git a/frontend/src/utils/marketingSelect.js b/frontend/src/utils/marketingSelect.js
+new file mode 100644
+index 0000000..41ad46c
+--- /dev/null
++++ b/frontend/src/utils/marketingSelect.js
+@@ -0,0 +1,27 @@
++// Ô chọn (FormControl type="select") có dòng "rỗng" ở các trang Marketing: Tất cả, Mọi nền tảng, (chưa phân loại), —.
++// Select của frappe-ui 0.1.261 (Select.vue, selectOptions) bỏ mọi lựa chọn có giá trị rỗng, và chỉ đổi chuỗi thành
++// { label, value } khi lựa chọn ĐẦU là chuỗi. Vì vậy dòng rỗng dùng giá trị canh EMPTY_CHOICE; dữ liệu của trang và
++// tham số gửi API vẫn là '' như cũ (docs/12 UIUX-O-1).
++import { computed } from 'vue'
++
++export const EMPTY_CHOICE = '__tat_ca__'
++
++/** Lựa chọn cho ô chọn có dòng rỗng: dòng rỗng mang giá trị canh, mọi dòng ở dạng { label, value }. */
++export function choicesWithEmpty(emptyLabel, items = []) {
++  return [
++    { label: emptyLabel, value: EMPTY_CHOICE },
++    ...items.map((x) => (typeof x === 'string' ? { label: x, value: x } : x)),
++  ]
++}
++
++/** v-model cho ô chọn có dòng rỗng: '' (hoặc null) đọc thành giá trị canh, giá trị canh ghi lại thành ''. */
++export function emptyChoiceModel(source, key = 'value') {
++  const target = () => (typeof source === 'function' ? source() : source)
++  return computed({
++    get: () => target()?.[key] || EMPTY_CHOICE,
++    set: (v) => {
++      const o = target()
++      if (o) o[key] = v === EMPTY_CHOICE ? '' : v
++    },
++  })
++}
+diff --git a/frontend/tests/unit/marketingSelect.test.js b/frontend/tests/unit/marketingSelect.test.js
+new file mode 100644
+index 0000000..b38b2c4
+--- /dev/null
++++ b/frontend/tests/unit/marketingSelect.test.js
+@@ -0,0 +1,148 @@
++import fs from 'fs'
++import path from 'path'
++import { describe, expect, it } from 'vitest'
++import { reactive, ref } from 'vue'
++import {
++  EMPTY_CHOICE,
++  choicesWithEmpty,
++  emptyChoiceModel,
++} from '@/utils/marketingSelect'
++
++const root = path.resolve(__dirname, '../..')
++const read = (f) => fs.readFileSync(path.join(root, f), 'utf8')
++
++// Bộ lọc lựa chọn của Select.vue frappe-ui đang cài; đổi thì test báo để xem lại giá trị canh (docs/12 UIUX-O-1).
++const selectSrc = read(
++  'node_modules/frappe-ui/src/components/Select/Select.vue',
++)
++const keptBySelect = (options) => {
++  const str = typeof options?.[0] == 'string'
++  const tmp = options?.map((x) => ({ label: x, value: x }))
++  return (str ? tmp : options)?.filter((x) => x && String(x.value)) || []
++}
++
++const FILES = [
++  'src/pages/marketing/MarketingCalendar.vue',
++  'src/pages/marketing/MarketingReport.vue',
++  'src/pages/marketing/MarketingPost.vue',
++  'src/pages/marketing/MarketingCampaign.vue',
++  'src/pages/marketing/MarketingKB.vue',
++  'src/components/Settings/Marketing/MarketingAISettings.vue',
++]
++
++describe('ô chọn có dòng rỗng ở trang Marketing', () => {
++  it('Select của frappe-ui vẫn lọc như khi viết giá trị canh', () => {
++    expect(selectSrc).toContain(
++      "const str = typeof props.options?.[0] == 'string'",
++    )
++    expect(selectSrc).toContain('.filter((x) => x && String(x.value))')
++  })
++
++  it('dòng rỗng mang giá trị canh, Select giữ lại; chuỗi đổi thành { label, value }', () => {
++    const opts = choicesWithEmpty('Mọi nền tảng', [
++      'Facebook',
++      'Zalo OA',
++      'TikTok',
++    ])
++    expect(opts).toEqual([
++      { label: 'Mọi nền tảng', value: EMPTY_CHOICE },
++      { label: 'Facebook', value: 'Facebook' },
++      { label: 'Zalo OA', value: 'Zalo OA' },
++      { label: 'TikTok', value: 'TikTok' },
++    ])
++    expect(keptBySelect(opts)).toEqual(opts)
++    // Cách cũ: dòng rỗng bị bỏ, chuỗi sau đối tượng thành dòng không chữ.
++    const cu = keptBySelect([
++      { label: 'Mọi nền tảng', value: '' },
++      'Facebook',
++      'Zalo OA',
++    ])
++    expect(cu.map((o) => o.label)).toEqual([undefined, undefined])
++    const doiTuong = [{ label: 'Chiến dịch A', value: 'CD-A' }]
++    expect(choicesWithEmpty('Tất cả', doiTuong).slice(1)).toEqual(doiTuong)
++    expect(choicesWithEmpty('—')).toEqual([{ label: '—', value: EMPTY_CHOICE }])
++  })
++
++  it('v-model: rỗng đọc thành giá trị canh, chọn dòng rỗng ghi lại "", giá trị khác giữ nguyên', () => {
++    const platform = ref('')
++    const m1 = emptyChoiceModel(platform)
++    expect(m1.value).toBe(EMPTY_CHOICE)
++    m1.value = 'Facebook'
++    expect(platform.value).toBe('Facebook')
++    expect(m1.value).toBe('Facebook')
++    m1.value = EMPTY_CHOICE
++    expect(platform.value).toBe('')
++
++    const f = reactive({ campaign: null })
++    const m2 = emptyChoiceModel(f, 'campaign')
++    expect(m2.value).toBe(EMPTY_CHOICE)
++    m2.value = 'CD-A'
++    expect(f.campaign).toBe('CD-A')
++    m2.value = EMPTY_CHOICE
++    expect(f.campaign).toBe('')
++
++    // Đối tượng thay cả khối khi tải lại (Cài đặt AI): đọc qua hàm.
++    const form = ref(null)
++    const m3 = emptyChoiceModel(() => form.value, 'default_approver')
++    expect(m3.value).toBe(EMPTY_CHOICE)
++    m3.value = 'a@x.vn' // chưa tải: không lỗi, không ghi
++    expect(form.value).toBe(null)
++    form.value = { default_approver: 'a@x.vn' }
++    expect(m3.value).toBe('a@x.vn')
++    m3.value = EMPTY_CHOICE
++    expect(form.value.default_approver).toBe('')
++  })
++
++  it('các trang Marketing không còn lựa chọn giá trị rỗng hay mảng trộn chuỗi với đối tượng', () => {
++    let soTep = 0
++    for (const f of FILES) {
++      const src = read(f)
++      expect(src, f).not.toMatch(/value: ''/)
++      expect(src, f).not.toMatch(/\[''\s*,/)
++      expect(src, f).not.toMatch(/\},\s*\.\.\.PLATFORMS/)
++      expect(src, f).toContain("from '@/utils/marketingSelect'")
++      soTep++
++    }
++    expect(soTep).toBe(6)
++  })
++
++  it('ô nào có dòng rỗng (choicesWithEmpty) thì v-model là emptyChoiceModel, để giá trị canh không lọt ra API', () => {
++    let soO = 0
++    for (const f of FILES) {
++      const src = read(f)
++      const coDongRong = new Set(
++        [
++          ...src.matchAll(
++            /const (\w+) = (?:computed\(\(\) =>\s*)?choicesWithEmpty\(/g,
++          ),
++        ].map((m) => m[1]),
++      )
++      const boChon = new Set(
++        [...src.matchAll(/const (\w+) = emptyChoiceModel\(/g)].map((m) => m[1]),
++      )
++      for (const m of src.matchAll(/<FormControl\b([^>]*?)\/>/gs)) {
++        const the = m[1]
++        if (!/type="select"/.test(the)) continue
++        const opts = the.match(/:options="([^"]+)"/)?.[1] || ''
++        if (!coDongRong.has(opts) && !opts.startsWith('choicesWithEmpty('))
++          continue
++        const vm = the.match(/v-model="([^"]+)"/)?.[1]
++        expect(boChon.has(vm), `${f}: v-model="${vm}" :options="${opts}"`).toBe(
++          true,
++        )
++        soO++
++      }
++    }
++    // Lịch 2, Báo cáo 2, Bài 2, Chiến dịch 2, Kho tri thức 1, Cài đặt AI 1.
++    expect(soO).toBe(10)
++  })
++
++  it('ô Kênh của hộp Thêm bài, Thêm nền tảng có chữ gợi ý tiếng Việt', () => {
++    for (const f of [
++      'src/pages/marketing/MarketingPost.vue',
++      'src/pages/marketing/MarketingCampaign.vue',
++    ]) {
++      expect(read(f), f).toMatch(/label="Kênh" placeholder="Chọn kênh"/)
++    }
++  })
++})
 diff --git a/frontend/tests/unit/omniTheme.test.js b/frontend/tests/unit/omniTheme.test.js
-index 8d47ab1..dfda901 100644
+index 8d47ab1..850e135 100644
 --- a/frontend/tests/unit/omniTheme.test.js
 +++ b/frontend/tests/unit/omniTheme.test.js
 @@ -110,6 +110,36 @@ describe('omni-theme.css khớp frappe-ui đang cài', () => {
@@ -812,7 +1266,7 @@ index 8d47ab1..dfda901 100644
    }
    it.each(Object.entries(HOOKS))('%s còn đủ móc', (file, hooks) => {
      const src = fs.readFileSync(path.join(root, file), 'utf8')
-@@ -524,6 +562,178 @@ describe('omni-ui.css (lớp hình khối) khớp frappe-ui và template', () =>
+@@ -524,6 +562,193 @@ describe('omni-ui.css (lớp hình khối) khớp frappe-ui và template', () =>
      )
    })
  
@@ -938,6 +1392,21 @@ index 8d47ab1..dfda901 100644
 +    }
 +  })
 +
++  it('tab bình luận Facebook không trùng tên tab Bình luận của crm (docs/12 UIUX-O-4)', () => {
++    const po = fs.readFileSync(path.join(root, '../crm/locale/vi.po'), 'utf8')
++    const crmComments = po.match(/^msgid "Comments"\nmsgstr "([^"]*)"/m)[1]
++    expect(crmComments).toBe('Bình luận')
++    for (const f of ['src/pages/Lead.vue', 'src/pages/Deal.vue']) {
++      const src = fs.readFileSync(path.join(root, f), 'utf8')
++      expect(src, f).toMatch(/name: 'Comments',\s*label: __\('Comments'\)/)
++      const fb = src.match(
++        /name: 'FacebookComments',\s*label: __\('([^']+)'\)/,
++      )[1]
++      expect(fb, f).toBe('Bình luận FB')
++      expect(fb, f).not.toBe(crmComments)
++    }
++  })
++
 +  it('đầu trang: cột trái co được (min-w-0), tên trang omni cắt "…" thay vì xuống dòng', () => {
 +    const lh = fs.readFileSync(
 +      path.join(root, 'src/components/LayoutHeader.vue'),
@@ -991,7 +1460,7 @@ index 8d47ab1..dfda901 100644
    it('dải nhận diện trên điện thoại: chip đứng đầu, nhóm nút thao tác đứng cuối thanh', () => {
      for (const [f, e] of [
        ['src/pages/MobileLead.vue', 'lead'],
-@@ -562,6 +772,26 @@ describe('tương phản WCAG của bảng token', () => {
+@@ -562,6 +787,26 @@ describe('tương phản WCAG của bảng token', () => {
      'ink-cyan-1',
    ]
  
@@ -1018,7 +1487,7 @@ index 8d47ab1..dfda901 100644
    it.each(text)('sáng: %s trên nền trắng >= 4,5:1', (name) => {
      expect(
        contrast(L[`--${name}`], L['--surface-white']),
-@@ -615,6 +845,49 @@ describe('tương phản WCAG của bảng token', () => {
+@@ -615,6 +860,49 @@ describe('tương phản WCAG của bảng token', () => {
      ).toBeGreaterThanOrEqual(4.5)
    })
  
