@@ -13,7 +13,7 @@ Ngoại lệ có chủ đích của quy tắc "không sửa app `crm`": chỉ **
 | `0006-ui-dashboard.patch` | Thiết kế lại /crm, Trang tổng quan: thẻ có viền ở cả hai chế độ, số liệu đậm, đầu trang di động gọn (mục "Giao diện Miyano" dưới) |
 | `0007-ui-nghiep-vu.patch` | Thiết kế lại /crm, trang danh sách: trạng thái Lead/Deal dạng viên, dòng rê chuột ở chế độ tối, thẻ kanban và thẻ Ghi chú nổi khi rê chuột, trạng thái trống có linh vật Miyano (mục "Giao diện Miyano" dưới) |
 | `0008-ui-chi-tiet.patch` | Thiết kế lại /crm, trang chi tiết: biểu tượng dòng thời gian tô màu theo loại, chữ gợi ý ô trường bảng bên tiếng Việt, chữ tab trống dịch được, nhận diện Lead/Deal/Liên hệ/Tổ chức trên điện thoại (mục "Giao diện Miyano" dưới) |
-| `0009-ui-omni.patch` | Thiết kế lại /crm, phần omni_crm: tab Zalo/Messenger/Bình luận/Trợ lý dùng biểu tượng và màu của frappe-ui, thanh tab cuộn tới tab đang chọn, chế độ tối đọc được ở các trang marketing, bố cục mới của trang Chiến dịch và trang Bài đăng, lịch đăng content và trang Bình luận Facebook dùng được trên điện thoại (mục "Giao diện Miyano" dưới) |
+| `0009-ui-omni.patch` | Thiết kế lại /crm, phần omni_crm: tab Zalo/Messenger/Bình luận/Trợ lý dùng biểu tượng và màu của frappe-ui, thanh tab cuộn tới tab đang chọn, tab Trợ lý gọi `start_session` một lần khi mở, chế độ tối đọc được ở các trang marketing, bố cục mới của trang Chiến dịch và trang Bài đăng, lịch đăng content và trang Bình luận Facebook dùng được trên điện thoại (mục "Giao diện Miyano" dưới) |
 | `apply.sh` | Áp / kiểm (`--check`) / gỡ (`--revert`) patch. Idempotent. Từ chối nếu crm không đúng commit, nếu tệp đích đang bị sửa, hoặc patch không khớp. Kiểm theo chuỗi (patch sau được sửa tệp patch trước đã sửa) |
 | `build.sh` | Dựng lại giao diện (`yarn build`) bằng Node >= 20.19; sao lưu giao diện đang chạy và tự phục hồi nếu build lỗi |
 | `CRM_VERSION` | tag và commit crm mà patch dành cho |
@@ -186,6 +186,17 @@ lời gọi API, DocType hay quyền.
     `utils/omniTabs.js` (mới), `useActiveTabInView`: cuộn tab đang chọn vào khung khi Tabs dựng xong, khi đổi tab, khi danh
     sách tab đổi; tab đã thấy trọn thì không cuộn. Bốn trang gắn `ref="tabsEl"` lên `Tabs` và gọi hàm sau
     `useActiveTabManager` (mỗi trang 5 dòng).
+  - Tab Trợ lý (`docs/12` UIUX-P-5). Bấm sang tab thì `AssistantTab.vue` (của 0001) được dựng ba lần trong chưa tới nửa
+    giây, và mỗi lần gọi `start_session`. Hai nguyên nhân, cả hai không sửa:
+    - `Tabs` của frappe-ui dựng một `Activities` cho mỗi `TabsContent`. `Activities` của tab cũ còn vẽ tab mới một nhịp
+      trước khi bị gỡ.
+    - `App.vue` của crm gắn `:key="$route.fullPath"` cho `router-view`, nên đổi `#tab` là dựng lại cả trang.
+    - Hậu quả: trên site mới, ba lời gọi tranh số series `AST` và một lời gọi trả 500. Bản cũ còn có thể đóng phiên ngay sau
+      khi bản mới mở lại nó.
+    - Sửa: `utils/omniAssistant.js` (mới). Các bản tab của cùng bản ghi dùng chung một lời gọi `start_session` (đang chạy
+      hoặc xong chưa quá 2 giây). Bản cuối cùng bị gỡ thì phiên đóng sau 1,5 giây; tab dựng lại trong lúc đó thì giữ phiên.
+      Đóng trang (`pagehide`) thì đóng ngay như cũ.
+    - `AssistantTab.vue` chỉ đổi chỗ gọi `start_session`, `close_session`. Không đổi API.
   - Đầu trang (`docs/12` UIUX-P-6). `#app-header` (`AppHeader.vue` trên máy tính, `MobileAppHeader.vue` trên điện thoại)
     là `flex-1`, nên rộng bằng nội dung; tên dài đẩy nút ra ngoài màn hình. Ví dụ: Lead 1138px trong khung 794px ở 1024.
     - CSS (`omni-ui.css` mục 9) cho nó co bằng khung, khi bên trong là đầu trang mặc định của `LayoutHeader` (thẻ header có
@@ -266,7 +277,10 @@ lời gọi API, DocType hay quyền.
     thái bài trong `ITEM_THEME` có chỗ trong các bước duyệt; nhóm của thanh phân bổ khớp cột đếm của `list_campaigns`; trang
     Bài đăng còn đủ nút và thao tác. `omniTheme.test.js` (UIUX-P-6) kiểm ba thứ: `#app-header` của `AppHeader.vue`; luật co
     và luật cắt mục cuối; cấu trúc `Breadcrumbs.vue` mà luật bám (khối `text-ellipsis whitespace-nowrap`, mục a/button,
-    tên là span không lớp). Nó cũng kiểm bốn trang dùng `Breadcrumbs` có biểu tượng mang lớp.
+    tên là span không lớp). Nó cũng kiểm bốn trang dùng `Breadcrumbs` có biểu tượng mang lớp. `omniAssistant.test.js`
+    (UIUX-P-5): ba bản dựng sát nhau một lời gọi; hẹn đóng, hủy hẹn, đóng ngay khi `pagehide`; lỗi; "Cuộc trò chuyện mới".
+    Nó neo hai nguyên nhân (`router-view` theo `fullPath` trong `App.vue`, mỗi `TabsContent` của frappe-ui một
+    `Activities`), và kiểm `AssistantTab.vue` gọi qua bộ giữ phiên.
   - Nâng crm hoặc frappe-ui mà đổi tên biến hay mất móc thì các test này báo đỏ.
 - **Tạo lại:**
   - Trong worktree crm nhánh `uiux/thiet-ke-lai`, nền là `af1098a`. Nền đó là crm v1.73.0, cộng 0001, 0002, `extra/bot-drafts`,
