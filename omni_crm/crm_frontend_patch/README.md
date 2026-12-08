@@ -308,7 +308,12 @@ lời gọi API, DocType hay quyền.
 - Thiết lập > Mạng xã hội: dòng YouTube (Channel ID, không có dòng mã truy cập), nút **Kết nối** / **Định Cấu Hình**
   mở `/app/omni-youtube-settings`, **Kiểm tra quyền** gọi `check_channel("youtube")`.
 - Máy chủ cũ chưa có ADR 0039 thì chọn YouTube sẽ báo lỗi khi lưu (ô `platform` không có YouTube): cài mã máy chủ trước.
-- Số test (`npx vitest run`, 08/12/2026, trên 0001–0010): **13 tệp, 295 test**.
+- Số test (`npx vitest run`, 08/12/2026): trên `apply.sh` 0001–0010 **21 tệp, 473 test**; trên bản yhct (ảnh chụp
+  07/12 + 0003 + gói giao diện 0004–0009 + 0010, có `extra/*`) **21 tệp, 474 test**.
+- Trang Bài đăng, Chiến dịch dùng bố cục mới của 0009: hộp YouTube nằm trong hộp **Thêm nền tảng** / **Sửa nền tảng**,
+  dòng nền tảng ghi `Video · <tên kênh> · <chế độ hiển thị>`, khung xem trước lấy tên kênh YouTube. Ô **Kênh** giữ
+  `label="Kênh" placeholder="Chọn kênh"` trên một dòng (test `marketingSelect.test.js` dò đúng chuỗi đó).
+- Không đụng hunk của `extra/*`: trên máy đã áp tay `extra/*` (yhct) thì `git apply 0010-youtube.patch` vẫn áp được.
 - Tạo lại 0010: crm sạch ở 3942bf6, `apply.sh` 0001–0009, `git add -A` (mốc), sửa, rồi
   `git diff -- frontend/src frontend/tests > .../0010-youtube.patch`.
 
