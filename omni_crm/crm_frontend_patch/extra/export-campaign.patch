@@ -1,0 +1,24 @@
+diff --git a/frontend/src/pages/marketing/MarketingCampaign.vue b/frontend/src/pages/marketing/MarketingCampaign.vue
+--- a/frontend/src/pages/marketing/MarketingCampaign.vue
++++ b/frontend/src/pages/marketing/MarketingCampaign.vue
+@@ -9,6 +9,8 @@
+         <span class="truncate text-lg font-medium text-ink-gray-8">{{ c?.campaign_name || name }}</span>
+       </template>
+       <template #right-header>
++        <Button label="Xuất Excel" icon-left="download" :disabled="!items.length" @click="exportFile('xlsx')" />
++        <Button label="Xuất Word" icon-left="download" :disabled="!items.length" @click="exportFile('docx')" />
+         <Button label="Thêm bài" icon-left="plus" @click="openNew" />
+         <Button
+           :label="approveLabel"
+@@ -127,6 +129,11 @@
+   detail.data?.require_approval && !detail.data?.is_manager ? 'Gửi duyệt cả chiến dịch' : 'Duyệt và lên lịch',
+ )
+ 
++// Tải tệp Excel / Word của chiến dịch: nội dung từng bài, lịch đăng, link bài, kèm ảnh (đọc từ kho MinIO)
++function exportFile(fmt) {
++  window.open(`/api/method/${API}export_campaign?name=${encodeURIComponent(props.name)}&fmt=${fmt}`, '_blank')
++}
++
+ const results = ref([])
+ const approving = ref(false)
+ async function approveAll() {

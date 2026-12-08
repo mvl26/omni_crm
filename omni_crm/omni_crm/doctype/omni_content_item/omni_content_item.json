@@ -1,7 +1,7 @@
 {
  "actions": [],
  "creation": "2026-11-13 10:00:00.000000",
- "modified": "2026-11-23 13:00:00.000000",
+ "modified": "2026-12-02 15:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -31,7 +31,10 @@
   "utm_content",
   "col2",
   "approved_by",
-  "approved_at"
+  "approved_at",
+  "sec_store",
+  "content_key",
+  "content_hash"
  ],
  "fields": [
   {
@@ -164,6 +167,31 @@
    "label": "Duyệt lúc",
    "read_only": 1,
    "no_copy": 1
+  },
+  {
+   "fieldname": "sec_store",
+   "fieldtype": "Section Break",
+   "label": "Kho lưu nội dung",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "content_key",
+   "fieldtype": "Data",
+   "label": "Khóa nội dung trên kho S3",
+   "read_only": 1,
+   "no_copy": 1,
+   "length": 255,
+   "search_index": 1,
+   "description": "Có giá trị: caption, ghi chú điểm, trang đích và chú thích ảnh của bài nằm trên MinIO, không nằm trong database (ADR 0036)."
+  },
+  {
+   "fieldname": "content_hash",
+   "fieldtype": "Data",
+   "label": "Mã băm nội dung",
+   "read_only": 1,
+   "no_copy": 1,
+   "hidden": 1,
+   "length": 64
   }
  ],
  "permissions": [

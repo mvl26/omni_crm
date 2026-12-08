@@ -518,7 +518,14 @@ class TestSecurity(AssistantCase):
 		with self.assertRaises(frappe.PermissionError):
 			self.as_user(SALE2, api.close_session, s)
 		self.as_user(SALE1, api.close_session, s)
-		self.assertIn("đóng", self.chat(SALE1, "x", session=s)["error"])
+		# phiên đã đóng: người khác vẫn bị chặn; chủ phiên dùng lại thì phiên mở lại (docs/12 UIUX-P-7)
+		with self.assertRaises(frappe.PermissionError):
+			self.chat(SALE2, "x", session=s)
+		self.assertEqual(frappe.db.get_value("Omni Assistant Session", s, "status"), "Closed")
+		res = self.chat(SALE1, "x", session=s, script=["ok"])
+		self.assertNotIn("error", res)
+		self.assertEqual(res["reply"], "ok")
+		self.assertEqual(frappe.db.get_value("Omni Assistant Session", s, "status"), "Open")
 
 	def test_read_tools_respect_permissions(self):
 		hidden = self.make_lead("Không Thấy", owner=SALE1)
@@ -630,6 +637,29 @@ class TestHistory(AssistantCase):
 		fresh = self.as_user(SALE1, api.start_session, lead, 1)
 		self.assertNotEqual(fresh["session"], s1["session"])
 		self.assertEqual(fresh["history"], [])
+
+	def test_p7_other_browser_tab_closed_the_session(self):
+		"""Hai thẻ trình duyệt cùng Lead dùng chung phiên; thẻ kia đóng (rời trang) thì thẻ này vẫn gửi được, lịch sử liền."""
+		lead = self.make_lead("Hai Thẻ")
+		tab_a = self.as_user(SALE1, api.start_session, lead)
+		tab_b = self.as_user(SALE1, api.start_session, lead)
+		self.assertEqual(tab_a["session"], tab_b["session"])
+		s = tab_a["session"]
+		self.assertEqual(self.chat(SALE1, "một", session=s, script=["1"])["reply"], "1")
+		self.as_user(SALE1, api.close_session, s)  # thẻ B đóng
+		res = self.chat(SALE1, "hai", session=s, script=["2"])  # thẻ A gửi tiếp
+		self.assertNotIn("error", res)
+		self.assertEqual(res["session"], s)
+		self.assertEqual(res["reply"], "2")
+		self.assertEqual(frappe.db.get_value("Omni Assistant Session", s, "status"), "Open")
+		again = self.as_user(SALE1, api.start_session, lead)
+		self.assertEqual(again["session"], s)
+		self.assertEqual([t["text"] for t in again["history"]], ["một", "1", "hai", "2"])
+		# tải lại trang: lời đóng của trang cũ tới sau lời mở của trang mới; trang mới vẫn gửi được
+		self.as_user(SALE1, api.start_session, lead)
+		self.as_user(SALE1, api.close_session, s)
+		self.assertEqual(self.chat(SALE1, "ba", session=s, script=["3"])["reply"], "3")
+		self.assertEqual(frappe.db.count("Omni Assistant Session", {"lead": lead}), 1)
 
 
 class TestCallLog(AssistantCase):

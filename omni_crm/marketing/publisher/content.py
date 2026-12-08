@@ -11,7 +11,8 @@ from frappe import _
 from frappe.utils import get_url
 
 from omni_crm.marketing import s3_media
-from omni_crm.marketing.publisher.errors import PublishValidationError
+from omni_crm.marketing.publisher.errors import ProviderError, PublishValidationError
+from omni_crm.marketing.s3_content import ContentUnavailable
 
 ZALO_TITLE_MAX = 150
 ZALO_DESC_MAX = 300
@@ -105,7 +106,11 @@ def public_image_url(file_url: str | None, what: str = "ảnh") -> str:
 def build(target_name: str) -> Payload:
 	"""Payload của một nền tảng đăng (đọc bài, ảnh); kiểm dữ liệu chung."""
 	t = frappe.get_doc("Omni Content Target", target_name)
-	item = frappe.get_doc("Omni Content Item", t.content_item)
+	try:
+		item = frappe.get_doc("Omni Content Item", t.content_item)
+	except ContentUnavailable as e:  # ADR 0036: MinIO ngừng là lỗi tạm, bộ đăng thử lại sau 1, 5, 15 phút
+		frappe.clear_messages()
+		raise ProviderError(str(e)) from None
 	raw_images = [item.media] if item.media else []
 	raw_images += [m.image for m in item.get("media_items") or [] if m.image]
 	needs_images = t.post_format in ("fb_photo", "fb_multi_photo", *ZALO_FORMATS)

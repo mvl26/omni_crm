@@ -25,7 +25,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import frappe
-from frappe.utils import get_datetime, now_datetime
+from frappe.utils import add_to_date, cint, get_datetime, now_datetime
 
 from omni_crm.crm_bridge import lead as lead_bridge
 from omni_crm.script import send, state, store, switch
@@ -33,6 +33,8 @@ from omni_crm.script import send, state, store, switch
 INBOUND = "Omni Inbound Message"
 IDENTITY = "Omni Identity"
 MENU_CODE = "MENU_CHINH"
+STAFF_ACTIVE_CONF = "omni_script_staff_active_minutes"
+STAFF_ACTIVE_MINUTES = 10  # bằng thời gian chờ nhân viên của luồng chuyển người
 MENU_ALIASES = {"MENU"}  # `#MENU` -> MENU_CHINH
 FILE_TYPES = ("image", "file")
 MENU_WORDS = {"menu"}  # khách gõ "menu" -> MENU_CHINH
@@ -469,7 +471,19 @@ def _sale_replied(ctx: RouteContext) -> bool:
 		"received_at",
 		order_by="received_at desc",
 	)
-	return bool(last_at) and send.staff_replied_after(ctx.lead, last_at)
+	if not last_at:
+		return False
+	if send.staff_replied_after(ctx.lead, last_at):
+		return True
+	# K23 (Messenger 25–27/11): nhân viên đang trò chuyện với khách thì khách nhắn tiếp là nhắn cho nhân viên, bot không chen vào
+	minutes = staff_active_minutes()
+	return minutes > 0 and send.staff_replied_after(ctx.lead, add_to_date(get_datetime(last_at), minutes=-minutes))
+
+
+def staff_active_minutes() -> int:
+	"""Số phút sau tin cuối của nhân viên mà bot còn im lặng (site_config `omni_script_staff_active_minutes`; 0 = tắt)."""
+	value = frappe.conf.get(STAFF_ACTIVE_CONF)
+	return STAFF_ACTIVE_MINUTES if value is None else max(cint(value), 0)
 
 
 def _expire_stale_drafts(lead: str | None) -> None:

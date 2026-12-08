@@ -62,6 +62,9 @@ EXPECTED_WHITELISTED = {
 		"export_report",
 		"list_campaigns",  # Prompt 3: chỉ đọc, trừ approve_campaign đi qua approval từng bài
 		"campaign_detail",
+		# ADR 0036 / docs 17: tải MỘT chiến dịch ra .xlsx/.docx; chỉ đọc bài và lịch đăng của chiến dịch đó (không có dữ liệu
+		# khách), cần Marketing Hub bật và quyền soạn (_require_editor), không gửi gì ra ngoài
+		"export_campaign",
 		"item_detail",
 		"approve_campaign",
 		"get_calendar",
