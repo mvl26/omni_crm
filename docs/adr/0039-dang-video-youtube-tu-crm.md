@@ -1,6 +1,6 @@
 # ADR 0039 · Đăng video và Shorts lên YouTube từ Marketing Hub
 
-Ngày: 2026-12-08 · Trạng thái: Đề xuất (chờ Việt review, vì sửa tệp Marketing Hub) · Liên quan: ADR 0028 (Marketing
+Ngày: 2026-12-08 · Trạng thái: Đề xuất, Việt đồng ý sửa tệp Marketing Hub (08/12/2026), chờ review PR · Liên quan: ADR 0028 (Marketing
 Hub), ADR 0035 (ô video của bài), ADR 0036 (nội dung bài trên kho S3, hiện có trên máy chủ, chưa lên GitHub), `spd/docs/44` (kênh YouTube cho chiến dịch)
 
 ## Bối cảnh
@@ -22,7 +22,10 @@ Hub), ADR 0035 (ô video của bài), ADR 0036 (nội dung bài trên kho S3, hi
     - Ứng dụng không được tự thêm chữ vào nội dung nếu người dùng không đồng ý rõ ràng.
     - Phải hiện liên kết tới Điều khoản dịch vụ YouTube.
     - Chính sách bảo mật phải dẫn tới Chính sách quyền riêng tư của Google và chỉ cách thu hồi quyền.
-    - Xóa dữ liệu trong 7 ngày sau khi người dùng thu hồi quyền.
+    - Thu hồi quyền ngay trong ứng dụng: thu hồi token ngay và xóa dữ liệu lấy từ API trong 7 ngày. Thu hồi ở trang
+      Google: xóa trong 30 ngày (III.D.2.c).
+    - Số liệu như lượt xem lấy bằng quyền của người dùng được giữ lâu, nhưng cứ 30 ngày phải kiểm lại quyền còn hiệu
+      lực (III.E.4.b).
   - OAuth:
     - Ứng dụng kiểu External ở trạng thái **Testing** có refresh token **hết hạn sau 7 ngày**. Ở trạng thái
       **In production** mà chưa xác minh thì vẫn dùng được: Google hiện màn cảnh báo, tối đa 100 người dùng.
@@ -86,7 +89,13 @@ Chọn **2 + 4**.
   3. Đọc kênh của tài khoản.
   4. Lưu refresh token và thông tin kênh.
 - Tài khoản không có kênh, hoặc thiếu quyền, thì CRM thu hồi token ngay và báo lỗi.
-- "Ngắt kết nối" thu hồi token ở Google rồi xóa token trong CRM.
+- "Ngắt kết nối" thu hồi token ở Google, xóa token và thông tin kênh trong CRM, xóa luôn số liệu video (lượt xem,
+  thích, bình luận) đã lưu.
+- Job hằng ngày `verify_authorization` (3:41, `hooks.py`) xin mã truy cập mới để kiểm quyền còn hiệu lực:
+  - Google trả `invalid_grant` (thu hồi ở trang Google, đổi mật khẩu, 6 tháng không dùng, ứng dụng ở Testing) thì xóa
+    token, thông tin kênh và số liệu, ghi lý do ở dòng YouTube của Thiết lập > Mạng xã hội.
+  - Lỗi khác (mạng, Client secret sai) thì giữ nguyên, hôm sau kiểm lại.
+- Giữ mã video và link bài sau khi thu hồi: đó là kết quả thao tác đăng của chính CRM, cần để đối chiếu Lead với bài.
 - "Kiểm tra kết nối" đọc kênh và so `channel_id`. Nút này nằm trên form và ở /crm > Thiết lập > Mạng xã hội.
 - Access token chỉ giữ trong cache (khoảng 1 giờ), không ghi vào DB.
 
@@ -146,27 +155,29 @@ Chọn **2 + 4**.
 
 ## Hệ quả
 
-- **Sửa tệp của Việt (Marketing Hub)**, mỗi tệp vài dòng. Cần Việt đồng ý trước khi mở PR:
-  - `rules.py`, `publisher/base.py`, `channels.py`, `api.py` (`check_channel`), `approval.py`, `insights.py`,
+- **Sửa tệp của Việt (Marketing Hub)**, mỗi tệp vài dòng. Việt đã đồng ý (08/12/2026):
+  - `rules.py`, `publisher/base.py`, `channels.py`, `api.py` (`check_channel`), `approval.py`, `insights.py`, `hooks.py`,
     `views.py`.
   - `omni_content_target` (`.py`, `.json`).
   - Một dòng trong `tests/test_v2_02_checks.py`: thêm `api/youtube_connect.py` vào danh sách API đã duyệt.
   - Năm tệp giao diện: `marketing.js`, `marketingMedia.js`, `MarketingPost.vue`, `MarketingCampaign.vue`,
     `MarketingCalendar.vue`; và `SocialChannelsSettings.vue`, `MarketingAISettings.vue`.
-- **Phải migrate**: thêm DocType mới và các ô mới. `hooks.py` không đổi.
+- **Phải migrate**: thêm DocType mới và các ô mới. `hooks.py` thêm một job (mục dưới): sau khi cài phải restart để bộ lập lịch đọc lại.
 - **IT phải làm trên Google Cloud** (hướng dẫn ở `spd/docs/44`):
   1. Bật YouTube Data API v3.
   2. Màn đồng ý OAuth kiểu External, chuyển sang **In production**. Để ở Testing thì token hết hạn sau 7 ngày.
   3. Tạo OAuth client kiểu Web application, redirect URI là
      `https://<site>/api/method/omni_crm.api.youtube_connect.callback`.
   4. Dán Client ID và Client Secret vào form. Không gửi qua chat hay email.
-- **Chính sách bảo mật của website phải bổ sung** trước khi dùng thật:
-  - Có dùng YouTube API Services.
-  - Liên kết tới Chính sách quyền riêng tư của Google.
-  - Cách thu hồi quyền tại https://security.google.com/settings/security/permissions.
+- **Chính sách quyền riêng tư của website phải bổ sung** trước khi dùng thật (III.A.1, III.A.2):
+  - Có dùng YouTube API Services; dùng tính năng là đồng ý Điều khoản dịch vụ YouTube (https://www.youtube.com/t/terms).
+  - Liên kết tới Chính sách quyền riêng tư của Google (http://www.google.com/policies/privacy).
+  - CRM truy cập, lưu, dùng, chia sẻ dữ liệu gì.
+  - Cách thu hồi quyền tại https://security.google.com/settings/security/permissions, và CRM xóa gì khi bị thu hồi.
   - Địa chỉ liên hệ.
+- `hooks.py` thêm một job cron (3:41 hằng ngày), nối ở cuối tệp như khối ADR 0033.
 - Một CRM chỉ một kênh YouTube. Muốn nhiều kênh thì phải đổi sang bảng con hoặc Omni Channel (ADR mới).
 - Video lớn đọc hết vào bộ nhớ worker, nên giới hạn ở 512 MB. Tệp lớn hơn thì đăng tay trên YouTube Studio.
 - Mỗi lần tải lên dùng chung hạn mức 100 video mỗi ngày của dự án Google Cloud.
 - Test: `omni_crm/tests/test_v3_39_youtube.py` (TD39). Giả lập Google; có tải theo khúc, nối tiếp phiên, đối chiếu,
-  lỗi, OAuth.
+  lỗi, OAuth, xóa số liệu khi ngắt kết nối hoặc khi Google báo đã thu hồi.

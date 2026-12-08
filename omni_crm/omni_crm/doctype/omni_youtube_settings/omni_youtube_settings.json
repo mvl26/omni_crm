@@ -48,7 +48,7 @@
    "fieldname": "sec_channel",
    "fieldtype": "Section Break",
    "label": "Kênh đã kết nối",
-   "description": "Bấm Kết nối kênh YouTube, đăng nhập tài khoản Google quản lý kênh, chọn đúng kênh và tick quyền tải video lên. Ngắt kết nối: CRM thu hồi quyền và xóa mã truy cập. Người dùng cũng thu hồi được ở https://myaccount.google.com/permissions"
+   "description": "Bấm Kết nối kênh YouTube, đăng nhập tài khoản Google quản lý kênh, chọn đúng kênh và tick quyền tải video lên. Dùng tính năng này là đồng ý Điều khoản dịch vụ YouTube (https://www.youtube.com/t/terms); Google xử lý dữ liệu theo Chính sách quyền riêng tư của Google (http://www.google.com/policies/privacy). Ngắt kết nối: CRM thu hồi quyền, xóa mã và số liệu video đã lấy từ YouTube. Thu hồi ở https://security.google.com/settings/security/permissions thì CRM tự xóa trong lần kiểm hằng ngày."
   },
   {
    "fieldname": "channel_title",

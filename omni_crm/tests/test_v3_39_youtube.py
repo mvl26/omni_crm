@@ -671,3 +671,75 @@ class TestYouTubeConnect(YouTubeCase):
 		self.assertFalse(doc.get("refresh_token"))
 		self.assertFalse(doc.channel_id)
 		self.assertEqual(connect.check()["status"], channels.NOT_CONNECTED)
+
+	def published_with_stats(self) -> str:
+		_item, target = self.yt_item(video=self.file(".mp4"))
+		frappe.db.set_value(
+			TARGET,
+			target,
+			{
+				"status": rules.T_SUCCESS,
+				"external_post_id": "vidStats",
+				"permalink": "https://www.youtube.com/watch?v=vidStats",
+				"video_views": 120,
+				"likes": 7,
+				"comments": 2,
+				"insights_fields": "video_views,likes,comments",
+				"insights_synced_at": now_datetime(),
+			},
+		)
+		frappe.db.commit()
+		return target
+
+	def assert_stats_removed(self, target: str):
+		row = frappe.db.get_value(
+			TARGET,
+			target,
+			["video_views", "likes", "comments", "insights_fields", "insights_synced_at", "external_post_id"],
+			as_dict=True,
+		)
+		self.assertEqual((row.video_views, row.likes, row.comments), (0, 0, 0))
+		self.assertFalse(row.insights_fields)
+		self.assertIsNone(row.insights_synced_at)
+		self.assertEqual(row.external_post_id, "vidStats", "giữ mã video: kết quả thao tác đăng của CRM")
+
+	def test_disconnect_removes_youtube_stats(self):
+		# Chính sách YouTube III.D.2.c: thu hồi trong CRM -> thu hồi token ngay, xóa dữ liệu lấy từ API
+		target = self.published_with_stats()
+		self.connect_settings()
+		self.google.add("POST", client.REVOKE_URL, Resp(200, {}))
+		result = connect.disconnect()
+		self.assertTrue(result["revoked"])
+		self.assertEqual(result["stats_removed"], 1)
+		self.assert_stats_removed(target)
+
+	def test_daily_check_keeps_data_while_authorized(self):
+		self.assertEqual(connect.verify_authorization(), "skip", "chưa kết nối: không gọi Google")
+		self.assertEqual(self.google.count("POST", client.TOKEN_URL), 0)
+		target = self.published_with_stats()
+		self.connect_settings()
+		self.google.token("td39-fresh")
+		self.assertEqual(connect.verify_authorization(), "ok")
+		self.assertEqual(frappe.db.get_value(TARGET, target, "video_views"), 120)
+		self.google.add("POST", client.TOKEN_URL, Resp(401, {"error": "invalid_client"}))
+		self.assertEqual(
+			connect.verify_authorization(), "error", "Client secret sai: không xóa gì, mai kiểm lại"
+		)
+		self.assertTrue(frappe.get_single(SETTINGS).channel_id)
+		self.assertEqual(frappe.db.get_value(TARGET, target, "video_views"), 120)
+
+	def test_daily_check_removes_data_when_google_says_revoked(self):
+		# Thu hồi ở trang Google: CRM chỉ biết khi xin mã mới -> job hằng ngày xóa token, kênh, số liệu
+		target = self.published_with_stats()
+		self.connect_settings()
+		self.google.add("POST", client.TOKEN_URL, Resp(400, {"error": "invalid_grant"}))
+		self.assertEqual(connect.verify_authorization(), "revoked")
+		doc = frappe.get_single(SETTINGS)
+		self.assertFalse(doc.get("refresh_token"))
+		self.assertFalse(doc.channel_id)
+		self.assert_stats_removed(target)
+		row = next(r for r in channels.accounts() if r["platform"] == rules.YOUTUBE)
+		self.assertEqual(row["status"], channels.NOT_CONNECTED)
+		self.assertIn("thu hồi", row["last_check"]["message"])
+		hooks = frappe.get_hooks("scheduler_events")["cron"]["41 3 * * *"]
+		self.assertIn("omni_crm.marketing.youtube.connect.verify_authorization", hooks)

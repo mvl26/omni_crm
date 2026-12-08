@@ -4,6 +4,9 @@
   -> hộp thoại Google (chọn tài khoản / kênh, tick quyền) -> `complete` đổi mã lấy refresh token, đọc kênh, lưu.
 - Chỉ Omni Admin / System Manager. Chế độ sandbox thì không gọi Google.
 - Không trả token ra giao diện, chỉ 4 ký tự cuối.
+- Dữ liệu lấy từ YouTube (Chính sách cho nhà phát triển YouTube III.D.2.c, III.E.4): "Ngắt kết nối" thu hồi token ngay
+  và xóa số liệu video đã lưu; job hằng ngày `verify_authorization` kiểm quyền còn hiệu lực (giữ số liệu thì 30 ngày
+  phải kiểm lại một lần), Google báo `invalid_grant` (thu hồi ở trang Google, hết hạn) thì xóa token, kênh và số liệu.
 """
 
 from __future__ import annotations
@@ -27,6 +30,9 @@ STATE_TTL = 600
 CALLBACK = "/api/method/omni_crm.api.youtube_connect.callback"
 FORM_URL = "/app/omni-youtube-settings"
 UNCHECKED = "Chưa kiểm được"
+TARGET = "Omni Content Target"
+# Số liệu video lấy từ YouTube API bằng quyền của kênh (Authorized Data): xóa khi quyền bị thu hồi
+STATS = {"video_views": 0, "likes": 0, "comments": 0, "insights_fields": "", "insights_synced_at": None}
 
 
 def redirect_uri() -> str:
@@ -187,23 +193,74 @@ def disconnect() -> dict[str, Any]:
 	doc = frappe.get_single(client.SETTINGS)
 	refresh = doc.get_password("refresh_token", raise_exception=False) if doc.get("refresh_token") else ""
 	revoked = client.revoke(refresh) if refresh and not _sandbox() else False
-	client.forget_access_token()
-	_clear(doc)
-	doc.flags.ignore_permissions = True
-	doc.save()
+	removed = _forget_everything(doc)
 	from omni_crm.marketing import channels
 
 	channels._save_check(
 		ACCOUNT,
 		{
 			"status": channels.NOT_CONNECTED,
-			"message": _("Đã ngắt kết nối"),
+			"message": _("Đã ngắt kết nối, đã xóa số liệu YouTube của {0} video").format(removed),
 			"platform": rules.YOUTUBE,
 			"checked_at": str(now_datetime()),
 		},
 	)
 	frappe.db.commit()
-	return {"revoked": revoked}
+	return {"revoked": revoked, "stats_removed": removed}
+
+
+def forget_api_data() -> int:
+	"""Xóa số liệu video YouTube đã lưu trên các dòng đăng (lượt xem, thích, bình luận); trả số dòng đã xóa.
+	Giữ mã video và link bài: đó là kết quả thao tác đăng của chính CRM, cần cho đối chiếu Lead với bài."""
+	names = frappe.get_all(
+		TARGET, filters={"platform": rules.YOUTUBE, "insights_synced_at": ["is", "set"]}, pluck="name"
+	)
+	for name in names:
+		frappe.db.set_value(TARGET, name, STATS, update_modified=False)
+	frappe.cache().delete_keys("omni:yt:")  # access token, phiên tải lên dở
+	return len(names)
+
+
+def _forget_everything(doc) -> int:
+	client.forget_access_token()
+	_clear(doc)
+	doc.flags.ignore_permissions = True
+	doc.save()
+	return forget_api_data()
+
+
+def verify_authorization() -> str:
+	"""Job hằng ngày (hooks, ADR 0039): còn kết nối thì xin mã truy cập mới để biết quyền còn hiệu lực.
+	Google trả `invalid_grant` (thu hồi ở https://security.google.com/settings/security/permissions, đổi mật khẩu,
+	6 tháng không dùng, ứng dụng OAuth ở Testing) thì xóa token, thông tin kênh và số liệu. Lỗi khác (mạng, Client
+	secret sai) thì giữ nguyên, mai kiểm lại. Trả "skip" / "ok" / "revoked" / "error"."""
+	doc = frappe.get_single(client.SETTINGS)
+	if not _connected(doc) or _sandbox():
+		return "skip"
+	from omni_crm.marketing import channels
+
+	try:
+		client.access_token(force=True)
+	except YouTubeError as e:
+		if e.reason != "invalid_grant":
+			return "error"
+		title = doc.channel_title or ""
+		removed = _forget_everything(doc)
+		channels._save_check(
+			ACCOUNT,
+			{
+				"status": channels.NOT_CONNECTED,
+				"message": _(
+					"Google báo quyền của kênh {0} đã bị thu hồi hoặc hết hạn: CRM đã xóa mã và số liệu của {1} video. "
+					"Kết nối lại để đăng tiếp"
+				).format(title, removed),
+				"platform": rules.YOUTUBE,
+				"checked_at": str(now_datetime()),
+			},
+		)
+		frappe.db.commit()
+		return "revoked"
+	return "ok"
 
 
 def _connected(doc) -> bool:

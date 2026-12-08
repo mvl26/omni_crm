@@ -18,7 +18,22 @@ frappe.ui.form.on("Omni YouTube Settings", {
 				frappe.msgprint(__("Điền Client ID, Client secret rồi Lưu trước khi kết nối"));
 				return;
 			}
-			window.location.href = "/api/method/omni_crm.api.youtube_connect.start";
+			// Chính sách YouTube III.A: người dùng đồng ý điều khoản trước khi dùng tính năng
+			frappe.confirm(
+				__(
+					"CRM sẽ dùng YouTube API Services để tải video lên kênh và đọc lượt xem, thích, bình luận của video đã đăng. " +
+						"Tiếp tục nghĩa là bạn đồng ý {0} và biết Google xử lý dữ liệu theo {1}. " +
+						"Thu hồi quyền bất cứ lúc nào bằng nút Ngắt kết nối hoặc tại {2}.",
+					[
+						'<a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">Điều khoản dịch vụ YouTube</a>',
+						'<a href="http://www.google.com/policies/privacy" target="_blank" rel="noopener">Chính sách quyền riêng tư của Google</a>',
+						'<a href="https://security.google.com/settings/security/permissions" target="_blank" rel="noopener">trang quyền của tài khoản Google</a>',
+					],
+				),
+				() => {
+					window.location.href = "/api/method/omni_crm.api.youtube_connect.start";
+				},
+			);
 		});
 		if (!frm.doc.channel_id) return;
 		frm.add_custom_button(__("Kiểm tra kết nối"), () => {
@@ -35,7 +50,7 @@ frappe.ui.form.on("Omni YouTube Settings", {
 		});
 		frm.add_custom_button(__("Ngắt kết nối"), () => {
 			frappe.confirm(
-				__("Thu hồi quyền của CRM trên kênh {0}? Bài YouTube đã lên lịch sẽ đăng lỗi cho tới khi kết nối lại.", [
+				__("Thu hồi quyền của CRM trên kênh {0}? CRM xóa mã và số liệu video đã lấy từ YouTube; bài YouTube đã lên lịch sẽ đăng lỗi cho tới khi kết nối lại.", [
 					frappe.utils.escape_html(frm.doc.channel_title || frm.doc.channel_id),
 				]),
 				() =>
