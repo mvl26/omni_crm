@@ -2398,50 +2398,125 @@ index 0000000..2aa4092
 +export const assistantSessions = createSessionKeeper()
 diff --git a/frontend/src/utils/omniTabs.js b/frontend/src/utils/omniTabs.js
 new file mode 100644
-index 0000000..5660c04
+index 0000000..bbf89eb
 --- /dev/null
 +++ b/frontend/src/utils/omniTabs.js
-@@ -0,0 +1,52 @@
+@@ -0,0 +1,128 @@
 +// Thanh tab của trang chi tiết (Lead, Deal, cả bản điện thoại) cuộn ngang khi nhiều tab. Tab đang chọn được giữ qua địa
 +// chỉ (#zalo) và localStorage (useActiveTabManager của crm), nhưng Tabs của frappe-ui không cuộn tới nó: mở lại trang, thanh
 +// tab về đầu, tab ở cuối (Zalo, Messenger, Bình luận FB, Trợ lý) nằm ngoài tầm nhìn như thể đã về tab đầu.
-+import { nextTick, watch } from 'vue'
++// Thêm (08/12): tab đang chọn hiện kèm các tab sau nó, và con lăn chuột cuộn thanh tab theo chiều ngang.
++import { nextTick, onBeforeUnmount, watch } from 'vue'
 +
-+// Khoảng chừa hai bên tab khi cuộn tới, để thấy một phần tab kế bên (biết còn tab để cuộn).
-+export const TAB_PAD = 24
++// Đưa tab đang chọn về gần mép trái thì chừa chừng này (px, tính cả khoảng cách giữa hai tab) cho tab trước nó, để biết còn
++// tab phía trước.
++export const PREV_PEEK = 48
 +
-+// Vị trí cuộn ngang để thấy trọn tab [tabLeft, tabLeft + tabWidth] trong khung rộng viewWidth đang cuộn ở scrollLeft.
-+// Tab đã thấy trọn thì giữ nguyên vị trí (không giật thanh tab khi bấm tab đang hiện).
++// Vị trí cuộn ngang của thanh tab cho tab đang chọn [tabLeft, tabLeft + tabWidth]. Thanh rộng `scrollWidth`, khung thấy
++// `viewWidth`, đang cuộn ở `scrollLeft`; `nextRight` là mép phải của tab ngay sau (null nếu là tab cuối).
++// - Tab đang chọn và tab ngay sau nó đều thấy trọn: giữ nguyên, để bấm một tab đang hiện không làm thanh giật.
++// - Không thì đưa tab đang chọn về gần mép trái (chừa PREV_PEEK cho tab trước), để thấy được nhiều tab sau nhất; không cuộn
++//   quá hai đầu.
 +export function scrollLeftToShow({
 +  tabLeft,
 +  tabWidth,
++  nextRight = null,
 +  scrollLeft,
 +  viewWidth,
-+  pad = TAB_PAD,
++  scrollWidth,
++  peek = PREV_PEEK,
 +}) {
-+  if (tabLeft - pad < scrollLeft) return Math.max(0, tabLeft - pad)
-+  if (tabLeft + tabWidth + pad > scrollLeft + viewWidth)
-+    return tabLeft + tabWidth + pad - viewWidth
-+  return scrollLeft
++  const viewRight = scrollLeft + viewWidth
++  const tabSeen = tabLeft >= scrollLeft && tabLeft + tabWidth <= viewRight
++  const nextSeen = nextRight === null || nextRight <= viewRight
++  if (tabSeen && nextSeen) return scrollLeft
++  const max = Math.max(0, scrollWidth - viewWidth)
++  return Math.min(max, Math.max(0, tabLeft - peek))
 +}
 +
-+// Cuộn thanh tab (role=tablist, cuộn ngang) trong `root` để tab đang chọn (data-state=active của reka-ui) hiện trọn.
++// Cuộn thanh tab (role=tablist, cuộn ngang) trong `root` theo scrollLeftToShow, cho tab đang chọn (data-state=active của
++// reka-ui).
 +export function showActiveTab(root) {
 +  const list = root?.querySelector?.("[role='tablist']")
 +  const tab = list?.querySelector("[role='tab'][data-state='active']")
 +  if (!tab || list.scrollWidth <= list.clientWidth) return
++  const all = [...list.querySelectorAll("[role='tab']")]
++  const next = all[all.indexOf(tab) + 1]
 +  // tablist của frappe-ui là `relative`, nên offsetLeft của tab tính từ mép trong của nó, cùng hệ với scrollLeft.
 +  const left = scrollLeftToShow({
 +    tabLeft: tab.offsetLeft,
 +    tabWidth: tab.offsetWidth,
++    nextRight: next ? next.offsetLeft + next.offsetWidth : null,
 +    scrollLeft: list.scrollLeft,
 +    viewWidth: list.clientWidth,
++    scrollWidth: list.scrollWidth,
 +  })
 +  if (left !== list.scrollLeft) list.scrollLeft = left
 +}
 +
-+// Giữ tab đang chọn trong tầm nhìn: khi Tabs vừa dựng, khi đổi tab, khi danh sách tab đổi (tab omni hiện sau khi công tắc
-+// tải xong). `tabsRef` là ref của component Tabs (hoặc phần tử gốc).
++// Một nấc con lăn tính theo dòng (deltaMode 1, Firefox) thì một dòng là chừng này px.
++export const WHEEL_LINE = 40
++
++// Con lăn dọc trên thanh tab: vị trí cuộn ngang mới, hoặc null để trình duyệt tự xử lý như thường. Trả null khi: đang cuộn
++// ngang sẵn (bàn di chuột, Shift + con lăn); thanh không tràn; đã ở đầu hay cuối theo hướng lăn.
++export function wheelScrollLeft({
++  deltaX,
++  deltaY,
++  deltaMode = 0,
++  scrollLeft,
++  viewWidth,
++  scrollWidth,
++}) {
++  if (!deltaY || Math.abs(deltaX) >= Math.abs(deltaY)) return null
++  const max = scrollWidth - viewWidth
++  if (max <= 0) return null
++  const step =
++    deltaMode === 1
++      ? deltaY * WHEEL_LINE
++      : deltaMode === 2
++        ? deltaY * viewWidth
++        : deltaY
++  const left = Math.min(max, Math.max(0, scrollLeft + step))
++  return left === scrollLeft ? null : left
++}
++
++// Gắn con lăn cho thanh tab trong `tabsRef` (component Tabs hoặc phần tử gốc); gỡ khi trang bị gỡ.
++export function useWheelScroll(tabsRef) {
++  let list = null
++  function onWheel(e) {
++    if (e.ctrlKey) return // Ctrl + con lăn là phóng to trang
++    const left = wheelScrollLeft({
++      deltaX: e.deltaX,
++      deltaY: e.deltaY,
++      deltaMode: e.deltaMode,
++      scrollLeft: list.scrollLeft,
++      viewWidth: list.clientWidth,
++      scrollWidth: list.scrollWidth,
++    })
++    if (left === null) return
++    e.preventDefault()
++    list.scrollLeft = left
++  }
++  function attach(root) {
++    const el = root?.querySelector?.("[role='tablist']") || null
++    if (el === list) return
++    list?.removeEventListener('wheel', onWheel)
++    list = el
++    list?.addEventListener('wheel', onWheel, { passive: false })
++  }
++  watch(
++    tabsRef,
++    () => nextTick(() => attach(tabsRef.value?.$el ?? tabsRef.value)),
++    {
++      flush: 'post',
++      immediate: true,
++    },
++  )
++  onBeforeUnmount(() => attach(null))
++}
++
++// Giữ tab đang chọn (kèm các tab sau nó) trong tầm nhìn: khi Tabs vừa dựng, khi đổi tab, khi danh sách tab đổi (tab omni
++// hiện sau khi công tắc tải xong). Con lăn chuột cuộn thanh tab. `tabsRef` là ref của component Tabs (hoặc phần tử gốc).
 +export function useActiveTabInView(tabsRef, tabIndex, tabs) {
 +  watch(
 +    [tabsRef, tabIndex, () => tabs.value?.length],
@@ -2453,6 +2528,7 @@ index 0000000..5660c04
 +      ),
 +    { flush: 'post', immediate: true },
 +  )
++  useWheelScroll(tabsRef)
 +}
 diff --git a/frontend/tests/unit/marketingSelect.test.js b/frontend/tests/unit/marketingSelect.test.js
 new file mode 100644
@@ -3141,82 +3217,151 @@ index 0000000..145a013
 +})
 diff --git a/frontend/tests/unit/omniTabs.test.js b/frontend/tests/unit/omniTabs.test.js
 new file mode 100644
-index 0000000..98891b4
+index 0000000..595bcf8
 --- /dev/null
 +++ b/frontend/tests/unit/omniTabs.test.js
-@@ -0,0 +1,102 @@
+@@ -0,0 +1,171 @@
 +import { describe, expect, it } from 'vitest'
 +import fs from 'fs'
 +import path from 'path'
 +import {
++  PREV_PEEK,
++  WHEEL_LINE,
 +  scrollLeftToShow,
 +  showActiveTab,
-+  TAB_PAD,
++  wheelScrollLeft,
 +} from '../../src/utils/omniTabs.js'
 +
 +const root = path.resolve(__dirname, '../..')
 +const read = (f) => fs.readFileSync(path.join(root, f), 'utf8')
 +
-+describe('omniTabs: cuộn thanh tab tới tab đang chọn', () => {
-+  const view = { scrollLeft: 0, viewWidth: 858 }
++// Thanh tab của Lead ở 1440: rộng 1400, thấy 858 (cuộn tối đa 542). Tab mỗi cái 80px, cách nhau 20px: tab i ở 20 + 100i.
++const bar = { scrollWidth: 1400, viewWidth: 858 }
++const at = (i) => ({
++  tabLeft: 20 + 100 * i,
++  tabWidth: 80,
++  nextRight: i < 12 ? 20 + 100 * (i + 1) + 80 : null,
++})
 +
-+  it('tab đã thấy trọn thì giữ nguyên vị trí cuộn', () => {
-+    expect(scrollLeftToShow({ ...view, tabLeft: 100, tabWidth: 60 })).toBe(0)
-+    expect(
-+      scrollLeftToShow({
-+        tabLeft: 400,
-+        tabWidth: 60,
-+        scrollLeft: 300,
-+        viewWidth: 858,
-+      }),
-+    ).toBe(300)
++describe('omniTabs: tab đang chọn hiện kèm các tab sau nó', () => {
++  it('tab đang chọn và tab ngay sau đều thấy trọn thì giữ nguyên (bấm không làm thanh giật)', () => {
++    expect(scrollLeftToShow({ ...bar, ...at(2), scrollLeft: 0 })).toBe(0)
++    expect(scrollLeftToShow({ ...bar, ...at(6), scrollLeft: 0 })).toBe(0)
++    expect(scrollLeftToShow({ ...bar, ...at(9), scrollLeft: 400 })).toBe(400)
 +  })
 +
-+  it('tab ở cuối dãy (Zalo, Trợ lý) ngoài tầm nhìn bên phải thì cuộn để thấy trọn, chừa khoảng đệm', () => {
-+    // thanh tab rộng 1400, thấy 858: tab Trợ lý ở 1300..1360
-+    expect(scrollLeftToShow({ ...view, tabLeft: 1300, tabWidth: 60 })).toBe(
-+      1300 + 60 + TAB_PAD - 858,
++  it('tab ngay sau bị khuất: đưa tab đang chọn về gần mép trái, chừa một phần tab trước', () => {
++    // khung hẹp (1024): thấy 558. Tab 4 (420..500) thấy trọn nhưng tab 5 (520..600) khuất
++    const hep = { scrollWidth: 1400, viewWidth: 558 }
++    expect(scrollLeftToShow({ ...hep, ...at(4), scrollLeft: 0 })).toBe(
++      420 - PREV_PEEK,
++    )
++    // tab 3 và tab 4 đều thấy trọn: giữ nguyên
++    expect(scrollLeftToShow({ ...hep, ...at(3), scrollLeft: 0 })).toBe(0)
++  })
++
++  it('tab ở cuối dãy (Zalo, Trợ lý) khuất: cuộn hết cỡ, thấy nó và mọi tab sau nó', () => {
++    // Zalo là tab 9 (920..1000): đưa về trái thì quá đầu cuối, nên dừng ở 542
++    expect(scrollLeftToShow({ ...bar, ...at(9), scrollLeft: 0 })).toBe(542)
++    expect(scrollLeftToShow({ ...bar, ...at(12), scrollLeft: 0 })).toBe(542)
++    const left = scrollLeftToShow({ ...bar, ...at(9), scrollLeft: 0 })
++    for (const i of [9, 10, 11, 12]) {
++      expect(at(i).tabLeft >= left, `tab ${i}`).toBe(true)
++      expect(at(i).tabLeft + 80 <= left + 858, `tab ${i}`).toBe(true)
++    }
++  })
++
++  it('tab khuất bên trái (thanh đang cuộn): cuộn ngược lại, không âm', () => {
++    expect(scrollLeftToShow({ ...bar, ...at(0), scrollLeft: 500 })).toBe(0)
++    expect(scrollLeftToShow({ ...bar, ...at(3), scrollLeft: 500 })).toBe(
++      320 - PREV_PEEK,
 +    )
 +  })
 +
-+  it('tab ở đầu dãy ngoài tầm nhìn bên trái thì cuộn ngược lại, không âm', () => {
-+    expect(
-+      scrollLeftToShow({
-+        tabLeft: 20,
-+        tabWidth: 80,
-+        scrollLeft: 500,
-+        viewWidth: 858,
-+      }),
-+    ).toBe(0)
-+    expect(
-+      scrollLeftToShow({
-+        tabLeft: 300,
-+        tabWidth: 80,
-+        scrollLeft: 500,
-+        viewWidth: 858,
-+      }),
-+    ).toBe(300 - TAB_PAD)
++  it('tab cuối đã thấy trọn thì giữ nguyên', () => {
++    expect(scrollLeftToShow({ ...bar, ...at(12), scrollLeft: 542 })).toBe(542)
 +  })
 +
-+  it('không có thanh tab, không có tab đang chọn hay thanh không tràn thì không làm gì', () => {
++  it('showActiveTab: không có thanh tab, không có tab đang chọn hay thanh không tràn thì không làm gì', () => {
 +    expect(() => showActiveTab(null)).not.toThrow()
-+    const tab = { offsetLeft: 1300, offsetWidth: 60 }
-+    const list = {
-+      scrollWidth: 800,
-+      clientWidth: 858,
-+      scrollLeft: 0,
-+      querySelector: () => tab,
++    const mk = (scrollWidth, active, clientWidth = 858) => {
++      const tabs = Array.from({ length: 13 }, (_, i) => ({
++        offsetLeft: 20 + 100 * i,
++        offsetWidth: 80,
++      }))
++      return {
++        scrollWidth,
++        clientWidth,
++        scrollLeft: 0,
++        querySelector: () => tabs[active],
++        querySelectorAll: () => tabs,
++      }
 +    }
-+    showActiveTab({ querySelector: () => list })
-+    expect(list.scrollLeft).toBe(0)
-+    const tran = {
-+      scrollWidth: 1400,
-+      clientWidth: 858,
-+      scrollLeft: 0,
-+      querySelector: () => tab,
-+    }
++    const fits = mk(800, 9)
++    showActiveTab({ querySelector: () => fits })
++    expect(fits.scrollLeft).toBe(0)
++    const tran = mk(1400, 9)
 +    showActiveTab({ querySelector: () => tran })
-+    expect(tran.scrollLeft).toBe(1300 + 60 + TAB_PAD - 858)
++    expect(tran.scrollLeft).toBe(542)
++    const giua = mk(1400, 4, 558)
++    showActiveTab({ querySelector: () => giua })
++    expect(giua.scrollLeft).toBe(420 - PREV_PEEK)
++    const dau = mk(1400, 2)
++    showActiveTab({ querySelector: () => dau })
++    expect(dau.scrollLeft).toBe(0)
++  })
++})
++
++describe('omniTabs: con lăn chuột cuộn thanh tab theo chiều ngang', () => {
++  const list = { scrollLeft: 100, viewWidth: 858, scrollWidth: 1400 }
++
++  it('lăn xuống sang phải, lăn lên sang trái, theo đúng độ lăn', () => {
++    expect(wheelScrollLeft({ ...list, deltaX: 0, deltaY: 100 })).toBe(200)
++    expect(wheelScrollLeft({ ...list, deltaX: 0, deltaY: -60 })).toBe(40)
++  })
++
++  it('không cuộn quá hai đầu', () => {
++    expect(wheelScrollLeft({ ...list, deltaX: 0, deltaY: 1000 })).toBe(542)
++    expect(wheelScrollLeft({ ...list, deltaX: 0, deltaY: -1000 })).toBe(0)
++  })
++
++  it('đã ở đầu hay cuối theo hướng lăn: để trình duyệt tự xử lý (null)', () => {
++    expect(
++      wheelScrollLeft({ ...list, scrollLeft: 542, deltaX: 0, deltaY: 100 }),
++    ).toBeNull()
++    expect(
++      wheelScrollLeft({ ...list, scrollLeft: 0, deltaX: 0, deltaY: -100 }),
++    ).toBeNull()
++  })
++
++  it('cuộn ngang sẵn (bàn di chuột, Shift + con lăn) hay thanh không tràn: để trình duyệt tự xử lý', () => {
++    expect(wheelScrollLeft({ ...list, deltaX: 80, deltaY: 10 })).toBeNull()
++    expect(wheelScrollLeft({ ...list, deltaX: 0, deltaY: 0 })).toBeNull()
++    expect(
++      wheelScrollLeft({ ...list, scrollWidth: 800, deltaX: 0, deltaY: 100 }),
++    ).toBeNull()
++  })
++
++  it('con lăn tính theo dòng (Firefox) hay theo trang', () => {
++    expect(
++      wheelScrollLeft({ ...list, deltaX: 0, deltaY: 3, deltaMode: 1 }),
++    ).toBe(100 + 3 * WHEEL_LINE)
++    expect(
++      wheelScrollLeft({ ...list, deltaX: 0, deltaY: 1, deltaMode: 2 }),
++    ).toBe(542)
++  })
++
++  it('useActiveTabInView gắn con lăn lên thanh tab, chặn cuộn trang chỉ khi thanh cuộn, bỏ qua Ctrl (phóng to)', () => {
++    const src = read('src/utils/omniTabs.js')
++    expect(src).toMatch(
++      /export function useActiveTabInView[\s\S]*useWheelScroll\(tabsRef\)/,
++    )
++    expect(src).toContain(
++      "addEventListener('wheel', onWheel, { passive: false })",
++    )
++    expect(src).toContain("removeEventListener('wheel', onWheel)")
++    expect(src).toMatch(/if \(e\.ctrlKey\) return/)
++    expect(src).toMatch(/if \(left === null\) return\s+e\.preventDefault\(\)/)
 +  })
 +
 +  it('bộ chọn khớp Tabs của frappe-ui: role=tablist, tab đang chọn mang data-state="active" (reka-ui)', () => {

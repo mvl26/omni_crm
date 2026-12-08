@@ -13,7 +13,7 @@ Ngoại lệ có chủ đích của quy tắc "không sửa app `crm`": chỉ **
 | `0006-ui-dashboard.patch` | Thiết kế lại /crm, Trang tổng quan: thẻ có viền ở cả hai chế độ, số liệu đậm, đầu trang di động gọn (mục "Giao diện Miyano" dưới) |
 | `0007-ui-nghiep-vu.patch` | Thiết kế lại /crm, trang danh sách: trạng thái Lead/Deal dạng viên, dòng rê chuột ở chế độ tối, thẻ kanban và thẻ Ghi chú nổi khi rê chuột, trạng thái trống có linh vật Miyano (mục "Giao diện Miyano" dưới) |
 | `0008-ui-chi-tiet.patch` | Thiết kế lại /crm, trang chi tiết: biểu tượng dòng thời gian tô màu theo loại, chữ gợi ý ô trường bảng bên tiếng Việt, chữ tab trống dịch được, nhận diện Lead/Deal/Liên hệ/Tổ chức trên điện thoại (mục "Giao diện Miyano" dưới) |
-| `0009-ui-omni.patch` | Thiết kế lại /crm, phần omni_crm: tab Zalo/Messenger/Bình luận/Trợ lý dùng biểu tượng và màu của frappe-ui, thanh tab cuộn tới tab đang chọn, tab Trợ lý gọi `start_session` một lần khi mở, chế độ tối đọc được ở các trang marketing, bố cục mới của trang Chiến dịch và trang Bài đăng, lịch đăng content và trang Bình luận Facebook dùng được trên điện thoại (mục "Giao diện Miyano" dưới) |
+| `0009-ui-omni.patch` | Thiết kế lại /crm, phần omni_crm: tab Zalo/Messenger/Bình luận/Trợ lý dùng biểu tượng và màu của frappe-ui, thanh tab cuộn tới tab đang chọn và hiện các tab sau nó, con lăn chuột cuộn ngang thanh tab, tab Trợ lý gọi `start_session` một lần khi mở, chế độ tối đọc được ở các trang marketing, bố cục mới của trang Chiến dịch và trang Bài đăng, lịch đăng content và trang Bình luận Facebook dùng được trên điện thoại (mục "Giao diện Miyano" dưới) |
 | `apply.sh` | Áp / kiểm (`--check`) / gỡ (`--revert`) patch. Idempotent. Từ chối nếu crm không đúng commit, nếu tệp đích đang bị sửa, hoặc patch không khớp. Kiểm theo chuỗi (patch sau được sửa tệp patch trước đã sửa) |
 | `build.sh` | Dựng lại giao diện (`yarn build`) bằng Node >= 20.19; sao lưu giao diện đang chạy và tự phục hồi nếu build lỗi |
 | `CRM_VERSION` | tag và commit crm mà patch dành cho |
@@ -184,8 +184,13 @@ lời gọi API, DocType hay quyền.
   - Thanh tab của trang chi tiết: tab đang chọn được crm giữ (địa chỉ `#zalo`, localStorage) nhưng thanh tab cuộn ngang của
     frappe-ui luôn ở đầu, nên tab ở cuối (Zalo, Messenger, Bình luận FB, Trợ lý) nằm ngoài tầm nhìn như đã về tab đầu.
     `utils/omniTabs.js` (mới), `useActiveTabInView`: cuộn tab đang chọn vào khung khi Tabs dựng xong, khi đổi tab, khi danh
-    sách tab đổi; tab đã thấy trọn thì không cuộn. Bốn trang gắn `ref="tabsEl"` lên `Tabs` và gọi hàm sau
-    `useActiveTabManager` (mỗi trang 5 dòng).
+    sách tab đổi. Tab đang chọn và tab ngay sau nó đều đã thấy trọn thì không cuộn; nếu không, tab đang chọn về sát mép
+    trái (chừa 48px để còn thấy tab trước) và các tab sau hiện tiếp, tới khi hết đường cuộn. Bốn trang gắn `ref="tabsEl"`
+    lên `Tabs` và gọi hàm sau `useActiveTabManager` (mỗi trang 5 dòng).
+  - Con lăn chuột trên thanh tab (yêu cầu thêm 08/12): cùng hàm trên gắn `wheel` (không `passive`) lên thanh tab, đổi cuộn
+    dọc thành cuộn ngang (theo dòng: 40px một dòng; theo trang: một khung). Không chặn, để trang cuộn như thường, khi thanh
+    tab đã tới đầu hoặc cuối theo hướng lăn, khi thanh tab không tràn, khi giữ Ctrl (phóng to), hay khi bàn rê đã cuộn
+    ngang.
   - Tab Trợ lý (`docs/12` UIUX-P-5). Bấm sang tab thì `AssistantTab.vue` (của 0001) được dựng ba lần trong chưa tới nửa
     giây, và mỗi lần gọi `start_session`. Hai nguyên nhân, cả hai không sửa:
     - `Tabs` của frappe-ui dựng một `Activities` cho mỗi `TabsContent`. `Activities` của tab cũ còn vẽ tab mới một nhịp
@@ -273,7 +278,9 @@ lời gọi API, DocType hay quyền.
     test đỏ để xem lại giá trị canh), kiểm 6 tệp Marketing không còn lựa chọn giá trị rỗng hay mảng trộn, và mọi ô có dòng
     rỗng gắn `v-model` qua `emptyChoiceModel` (10 ô). `omniTheme.test.js`: nhãn tab bình luận Facebook khác bản dịch tiếng
     Việt của tab Comments của crm. `omniTabs.test.js` neo vào `Tabs.vue` của frappe-ui (`TabsList` cuộn ngang, tab đang
-    chọn mang `data-state="active"` của reka-ui) và kiểm bốn trang chi tiết gắn hàm. `marketingView.test.js`: mọi trạng
+    chọn mang `data-state="active"` của reka-ui) và kiểm bốn trang chi tiết gắn hàm. Nó cũng tính vị trí cuộn cho tab
+    đang chọn kèm tab sau, ở khung rộng và hẹp, và kiểm con lăn: bước cuộn, kẹp ở hai đầu, không chặn ở đầu/cuối, cuộn
+    ngang hay Ctrl. `marketingView.test.js`: mọi trạng
     thái bài trong `ITEM_THEME` có chỗ trong các bước duyệt; nhóm của thanh phân bổ khớp cột đếm của `list_campaigns`; trang
     Bài đăng còn đủ nút và thao tác. `omniTheme.test.js` (UIUX-P-6) kiểm ba thứ: `#app-header` của `AppHeader.vue`; luật co
     và luật cắt mục cuối; cấu trúc `Breadcrumbs.vue` mà luật bám (khối `text-ellipsis whitespace-nowrap`, mục a/button,
