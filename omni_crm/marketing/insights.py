@@ -31,7 +31,7 @@ def due_targets() -> list[dict[str, Any]]:
 			"status": rules.T_SUCCESS,
 			"published_at": [">=", add_to_date(now_datetime(), days=-WINDOW_DAYS)],
 			"external_post_id": ["not like", "dryrun-%"],
-			"platform": ["in", [rules.FACEBOOK, rules.ZALO]],
+			"platform": ["in", [rules.FACEBOOK, rules.ZALO, rules.YOUTUBE]],
 		},
 		fields=["name", "platform", "channel_account", "external_post_id"],
 		order_by="published_at desc",

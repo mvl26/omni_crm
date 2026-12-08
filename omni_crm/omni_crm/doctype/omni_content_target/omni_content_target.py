@@ -23,12 +23,16 @@ class OmniContentTarget(Document):
 	def validate(self) -> None:
 		if not rules.check_format(self.platform, self.post_format):
 			frappe.throw(_("Định dạng {0} không dùng được cho {1}").format(self.post_format, self.platform))
-		if self.platform != rules.TIKTOK:
+		if self.platform not in rules.NO_CHANNEL_PLATFORMS:
 			if not self.channel_account:
 				frappe.throw(_("Chọn kênh {0} để đăng").format(self.platform))
 			ctype = frappe.db.get_value("Omni Channel", self.channel_account, "channel_type")
 			if not channel_matches(self.platform, ctype):
 				frappe.throw(_("Kênh {0} không phải kênh {1}").format(self.channel_account, self.platform))
+		if self.platform == rules.YOUTUBE:
+			self.channel_account = None  # ADR 0039: một kênh YouTube, kết nối ở Omni YouTube Settings
+			if (self.yt_privacy or "public") not in ("public", "unlisted", "private"):
+				frappe.throw(_("Chế độ hiển thị YouTube không hợp lệ"))
 		before = self.get_doc_before_save()
 		if self.flags.status_via_rules:
 			return

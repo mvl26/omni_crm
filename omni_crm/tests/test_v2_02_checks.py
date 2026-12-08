@@ -153,6 +153,8 @@ EXPECTED_WHITELISTED = {
 	},
 	# ADR 0028: nút Connect Facebook Page, chỉ Omni Admin; không gửi tin, không trả dữ liệu khách hay token
 	"api/meta_connect.py": {"start", "callback", "pages", "subscribe"},
+	# ADR 0039: nút Kết nối kênh YouTube, chỉ Omni Admin; không gửi tin, không trả token
+	"api/youtube_connect.py": {"start", "callback", "check", "disconnect"},
 	"identity/duplicates.py": {"dismiss", "merge"},
 	"api/lead_contact.py": {
 		"state",

@@ -25,6 +25,7 @@ PLATFORM_DESC = {
 	rules.FACEBOOK: _("Đăng bài lên Trang, đọc tương tác và số liệu bài"),
 	rules.ZALO: _("Đăng bài viết OA (dùng chung OA với kênh chat Zalo)"),
 	rules.TIKTOK: _("Đăng video (chưa được TikTok duyệt quyền đăng)"),
+	rules.YOUTUBE: _("Đăng video và Shorts lên kênh, đọc lượt xem, thích, bình luận (ADR 0039)"),
 }
 
 
@@ -75,7 +76,8 @@ def _save_check(channel: str, result: dict[str, Any]) -> None:
 
 
 def accounts() -> list[dict[str, Any]]:
-	"""Danh sách tài khoản cho trang Thiết lập > Mạng xã hội: một dòng mỗi Page / OA, kèm TikTok (chưa kết nối)."""
+	"""Danh sách tài khoản cho trang Thiết lập > Mạng xã hội: một dòng mỗi Page / OA, kèm TikTok (chưa kết nối) và kênh
+	YouTube (ADR 0039)."""
 	rows = frappe.get_all(
 		CHANNEL,
 		filters={"channel_type": ["in", _supported_types()]},
@@ -132,6 +134,9 @@ def accounts() -> list[dict[str, Any]]:
 			"last_check": {},
 		}
 	)
+	from omni_crm.marketing.youtube import connect as youtube_connect
+
+	out.append(youtube_connect.account_row())
 	return out
 
 

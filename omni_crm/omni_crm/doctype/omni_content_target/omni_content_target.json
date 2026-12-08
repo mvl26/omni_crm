@@ -1,7 +1,7 @@
 {
  "actions": [],
  "creation": "2026-11-13 10:00:00.000000",
- "modified": "2026-11-23 18:00:00.000000",
+ "modified": "2026-12-08 10:28:19.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "doctype": "DocType",
@@ -23,6 +23,14 @@
   "attempts",
   "next_retry_at",
   "idempotency_key",
+  "sec_youtube",
+  "yt_privacy",
+  "yt_append_link",
+  "yt_notify_subscribers",
+  "col_youtube",
+  "yt_made_for_kids",
+  "yt_synthetic_media",
+  "yt_tags",
   "sec_result",
   "tracking_url",
   "external_post_id",
@@ -67,7 +75,7 @@
    "fieldname": "platform",
    "fieldtype": "Select",
    "label": "Nền tảng",
-   "options": "Facebook\nZalo OA\nTikTok",
+   "options": "Facebook\nZalo OA\nTikTok\nYouTube",
    "reqd": 1,
    "in_list_view": 1,
    "in_standard_filter": 1
@@ -83,7 +91,7 @@
    "fieldname": "post_format",
    "fieldtype": "Select",
    "label": "Định dạng",
-   "options": "fb_link\nfb_photo\nfb_multi_photo\nfb_video\nfb_pdf_link\nzalo_article\nzalo_video\nzalo_pdf_link\ntiktok_video",
+   "options": "fb_link\nfb_photo\nfb_multi_photo\nfb_video\nfb_pdf_link\nzalo_article\nzalo_video\nzalo_pdf_link\ntiktok_video\nyt_video\nyt_short",
    "reqd": 1
   },
   {
@@ -129,6 +137,55 @@
    "read_only": 1,
    "unique": 1,
    "no_copy": 1
+  },
+  {
+   "fieldname": "sec_youtube",
+   "fieldtype": "Section Break",
+   "label": "YouTube",
+   "depends_on": "eval:doc.platform=='YouTube'",
+   "description": "Đăng lên kênh YouTube đã kết nối ở Omni YouTube Settings. Người đăng đồng ý với Điều khoản dịch vụ của YouTube: https://www.youtube.com/t/terms"
+  },
+  {
+   "fieldname": "yt_privacy",
+   "fieldtype": "Select",
+   "label": "Chế độ hiển thị",
+   "options": "public\nunlisted\nprivate",
+   "default": "public",
+   "description": "public: công khai; unlisted: không công khai (ai có link mới xem, dùng làm quảng cáo được); private: riêng tư"
+  },
+  {
+   "fieldname": "yt_append_link",
+   "fieldtype": "Check",
+   "label": "Thêm link theo dõi vào cuối mô tả",
+   "default": "1"
+  },
+  {
+   "fieldname": "yt_notify_subscribers",
+   "fieldtype": "Check",
+   "label": "Báo cho người đăng ký kênh",
+   "default": "1"
+  },
+  {
+   "fieldname": "col_youtube",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "yt_made_for_kids",
+   "fieldtype": "Check",
+   "label": "Video dành cho trẻ em",
+   "default": "0"
+  },
+  {
+   "fieldname": "yt_synthetic_media",
+   "fieldtype": "Check",
+   "label": "Có nội dung chân thực do AI tạo hoặc chỉnh sửa",
+   "default": "0",
+   "description": "Ví dụ giọng đọc hoặc người, cảnh trông như thật nhưng do AI tạo. YouTube yêu cầu khai"
+  },
+  {
+   "fieldname": "yt_tags",
+   "fieldtype": "Small Text",
+   "label": "Thẻ (tag), cách nhau bằng dấu phẩy"
   },
   {
    "fieldname": "sec_result",

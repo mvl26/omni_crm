@@ -1,0 +1,146 @@
+{
+ "actions": [],
+ "creation": "2026-12-08 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "sec_app",
+  "client_id",
+  "client_secret",
+  "redirect_uri",
+  "sec_channel",
+  "channel_title",
+  "channel_id",
+  "uploads_playlist_id",
+  "col_channel",
+  "connected_by",
+  "connected_at",
+  "granted_scopes",
+  "refresh_token",
+  "sec_defaults",
+  "category_id",
+  "default_language"
+ ],
+ "fields": [
+  {
+   "fieldname": "sec_app",
+   "fieldtype": "Section Break",
+   "label": "Ứng dụng Google (OAuth)",
+   "description": "Tạo OAuth client loại Web application trong dự án Google Cloud của công ty, bật YouTube Data API v3, khai Authorized redirect URI đúng như ô bên dưới (tài liệu spd/docs/44 mục 5). Chỉ Omni Admin và System Manager sửa. Không gửi Client secret qua chat."
+  },
+  {
+   "fieldname": "client_id",
+   "fieldtype": "Data",
+   "label": "Client ID"
+  },
+  {
+   "fieldname": "client_secret",
+   "fieldtype": "Password",
+   "label": "Client secret"
+  },
+  {
+   "fieldname": "redirect_uri",
+   "fieldtype": "Data",
+   "label": "Redirect URI (khai trong Google Cloud)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sec_channel",
+   "fieldtype": "Section Break",
+   "label": "Kênh đã kết nối",
+   "description": "Bấm Kết nối kênh YouTube, đăng nhập tài khoản Google quản lý kênh, chọn đúng kênh và tick quyền tải video lên. Ngắt kết nối: CRM thu hồi quyền và xóa mã truy cập. Người dùng cũng thu hồi được ở https://myaccount.google.com/permissions"
+  },
+  {
+   "fieldname": "channel_title",
+   "fieldtype": "Data",
+   "label": "Tên kênh",
+   "read_only": 1
+  },
+  {
+   "fieldname": "channel_id",
+   "fieldtype": "Data",
+   "label": "Mã kênh",
+   "read_only": 1
+  },
+  {
+   "fieldname": "uploads_playlist_id",
+   "fieldtype": "Data",
+   "label": "Danh sách video đã tải lên",
+   "read_only": 1,
+   "hidden": 1
+  },
+  {
+   "fieldname": "col_channel",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "connected_by",
+   "fieldtype": "Link",
+   "label": "Người kết nối",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "connected_at",
+   "fieldtype": "Datetime",
+   "label": "Kết nối lúc",
+   "read_only": 1
+  },
+  {
+   "fieldname": "granted_scopes",
+   "fieldtype": "Small Text",
+   "label": "Quyền đã cấp",
+   "read_only": 1
+  },
+  {
+   "fieldname": "refresh_token",
+   "fieldtype": "Password",
+   "label": "Mã làm mới (refresh token)",
+   "read_only": 1,
+   "hidden": 1
+  },
+  {
+   "fieldname": "sec_defaults",
+   "fieldtype": "Section Break",
+   "label": "Mặc định khi đăng"
+  },
+  {
+   "fieldname": "category_id",
+   "fieldtype": "Data",
+   "label": "Mã danh mục video",
+   "default": "28",
+   "description": "28 = Khoa học và công nghệ; 27 = Giáo dục; 22 = Con người và blog"
+  },
+  {
+   "fieldname": "default_language",
+   "fieldtype": "Data",
+   "label": "Ngôn ngữ video",
+   "default": "vi"
+  }
+ ],
+ "issingle": 1,
+ "modified": "2026-12-08 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Omni CRM",
+ "name": "Omni YouTube Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "Omni Admin",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  },
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}
