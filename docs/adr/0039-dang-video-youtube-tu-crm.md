@@ -1,7 +1,7 @@
 # ADR 0039 · Đăng video và Shorts lên YouTube từ Marketing Hub
 
 Ngày: 2026-12-08 · Trạng thái: Đề xuất, Việt đồng ý sửa tệp Marketing Hub (08/12/2026), chờ review PR · Liên quan: ADR 0028 (Marketing
-Hub), ADR 0035 (ô video của bài), ADR 0036 (nội dung bài trên kho S3, hiện có trên máy chủ, chưa lên GitHub), `spd/docs/44` (kênh YouTube cho chiến dịch)
+Hub), ADR 0035 (ô video của bài), ADR 0036 (nội dung bài trên kho S3), `spd/docs/44` (kênh YouTube cho chiến dịch)
 
 ## Bối cảnh
 
