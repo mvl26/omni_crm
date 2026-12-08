@@ -161,7 +161,8 @@ Chọn **2 + 4**.
   - `omni_content_target` (`.py`, `.json`).
   - Một dòng trong `tests/test_v2_02_checks.py`: thêm `api/youtube_connect.py` vào danh sách API đã duyệt.
   - Năm tệp giao diện: `marketing.js`, `marketingMedia.js`, `MarketingPost.vue`, `MarketingCampaign.vue`,
-    `MarketingCalendar.vue`; và `SocialChannelsSettings.vue`, `MarketingAISettings.vue`.
+    `MarketingCalendar.vue`; và `SocialChannelsSettings.vue`, `MarketingAISettings.vue`. Nằm trong
+    `crm_frontend_patch/0010-youtube.patch`, áp sau giao diện mới 0004–0009 (nhánh `feat/crm-ui-ux-gop`).
 - **Phải migrate**: thêm DocType mới và các ô mới. `hooks.py` thêm một job (mục dưới): sau khi cài phải restart để bộ lập lịch đọc lại.
 - **IT phải làm trên Google Cloud** (hướng dẫn ở `spd/docs/44`):
   1. Bật YouTube Data API v3.
