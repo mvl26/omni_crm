@@ -8,6 +8,7 @@ Ngoại lệ có chủ đích của quy tắc "không sửa app `crm`": chỉ **
 | --- | --- |
 | `0001-zalo-tab.patch` | `git diff` của crm v1.73.0: 17 tệp mới (`ZaloTab.vue`, `ZaloIcon.vue`, `composables/zalo.js`, `utils/zaloThread.js`, `tests/unit/zaloThread.test.js`; V3-05 thêm `AssistantTab.vue`, `composables/assistant.js`, `utils/assistantChat.js`, `tests/unit/assistantChat.test.js` cho tab **Trợ lý**; `utils/callNotes.js`, `tests/unit/callNotes.test.js` cho nội dung cuộc gọi; `composables/leadContact.js` cho nút **Tạo liên hệ**; V3-07 thêm nút **Xin số điện thoại** và dòng quỹ tin ngoài 48 giờ trong `ZaloTab.vue`; ADR 0023 thêm `MessengerTab.vue`, `MessengerIcon.vue`, `composables/messenger.js`, `utils/messengerThread.js`, `tests/unit/messengerThread.test.js` cho tab **Messenger**) và 6 tệp sửa vài dòng (`Activities/CallArea.vue` hiện nội dung cuộc gọi, ADR 0016 mục 14, `pages/Lead.vue`, `pages/Deal.vue`, `Activities.vue`, `ActivityHeader.vue`, `SidePanelLayout.vue` chỉ thêm CSS, ADR 0016 mục 12). Tab Messenger chỉ thêm dòng vào 4 tệp đã có trong danh sách, không thêm tệp crm bị sửa mới |
 | `0003-binh-luan-facebook.patch` | ADR 0038: tab **Bình luận** trên Lead/Deal và trang **Bình luận Facebook** (mục dưới) |
+| `0004-youtube.patch` | ADR 0039: nền tảng **YouTube** (Video, Shorts) trên trang bài, chiến dịch, lịch và Thiết lập > Mạng xã hội (mục dưới) |
 | `apply.sh` | Áp / kiểm (`--check`) / gỡ (`--revert`) patch. Idempotent. Từ chối nếu crm không đúng commit, nếu tệp đích đang bị sửa, hoặc patch không khớp. Kiểm theo chuỗi (patch sau được sửa tệp patch trước đã sửa) |
 | `build.sh` | Dựng lại giao diện (`yarn build`) bằng Node >= 20.19; sao lưu giao diện đang chạy và tự phục hồi nếu build lỗi |
 | `CRM_VERSION` | tag và commit crm mà patch dành cho |
@@ -101,6 +102,23 @@ patch cuối về đầu.
 - Cập nhật: tín hiệu realtime `omni_inbox_update` có kênh "Facebook Comment" của Lead đang mở, và thăm dò 30 giây.
 - Tạo lại 0003: trong worktree crm, `git apply` 0001 rồi 0002, `git add -A` (mốc), sửa, `git add -N` các tệp mới, rồi
   `git diff -- frontend/src frontend/tests > .../0003-binh-luan-facebook.patch` (chỉ phần khác với mốc).
+
+## YouTube trên trang Marketing (ADR 0039)
+
+`0004-youtube.patch`, áp sau `0001`–`0003`. Chỉ sửa 8 tệp của Marketing Hub (0002), không thêm tệp mới:
+`composables/marketing.js`, `utils/marketingMedia.js`, `pages/marketing/MarketingPost.vue`, `MarketingCampaign.vue`,
+`MarketingCalendar.vue`, `Settings/Marketing/SocialChannelsSettings.vue`, `MarketingAISettings.vue`,
+`tests/unit/marketingMedia.test.js`.
+
+- Nền tảng YouTube, định dạng `yt_video`, `yt_short`; không có ô chọn kênh (một kênh, kết nối ở form `Omni YouTube
+  Settings` trên Desk). Hộp nền tảng có chế độ hiển thị, thẻ, bốn ô tick (link theo dõi, báo người đăng ký, trẻ em, nội
+  dung AI), số ký tự tiêu đề, liên kết Điều khoản dịch vụ YouTube.
+- Thiết lập > Mạng xã hội: dòng YouTube (Channel ID, không có dòng mã truy cập), nút **Kết nối** / **Định Cấu Hình**
+  mở `/app/omni-youtube-settings`, **Kiểm tra quyền** gọi `check_channel("youtube")`.
+- Máy chủ cũ chưa có ADR 0039 thì chọn YouTube sẽ báo lỗi khi lưu (ô `platform` không có YouTube): cài mã máy chủ trước.
+- Số test (`npx vitest run`, 08/12/2026, trên 0001–0004): **13 tệp, 295 test**.
+- Tạo lại 0004: worktree crm, `apply.sh` 0001–0003, `git add -A` (mốc), sửa, rồi
+  `git diff -- frontend/src frontend/tests > .../0004-youtube.patch`.
 
 ## Kiểm sau khi build (làm bằng mắt, chưa ai làm trên site thật)
 
