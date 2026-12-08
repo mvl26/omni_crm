@@ -389,17 +389,18 @@ index 6e3413d..50497f3 100644
  import { commentAction } from '@/composables/facebookComment'
  import {
 diff --git a/frontend/src/components/LayoutHeader.vue b/frontend/src/components/LayoutHeader.vue
-index 0adc1a4..55c6f61 100644
+index 0adc1a4..5660528 100644
 --- a/frontend/src/components/LayoutHeader.vue
 +++ b/frontend/src/components/LayoutHeader.vue
-@@ -1,13 +1,16 @@
+@@ -1,13 +1,17 @@
  <template>
    <Teleport v-if="showHeader" to="#app-header">
      <slot>
-+      <!-- Điện thoại: không đủ chỗ thì nhóm nút xuống dòng dưới (canh phải) thay vì bị đẩy ra ngoài màn hình; từ sm: một dòng như cũ -->
++      <!-- Dưới lg (điện thoại, máy tính hẹp 768–1023): không đủ chỗ thì nhóm nút xuống dòng dưới (canh phải) thay vì bị đẩy ra
++           ngoài màn hình hay đè lên tên; đủ chỗ thì vẫn một dòng. Từ lg: một dòng như cũ, tên dài cắt bằng dấu … (UIUX-P-6) -->
        <header
 -        class="flex h-10.5 items-center justify-between py-[7px] sm:pl-5 pl-2"
-+        class="flex min-h-10.5 flex-wrap items-center justify-between gap-x-2 gap-y-1 py-[7px] sm:h-10.5 sm:flex-nowrap sm:pl-5 pl-2"
++        class="flex min-h-10.5 flex-wrap items-center justify-between gap-x-2 gap-y-1 py-[7px] lg:h-10.5 lg:flex-nowrap sm:pl-5 pl-2"
        >
 -        <div class="flex items-center gap-2">
 +        <div class="flex min-w-0 items-center gap-2">
@@ -407,7 +408,7 @@ index 0adc1a4..55c6f61 100644
          </div>
 -        <div class="flex items-center gap-2">
 +        <div
-+          class="ml-auto flex flex-wrap items-center justify-end gap-2 sm:shrink-0 sm:flex-nowrap"
++          class="ml-auto flex flex-wrap items-center justify-end gap-2 lg:shrink-0 lg:flex-nowrap"
 +        >
            <slot name="right-header" class="flex items-center gap-2" />
          </div>
@@ -490,7 +491,7 @@ index 85c6d3e..fc3eefe 100644
  
  /* 4. Vòng focus bàn phím ------------------------------------------------------------------------------- */
 diff --git a/frontend/src/omni-ui.css b/frontend/src/omni-ui.css
-index 7552bb7..176bed7 100644
+index 7552bb7..6529f29 100644
 --- a/frontend/src/omni-ui.css
 +++ b/frontend/src/omni-ui.css
 @@ -11,7 +11,9 @@
@@ -504,7 +505,7 @@ index 7552bb7..176bed7 100644
   *
   * Quy ước:
   *   - Chỉ tạo kiểu cho móc `omni-*` / `data-omni-*` đã gắn vào template, và thuộc tính ARIA ổn định (`role`, `data-state`).
-@@ -529,3 +531,131 @@
+@@ -529,3 +531,139 @@
    background-color: var(--surface-red-1);
    color: var(--ink-red-4);
  }
@@ -524,19 +525,27 @@ index 7552bb7..176bed7 100644
 +:root .omni-table th {
 +  white-space: nowrap;
 +}
-+/* Đầu trang điện thoại (MobileAppHeader.vue): #app-header là `flex-1` nên mặc định không hẹp hơn nội dung; tên dài (tên
-+   chiến dịch, tên bài) làm nó nở quá màn hình, kéo các nút ra ngoài mép phải và LayoutHeader không xuống dòng được.
-+   Cho nó co bằng chiều rộng màn hình; tên trang tự cắt bằng dấu …. Chỉ khi bên trong là đầu trang mặc định của LayoutHeader
-+   (thẻ header có flex-wrap): trang tự dựng đầu trang (Lead, Deal trên điện thoại: Breadcrumbs và ô trạng thái
-+   `absolute right-0`) giữ như crm, nếu không tên dài chạy xuống dưới ô trạng thái. Đo 07/12/2026 ở 390. */
-+:root .omni-mobile-header > #app-header:has(> header[class~='flex-wrap']) {
++/* Đầu trang (AppHeader.vue trên máy tính, MobileAppHeader.vue trên điện thoại): #app-header là `flex-1` nên mặc định
++   không hẹp hơn nội dung; tên dài (tên Lead, chiến dịch, bài) làm nó nở quá khung, đẩy các nút ra ngoài mép phải và
++   LayoutHeader không xuống dòng được. Đo 07/12/2026 ở 1024 (docs/12 UIUX-P-6): Lead 1138px trong khung 794px, trang một
++   chiến dịch 947px; ở 390 trên điện thoại cũng vậy. Cho nó co bằng khung; tên tự cắt bằng dấu …. Chỉ khi bên trong là đầu
++   trang mặc định của LayoutHeader (thẻ header có flex-wrap): trang tự dựng đầu trang (Lead, Deal trên điện thoại:
++   Breadcrumbs và ô trạng thái `absolute right-0`; Nhập dữ liệu) giữ như crm. */
++:root #app-header:has(> header[class~='flex-wrap']) {
 +  min-width: 0;
 +}
-+/* Máy tính, trang Bài đăng: cùng lý do. Đường dẫn "Chiến dịch / tên chiến dịch / tên bài" dài làm #app-header nở quá
-+   khung (đo 07/12/2026 ở 1024: 1052px trong khung 794px), đẩy nút Duyệt và lên lịch, Hủy lịch ra ngoài mép phải. Chỉ trang
-+   đánh dấu đường dẫn bằng data-omni-crumbs; trang khác giữ như crm. */
-+:root #app-header:has(> header [data-omni-crumbs]) {
++/* Breadcrumbs của frappe-ui (Lead, Deal, Liên hệ, Tổ chức) không tự cắt chữ, và chỉ gộp mục khi có hơn 2 mục: "Leads /
++   tên" dài sẽ tràn đè lên nhóm nút khi đầu trang co. Cho mục cuối (tên bản ghi) co và cắt bằng dấu …; các mục trước giữ.
++   Bám cấu trúc Breadcrumbs.vue (frappe-ui 0.1.261, kiểm trong omniTheme.test.js): khối chữ `text-ellipsis whitespace-nowrap`,
++   mỗi mục là a hoặc button, tên nằm trong span không lớp (biểu tượng prefix có lớp). */
++:root #app-header [class~='text-ellipsis'][class~='whitespace-nowrap'] > a:last-child,
++:root #app-header [class~='text-ellipsis'][class~='whitespace-nowrap'] > button:last-child {
 +  min-width: 0;
++}
++:root #app-header [class~='text-ellipsis'][class~='whitespace-nowrap'] > a:last-child > span:not([class]),
++:root #app-header [class~='text-ellipsis'][class~='whitespace-nowrap'] > button:last-child > span:not([class]) {
++  overflow: hidden;
++  text-overflow: ellipsis;
 +}
 +/* Thẻ nháp của bot trong tab Zalo (BotDrafts.vue): nền xanh, vàng nhạt và ô nguồn nền trắng là màu cố định, chữ là token,
 +   nên ở chế độ tối thành chữ sáng trên nền sáng. Tệp này chỉ có qua extra/bot-drafts-crm (chưa vào chuỗi patch đánh số),
@@ -1257,7 +1266,7 @@ index f84c64d..9cab47a 100644
    Object.assign(up, { title: '', category: category.value && category.value !== '-' ? category.value : '', file: null })
    showUpload.value = true
 diff --git a/frontend/src/pages/marketing/MarketingPost.vue b/frontend/src/pages/marketing/MarketingPost.vue
-index 4947fda..333a544 100644
+index 4947fda..69ab07f 100644
 --- a/frontend/src/pages/marketing/MarketingPost.vue
 +++ b/frontend/src/pages/marketing/MarketingPost.vue
 @@ -2,25 +2,33 @@
@@ -1274,8 +1283,8 @@ index 4947fda..333a544 100644
 -            class="truncate text-lg font-medium text-ink-gray-5 hover:text-ink-gray-7"
 -          >
 -            {{ d.campaign.campaign_name }}
-+        <!-- data-omni-crumbs: đầu trang co theo màn hình, tên dài tự cắt bằng dấu … (omni-ui.css), nút bên phải luôn thấy -->
-+        <nav class="flex min-w-0 items-center gap-2" aria-label="Đường dẫn" data-omni-crumbs>
++        <!-- Đầu trang co theo khung (omni-ui.css, luật #app-header), nên tên chiến dịch, tên bài dài tự cắt bằng dấu … -->
++        <nav class="flex min-w-0 items-center gap-2" aria-label="Đường dẫn">
 +          <router-link :to="{ name: 'Marketing Campaigns' }" class="shrink-0 whitespace-nowrap text-lg font-medium text-ink-gray-5 hover:text-ink-gray-7">
 +            Chiến dịch
            </router-link>
@@ -2399,10 +2408,10 @@ index 0000000..b38b2c4
 +})
 diff --git a/frontend/tests/unit/marketingView.test.js b/frontend/tests/unit/marketingView.test.js
 new file mode 100644
-index 0000000..0da79ab
+index 0000000..cb7c20a
 --- /dev/null
 +++ b/frontend/tests/unit/marketingView.test.js
-@@ -0,0 +1,224 @@
+@@ -0,0 +1,228 @@
 +import { describe, expect, it } from 'vitest'
 +import fs from 'fs'
 +import path from 'path'
@@ -2593,18 +2602,22 @@ index 0000000..0da79ab
 +    expect(scoreMeter(65, 80)).toEqual({ pct: 65, threshold: 80, pass: false })
 +  })
 +
-+  it('đầu trang bài co theo màn hình: đường dẫn đánh dấu data-omni-crumbs, CSS cho #app-header co khi có dấu đó', () => {
++  it('đầu trang bài: đường dẫn co được, tên chiến dịch và tên bài cắt bằng dấu … (luật chung #app-header, UIUX-P-6)', () => {
 +    const src = read('src/pages/marketing/MarketingPost.vue')
 +    const left = src.slice(
 +      src.indexOf('<template #left-header>'),
 +      src.indexOf('<template #right-header>'),
 +    )
-+    expect(left).toMatch(
-+      /<nav class="flex min-w-0 items-center gap-2"[^>]*data-omni-crumbs>/,
++    expect(left).toContain(
++      '<nav class="flex min-w-0 items-center gap-2" aria-label="Đường dẫn">',
 +    )
-+    expect(read('src/omni-ui.css')).toMatch(
-+      /:root #app-header:has\(> header \[data-omni-crumbs\]\) \{\s*min-width: 0;\s*\}/,
++    expect(left.match(/class="truncate text-lg font-medium/g)).toHaveLength(2)
++    expect(left).not.toContain('data-omni-crumbs')
++    const css = read('src/omni-ui.css')
++    expect(css).toMatch(
++      /:root #app-header:has\(> header\[class~='flex-wrap'\]\) \{\s*min-width: 0;\s*\}/,
 +    )
++    expect(css).not.toContain('data-omni-crumbs')
 +  })
 +
 +  it('trang bài giữ đủ thao tác: lưu, chấm điểm, gửi duyệt, duyệt, hủy lịch, ảnh, tệp, nền tảng', () => {
@@ -2736,7 +2749,7 @@ index 0000000..98891b4
 +  })
 +})
 diff --git a/frontend/tests/unit/omniTheme.test.js b/frontend/tests/unit/omniTheme.test.js
-index 8d47ab1..850e135 100644
+index 8d47ab1..7a8a31e 100644
 --- a/frontend/tests/unit/omniTheme.test.js
 +++ b/frontend/tests/unit/omniTheme.test.js
 @@ -110,6 +110,36 @@ describe('omni-theme.css khớp frappe-ui đang cài', () => {
@@ -2791,7 +2804,7 @@ index 8d47ab1..850e135 100644
    }
    it.each(Object.entries(HOOKS))('%s còn đủ móc', (file, hooks) => {
      const src = fs.readFileSync(path.join(root, file), 'utf8')
-@@ -524,6 +562,193 @@ describe('omni-ui.css (lớp hình khối) khớp frappe-ui và template', () =>
+@@ -524,6 +562,241 @@ describe('omni-ui.css (lớp hình khối) khớp frappe-ui và template', () =>
      )
    })
  
@@ -2938,12 +2951,13 @@ index 8d47ab1..850e135 100644
 +      'utf8',
 +    )
 +    expect(lh).toContain('<div class="flex min-w-0 items-center gap-2">')
-+    // Điện thoại: hàng đầu trang được xuống dòng, nhóm nút canh phải; từ sm một dòng cao 10.5 như crm gốc.
++    // Dưới lg: hàng đầu trang được xuống dòng khi không đủ chỗ, nhóm nút canh phải; từ lg một dòng cao 10.5 như crm gốc.
++    // (Trước UIUX-P-6 là từ sm; ở 768 tên Lead dài đè lên nhóm nút.)
 +    expect(lh).toMatch(
-+      /<header\s+class="flex min-h-10\.5 flex-wrap [^"]*sm:h-10\.5 sm:flex-nowrap[^"]*"/,
++      /<header\s+class="flex min-h-10\.5 flex-wrap [^"]*lg:h-10\.5 lg:flex-nowrap[^"]*"/,
 +    )
 +    expect(lh).toMatch(
-+      /class="ml-auto flex flex-wrap items-center justify-end gap-2 sm:shrink-0 sm:flex-nowrap"/,
++      /class="ml-auto flex flex-wrap items-center justify-end gap-2 lg:shrink-0 lg:flex-nowrap"/,
 +    )
 +    // Điện thoại: #app-header (flex-1, con trực tiếp của omni-mobile-header) phải co được, nếu không tên dài kéo nút ra ngoài.
 +    const mh = fs.readFileSync(
@@ -2953,9 +2967,56 @@ index 8d47ab1..850e135 100644
 +    expect(mh).toMatch(
 +      /<div class="omni-mobile-header[^"]*">[\s\S]*?<\/div>\s*<div id="app-header" class="flex-1" \/>/,
 +    )
-+    expect(rules).toMatch(
-+      /:root \.omni-mobile-header > #app-header:has\(> header\[class~='flex-wrap'\]\) \{\s*min-width: 0;/,
++    // Máy tính (AppHeader.vue): cùng #app-header flex-1 (UIUX-P-6). Một luật cho cả hai, khớp theo đầu trang mặc định.
++    const ah = fs.readFileSync(
++      path.join(root, 'src/components/Layouts/AppHeader.vue'),
++      'utf8',
 +    )
++    expect(ah).toMatch(
++      /<div class="flex border-b pr-5">\s*<div id="app-header" class="flex-1"><\/div>/,
++    )
++    expect(rules).toMatch(
++      /:root #app-header:has\(> header\[class~='flex-wrap'\]\) \{\s*min-width: 0;\s*\}/,
++    )
++    // Breadcrumbs của frappe-ui: mục cuối co và cắt chữ. Neo đúng cấu trúc mà luật CSS bám (khối chữ, mục a/button, tên là
++    // span không lớp); frappe-ui đổi thì test đỏ để xem lại luật.
++    const bc = fs.readFileSync(
++      path.join(
++        root,
++        'node_modules/frappe-ui/src/components/Breadcrumbs/Breadcrumbs.vue',
++      ),
++      'utf8',
++    )
++    expect(bc).toContain(
++      '<div class="flex min-w-0 items-center text-ellipsis whitespace-nowrap">',
++    )
++    expect(
++      bc.match(
++        /<slot name="prefix" :item="item" \/>\s*<span>\s*\{\{ item\.label \}\}\s*<\/span>/g,
++      ),
++    ).toHaveLength(2)
++    expect(bc).toMatch(/<router-link[\s\S]*?v-if="item\.route"/)
++    expect(bc).toMatch(/<button\s+v-else/)
++    const bcSel =
++      ":root #app-header [class~='text-ellipsis'][class~='whitespace-nowrap'] > "
++    expect(rules).toContain(
++      `${bcSel}a:last-child,\n${bcSel}button:last-child {\n  min-width: 0;\n}`,
++    )
++    expect(rules).toContain(
++      `${bcSel}a:last-child > span:not([class]),\n${bcSel}button:last-child > span:not([class]) {\n  overflow: hidden;\n  text-overflow: ellipsis;\n}`,
++    )
++    // Bốn trang dùng Breadcrumbs ở đầu trang máy tính, biểu tượng prefix có lớp (để không trúng span:not([class])).
++    for (const f of [
++      'src/pages/Lead.vue',
++      'src/pages/Deal.vue',
++      'src/pages/Contact.vue',
++      'src/pages/Organization.vue',
++    ]) {
++      const src = fs.readFileSync(path.join(root, f), 'utf8')
++      expect(src, f).toMatch(
++        /<template #left-header>\s*<Breadcrumbs :items="breadcrumbs">\s*<template #prefix="\{ item \}">\s*<Icon v-if="item\.icon" :icon="item\.icon" class="mr-2 h-4" \/>/,
++      )
++    }
 +    // Luật chỉ áp cho đầu trang mặc định (có flex-wrap). Lead, Deal điện thoại tự dựng đầu trang (ô trạng thái absolute)
 +    // thì không được khớp, để giữ như crm.
 +    for (const f of ['src/pages/MobileLead.vue', 'src/pages/MobileDeal.vue']) {
@@ -2985,7 +3046,7 @@ index 8d47ab1..850e135 100644
    it('dải nhận diện trên điện thoại: chip đứng đầu, nhóm nút thao tác đứng cuối thanh', () => {
      for (const [f, e] of [
        ['src/pages/MobileLead.vue', 'lead'],
-@@ -562,6 +787,26 @@ describe('tương phản WCAG của bảng token', () => {
+@@ -562,6 +835,26 @@ describe('tương phản WCAG của bảng token', () => {
      'ink-cyan-1',
    ]
  
@@ -3012,7 +3073,7 @@ index 8d47ab1..850e135 100644
    it.each(text)('sáng: %s trên nền trắng >= 4,5:1', (name) => {
      expect(
        contrast(L[`--${name}`], L['--surface-white']),
-@@ -615,6 +860,49 @@ describe('tương phản WCAG của bảng token', () => {
+@@ -615,6 +908,49 @@ describe('tương phản WCAG của bảng token', () => {
      ).toBeGreaterThanOrEqual(4.5)
    })
  

@@ -186,24 +186,29 @@ lời gọi API, DocType hay quyền.
     `utils/omniTabs.js` (mới), `useActiveTabInView`: cuộn tab đang chọn vào khung khi Tabs dựng xong, khi đổi tab, khi danh
     sách tab đổi; tab đã thấy trọn thì không cuộn. Bốn trang gắn `ref="tabsEl"` lên `Tabs` và gọi hàm sau
     `useActiveTabManager` (mỗi trang 5 dòng).
-  - `LayoutHeader.vue`: trên điện thoại, không đủ chỗ thì nhóm nút xuống dòng dưới, canh phải; từ `sm` một dòng như cũ.
-    `#app-header` của `MobileAppHeader.vue` được co theo màn hình bằng CSS (`omni-ui.css` mục 9, bám móc
-    `omni-mobile-header` của 0005), nên tên dài (chiến dịch, bài viết) cắt bằng dấu … thay vì đẩy nút ra ngoài. Chỉ áp khi
-    bên trong là đầu trang mặc định của `LayoutHeader`; Lead, Deal trên điện thoại tự dựng đầu trang nên giữ như crm.
+  - Đầu trang (`docs/12` UIUX-P-6). `#app-header` (`AppHeader.vue` trên máy tính, `MobileAppHeader.vue` trên điện thoại)
+    là `flex-1`, nên rộng bằng nội dung; tên dài đẩy nút ra ngoài màn hình. Ví dụ: Lead 1138px trong khung 794px ở 1024.
+    - CSS (`omni-ui.css` mục 9) cho nó co bằng khung, khi bên trong là đầu trang mặc định của `LayoutHeader` (thẻ header có
+      `flex-wrap`). Trang tự dựng đầu trang giữ như crm: Lead, Deal trên điện thoại, Nhập dữ liệu.
+    - `Breadcrumbs` của frappe-ui (Lead, Deal, Liên hệ, Tổ chức) không tự cắt chữ, nên mục cuối (tên bản ghi) được cho co
+      và cắt bằng dấu …. Luật bám cấu trúc `Breadcrumbs.vue`.
+    - `LayoutHeader.vue`: dưới `lg` (điện thoại, máy tính hẹp 768–1023), không đủ chỗ thì nhóm nút xuống dòng dưới, canh
+      phải; đủ chỗ thì vẫn một dòng. Từ `lg` một dòng như crm, tên dài cắt bằng dấu ….
+    - Trước đây ngưỡng một dòng là `sm`. Ở 768, nhóm nút của Lead (khoảng 450px) không chừa chỗ cho tên, nên tên đè lên nút.
   - Trang Chiến dịch (`MarketingCampaigns.vue`): nút lọc trạng thái kèm số đếm, ô tìm theo tên hoặc mã UTM (không phân biệt
     dấu), thẻ chiến dịch có thời gian chạy, thanh phân bổ bài theo trạng thái (cột đếm của `list_campaigns`), điểm trung
     bình; trạng thái rỗng và không khớp. Vẫn một lời gọi `list_campaigns`, lọc và tìm trên trình duyệt.
   - Trang Bài đăng (`MarketingPost.vue`): khung đầu (`omni-hero`) có các bước duyệt Nháp → Chờ duyệt → Đã lên lịch → Đã
     đăng (Đang xử lý, Thất bại, Đăng một phần, Đã hủy nằm ở bước cuối) và ô điểm chất lượng có vạch ngưỡng; nội dung, ảnh,
     video/PDF, link và UTM bên trái; nền tảng đăng, xem trước, nhật ký đăng bên phải; thanh "Lưu nội dung" dính đáy chỉ
-    hiện khi có thay đổi. Đầu trang co theo màn hình (đường dẫn mang `data-omni-crumbs`), để nút Duyệt và lên lịch, Hủy
-    lịch không bị đẩy ra ngoài ở 1024. Không đổi hàm, API hay điều kiện hiện nút. Hàm thuần ở `utils/marketingView.js` (mới).
+    hiện khi có thay đổi. Tên chiến dịch và tên bài trên đường dẫn cắt bằng dấu …, nhờ luật đầu trang ở trên. Không đổi
+    hàm, API hay điều kiện hiện nút. Hàm thuần ở `utils/marketingView.js` (mới).
   - Lịch đăng content: cặp nền/chữ của mục đạt 4,5:1 ở hai chế độ; trên điện thoại ô thấp hơn, mục chỉ hiện giờ.
   - Trang Bình luận Facebook trên điện thoại: danh sách bài ở trên, chi tiết ở dưới.
   - `omni-ui.css` mục 9: đệm cột của bảng số liệu (móc `omni-table`), thẻ nháp của bot ở chế độ tối (bám bộ lớp của
     `BotDrafts.vue` trong `extra/bot-drafts-crm`, không sửa tệp extra); các bước duyệt (`omni-step`, `omni-steps`: thanh
     hẹp dưới 480px thì bỏ vạch nối, đo bằng container query) và thước điểm (`omni-score`) của trang Bài đăng; luật co
-    `#app-header` khi có `data-omni-crumbs`.
+    `#app-header` và cắt mục cuối của `Breadcrumbs` (UIUX-P-6).
   - Lớp `text-ink-amber-4` (không có trong frappe-ui, chữ thành màu mặc định) đổi thành `text-ink-amber-3`.
   - Ô chọn có dòng "rỗng" ở trang Marketing (Tất cả, Mọi nền tảng, Mọi chiến dịch, (chưa phân loại), —): `Select` của
     frappe-ui 0.1.261 bỏ lựa chọn giá trị rỗng, và chỉ đổi chuỗi thành `{ label, value }` khi lựa chọn đầu là chuỗi, nên
@@ -259,7 +264,9 @@ lời gọi API, DocType hay quyền.
     Việt của tab Comments của crm. `omniTabs.test.js` neo vào `Tabs.vue` của frappe-ui (`TabsList` cuộn ngang, tab đang
     chọn mang `data-state="active"` của reka-ui) và kiểm bốn trang chi tiết gắn hàm. `marketingView.test.js`: mọi trạng
     thái bài trong `ITEM_THEME` có chỗ trong các bước duyệt; nhóm của thanh phân bổ khớp cột đếm của `list_campaigns`; trang
-    Bài đăng còn đủ nút và thao tác.
+    Bài đăng còn đủ nút và thao tác. `omniTheme.test.js` (UIUX-P-6) kiểm ba thứ: `#app-header` của `AppHeader.vue`; luật co
+    và luật cắt mục cuối; cấu trúc `Breadcrumbs.vue` mà luật bám (khối `text-ellipsis whitespace-nowrap`, mục a/button,
+    tên là span không lớp). Nó cũng kiểm bốn trang dùng `Breadcrumbs` có biểu tượng mang lớp.
   - Nâng crm hoặc frappe-ui mà đổi tên biến hay mất móc thì các test này báo đỏ.
 - **Tạo lại:**
   - Trong worktree crm nhánh `uiux/thiet-ke-lai`, nền là `af1098a`. Nền đó là crm v1.73.0, cộng 0001, 0002, `extra/bot-drafts`,
