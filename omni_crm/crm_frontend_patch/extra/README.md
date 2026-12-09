@@ -44,3 +44,17 @@ Manager), `on_trash` xóa các `Omni KB Chunk` và tăng phiên bản kho, tệp
 - Áp tay sau 0002, tại `apps/crm`: `git apply <đường dẫn>/kb-delete.patch`, rồi `build.sh`.
 - Gỡ: `git apply -R <đường dẫn>/kb-delete.patch`, rồi build lại.
 
+
+## `pipeline.patch` (view "Phễu" của trang Leads: phễu Lạnh/Ấm/Nóng, hộp thư hội thoại, lọc theo kênh; ADR 0037)
+
+Thêm view **Phễu** vào trang Leads (`/crm/leads/view/pipeline`, mở mặc định khi bấm "Leads" ở menu trái; List, Kanban,
+Group By giữ nguyên). Hai tab `?sub=pipeline|inbox`, nút "Tất cả kênh" lọc theo `Omni Channel`. Gọi
+`omni_crm.api.pipeline.*`; khung chat dùng lại `ZaloTab.vue` / `MessengerTab.vue`.
+
+- Tệp mới: `frontend/src/pages/LeadsPipeline.vue`, `frontend/src/components/Pipeline/*.vue` (5 tệp),
+  `frontend/src/composables/pipeline.js`, `frontend/src/utils/pipeline.js`, `frontend/tests/unit/pipeline.test.js`.
+  Sửa vài dòng: `frontend/src/pages/Leads.vue`, `frontend/src/components/ViewControls.vue`, `frontend/src/router.js`.
+- Tạo ngày 2026-12-09 trên bản giao diện đang chạy ở máy chủ (0001 + 0002 + các patch `extra/` + tab Messenger).
+- Cần trước: `bench migrate` (hai trường `omni_temperature`, `omni_estimated_value` và patch `v3.lead_temperature`).
+- Áp tay tại `apps/crm`: `git apply <đường dẫn>/pipeline.patch`, rồi `build.sh`.
+- Gỡ: `git apply -R <đường dẫn>/pipeline.patch`, rồi build lại.
