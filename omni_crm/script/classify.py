@@ -260,7 +260,7 @@ def _is_greeting(clause: str) -> bool:
 
 _ACK_CORE = frozenset("ok oki okie okay oke okela vang da u uh uhm uk thanks thank tks".split())
 _ACK_WORDS = _ACK_CORE | frozenset(
-	"um duoc dung roi cam on you nhe nha a ah em ban anh chi miyano nhieu tot hay lam shop ad".split()
+	"um duoc dung roi cam on you nhe nha a ah em ban anh chi miyano nhieu tot hay lam shop ad c b e bn".split()
 )
 ACK_MAX_WORDS = 6
 
@@ -280,6 +280,7 @@ POSTPONE_PATTERNS = (
 	r"\b(?:hoi|ban|trao doi|xin y kien)(?: lai)?(?: voi| them)? (?:sep|giam doc|lanh dao|ban giam doc|cap tren|noi bo|ke toan|phong)\b",
 	r"\bde (?:[a-z]+ ){0,2}(?:xem|tinh|can nhac|suy nghi|ban|hoi)(?: [a-z]+){0,2} (?:da|sau|lai)\b",
 	r"\bkhi nao can\b",
+	r"\b(?:khong|ko|k|kg|hong|chua) (?:lay|mua|dat)(?: hang)? nua\b",  # K23: "mình không lấy nữa" (Messenger 25/11)
 )  # KHÔNG gồm "để sau" / "chưa cần" trơ trọi: đó thường là câu trả lời bỏ qua MỘT câu hỏi ("số lượng để sau")
 _POSTPONE_RE = re.compile("|".join(POSTPONE_PATTERNS))
 

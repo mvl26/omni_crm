@@ -20,3 +20,27 @@ content", mỗi lịch demo là một dòng trong ô ngày, bấm vào mở Lead
   commit của người khác), nên KHÔNG đặt tên `NNNN-*.patch` và không áp được lên crm sạch.
 - Áp tay sau 0001/0002, tại `apps/crm`: `git apply <đường dẫn>/demo-calendar.patch`, rồi `build.sh`.
 - Gỡ: `git apply -R <đường dẫn>/demo-calendar.patch`, rồi build lại.
+
+## `export-campaign.patch` (nút "Xuất Excel" và "Xuất Word" ở trang chiến dịch)
+
+Thêm nút **Xuất Excel** và **Xuất Word** vào trang `/crm/marketing/campaigns/<chiến dịch>`: tải tệp `.xlsx` / `.docx` gồm nội dung từng bài, lịch
+đăng, link bài và ảnh nhúng (`omni_crm.marketing.api.export_campaign`, đọc nội dung và ảnh từ kho MinIO, ADR 0036).
+
+- Sửa một tệp: `frontend/src/pages/marketing/MarketingCampaign.vue` (tệp do 0002 tạo). Tạo trên bản của 0002 ngày
+  2026-12-02; để ở `extra/` để không phải gỡ và áp lại 0002 trên máy chủ.
+- Áp tay sau 0002, tại `apps/crm`: `git apply <đường dẫn>/export-campaign.patch`, rồi `build.sh`.
+- Gỡ: `git apply -R <đường dẫn>/export-campaign.patch`, rồi build lại.
+- Chưa build thì vẫn tải được tệp bằng địa chỉ
+  `/api/method/omni_crm.marketing.api.export_campaign?name=<tên chiến dịch>&fmt=xlsx` (hoặc `fmt=docx`) khi đã đăng nhập.
+
+## `kb-delete.patch` (nút xóa tài liệu ở trang Kho tri thức)
+
+Thêm nút thùng rác ở mỗi dòng tài liệu của `/crm/marketing/kb` và hộp hỏi lại trước khi xóa. Gọi
+`frappe.client.delete` trên `Omni KB Document`: Frappe kiểm quyền `delete` (Marketing Manager, Omni Admin, System
+Manager), `on_trash` xóa các `Omni KB Chunk` và tăng phiên bản kho, tệp nguồn đính kèm bị xóa theo. Nút chỉ hiện khi
+`kb_overview` trả `can_delete`. Marketing User không thấy nút (muốn ngừng dùng thì tắt công tắc "Dùng").
+
+- Sửa một tệp: `frontend/src/pages/marketing/MarketingKB.vue` (tệp do 0002 tạo), tạo trên bản của 0002 ngày 2026-12-02.
+- Áp tay sau 0002, tại `apps/crm`: `git apply <đường dẫn>/kb-delete.patch`, rồi `build.sh`.
+- Gỡ: `git apply -R <đường dẫn>/kb-delete.patch`, rồi build lại.
+

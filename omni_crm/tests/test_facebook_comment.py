@@ -531,6 +531,30 @@ class TestPostsAndAccess(CommentCase):
 		self.assertEqual(post["post_id"], POST_ID)
 		self.assertEqual([r["text"] for r in c["replies"]], ["Dạ em chào anh"])
 
+	def test_cau_trang_tra_loi_tren_facebook_hien_mot_lan(self):
+		"""UIUX-P-4: echo đã thành tin ra `Sent` thì tab của Lead và trang theo bài chỉ hiện câu trả lời một lần."""
+		row = self.comment("c1")
+		self.put("c2", cenv("c2", who=PAGE, name="Miyano", text="Dạ em gửi anh thông tin ạ", parent="c1"))
+		self.run_intake()
+
+		def replies(comments_):
+			(c,) = [c for c in comments_ if c["comment_id"] == "c1"]
+			return [(r["doctype"], r["text"]) for r in c["replies"]]
+
+		# Chưa qua worker: chỉ có bản echo, vẫn hiện ở trang theo bài.
+		self.assertEqual(
+			replies(api.get_post(POST_ID)["comments"]), [(comments.INBOUND, "Dạ em gửi anh thông tin ạ")]
+		)
+		work(comments.find(CH, "c2", ["identity_key"]).identity_key)
+		frappe.db.commit()
+		self.assertEqual(
+			frappe.db.count("Omni Outbound Message", {"channel": CH, "external_message_id": "c2"}), 1
+		)
+		want = [(comments.OUTBOUND, "Dạ em gửi anh thông tin ạ")]
+		self.assertEqual(replies(api.get_post(POST_ID)["comments"]), want)
+		(post,) = api.get_comments("CRM Lead", row.lead)["posts"]
+		self.assertEqual(replies(post["comments"]), want)
+
 	def test_doc_noi_dung_bai_bang_guest(self):
 		self.comment("c1")
 		data = {

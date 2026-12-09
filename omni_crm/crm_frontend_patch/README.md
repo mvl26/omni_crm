@@ -8,6 +8,12 @@ Ngoại lệ có chủ đích của quy tắc "không sửa app `crm`": chỉ **
 | --- | --- |
 | `0001-zalo-tab.patch` | `git diff` của crm v1.73.0: 17 tệp mới (`ZaloTab.vue`, `ZaloIcon.vue`, `composables/zalo.js`, `utils/zaloThread.js`, `tests/unit/zaloThread.test.js`; V3-05 thêm `AssistantTab.vue`, `composables/assistant.js`, `utils/assistantChat.js`, `tests/unit/assistantChat.test.js` cho tab **Trợ lý**; `utils/callNotes.js`, `tests/unit/callNotes.test.js` cho nội dung cuộc gọi; `composables/leadContact.js` cho nút **Tạo liên hệ**; V3-07 thêm nút **Xin số điện thoại** và dòng quỹ tin ngoài 48 giờ trong `ZaloTab.vue`; ADR 0023 thêm `MessengerTab.vue`, `MessengerIcon.vue`, `composables/messenger.js`, `utils/messengerThread.js`, `tests/unit/messengerThread.test.js` cho tab **Messenger**) và 6 tệp sửa vài dòng (`Activities/CallArea.vue` hiện nội dung cuộc gọi, ADR 0016 mục 14, `pages/Lead.vue`, `pages/Deal.vue`, `Activities.vue`, `ActivityHeader.vue`, `SidePanelLayout.vue` chỉ thêm CSS, ADR 0016 mục 12). Tab Messenger chỉ thêm dòng vào 4 tệp đã có trong danh sách, không thêm tệp crm bị sửa mới |
 | `0003-binh-luan-facebook.patch` | ADR 0038: tab **Bình luận** trên Lead/Deal và trang **Bình luận Facebook** (mục dưới) |
+| `0004-ui-he-thiet-ke.patch` | Thiết kế lại /crm, hệ thiết kế Miyano: màu navy, chữ Noto Sans, khung nổi, thẻ nhận diện ở trang con (mục "Giao diện Miyano" dưới) |
+| `0005-ui-khung.patch` | Thiết kế lại /crm, nhóm Khung: thanh bên di động đủ mục, tô mục cha ở trang con, bảng thông báo khớp khung và dịch được (mục "Giao diện Miyano" dưới) |
+| `0006-ui-dashboard.patch` | Thiết kế lại /crm, Trang tổng quan: thẻ có viền ở cả hai chế độ, số liệu đậm, đầu trang di động gọn (mục "Giao diện Miyano" dưới) |
+| `0007-ui-nghiep-vu.patch` | Thiết kế lại /crm, trang danh sách: trạng thái Lead/Deal dạng viên, dòng rê chuột ở chế độ tối, thẻ kanban và thẻ Ghi chú nổi khi rê chuột, trạng thái trống có linh vật Miyano (mục "Giao diện Miyano" dưới) |
+| `0008-ui-chi-tiet.patch` | Thiết kế lại /crm, trang chi tiết: biểu tượng dòng thời gian tô màu theo loại, chữ gợi ý ô trường bảng bên tiếng Việt, chữ tab trống dịch được, nhận diện Lead/Deal/Liên hệ/Tổ chức trên điện thoại (mục "Giao diện Miyano" dưới) |
+| `0009-ui-omni.patch` | Thiết kế lại /crm, phần omni_crm: tab Zalo/Messenger/Bình luận/Trợ lý dùng biểu tượng và màu của frappe-ui, thanh tab cuộn tới tab đang chọn và hiện các tab sau nó, con lăn chuột cuộn ngang thanh tab, tab Trợ lý gọi `start_session` một lần khi mở, chế độ tối đọc được ở các trang marketing, bố cục mới của trang Chiến dịch và trang Bài đăng, lịch đăng content và trang Bình luận Facebook dùng được trên điện thoại (mục "Giao diện Miyano" dưới) |
 | `apply.sh` | Áp / kiểm (`--check`) / gỡ (`--revert`) patch. Idempotent. Từ chối nếu crm không đúng commit, nếu tệp đích đang bị sửa, hoặc patch không khớp. Kiểm theo chuỗi (patch sau được sửa tệp patch trước đã sửa) |
 | `build.sh` | Dựng lại giao diện (`yarn build`) bằng Node >= 20.19; sao lưu giao diện đang chạy và tự phục hồi nếu build lỗi |
 | `CRM_VERSION` | tag và commit crm mà patch dành cho |
@@ -101,6 +107,192 @@ patch cuối về đầu.
 - Cập nhật: tín hiệu realtime `omni_inbox_update` có kênh "Facebook Comment" của Lead đang mở, và thăm dò 30 giây.
 - Tạo lại 0003: trong worktree crm, `git apply` 0001 rồi 0002, `git add -A` (mốc), sửa, `git add -N` các tệp mới, rồi
   `git diff -- frontend/src frontend/tests > .../0003-binh-luan-facebook.patch` (chỉ phần khác với mốc).
+
+## Giao diện Miyano (thiết kế lại /crm, từ 0004)
+
+Mỗi nhóm thiết kế lại là một patch đánh số, áp sau 0003, gỡ từ patch cuối về đầu. Chỉ đổi giao diện: không đổi route,
+lời gọi API, DocType hay quyền.
+
+- **0004, hệ thiết kế.**
+  - `src/omni-theme.css` gán lại biến màu sẵn có của frappe-ui cho sáng và tối, đổi font sang Noto Sans (3 tệp `woff2` trong
+    `src/assets/fonts/noto-sans/`, giấy phép OFL).
+  - `src/omni-ui.css` lo hình khối: khung nổi, thanh bên, thẻ nhận diện ở trang con.
+  - Tệp crm gốc chỉ thêm một dòng `@import` vào `src/index.css`, và gắn móc `omni-*` / `data-omni-entity` vào template
+    (`DesktopLayout`, `AppSidebar`, `SidebarLink`, `Lead`, `Deal`, `Contact`, `Organization`), không đổi logic.
+  - `MarketingCampaign.vue` (của 0002) có thẻ nhận diện, thanh tiến độ (`utils/campaignTimeline.js`) và 3 số liệu.
+  - Patch có tệp nhị phân (font), nên tạo bằng `git diff --binary`.
+- **0005, khung.**
+  - Thanh bên di động thêm Trang tổng quan, Lịch demo, nhóm Marketing và Bình luận Facebook. "Lịch demo" chỉ hiện khi route
+    `Demo Calendar` có, tức đã áp `extra/demo-calendar.patch`. "Bình luận Facebook" cùng điều kiện với máy tính (chỉ quản lý,
+    khi bật công tắc).
+  - Thanh bên tô mục cha khi đang ở trang con (`utils/omniNav.js`, một dòng trong `SidebarLink.vue`).
+  - Bảng thông báo cao đúng bằng khung; đầu trang di động có đường kẻ dưới.
+  - Bảng thông báo trống bọc `__()` cho tiêu đề và mô tả (`docs/12` UIUX-K-1). Câu mô tả có bản dịch trong
+    `omni_crm/translations/vi.csv`; chưa có dòng đó thì câu hiện tiếng Anh như trước.
+- **0006, Trang tổng quan.**
+  - Thẻ số liệu và thẻ biểu đồ bo 12 px, viền mảnh thay cho bóng (ở chế độ tối thẻ không còn chìm vào nền); số liệu màu đậm.
+    CSS bám vào lớp `shadow` có sẵn của `components/Dashboard/DashboardItem.vue`, không sửa tệp đó.
+  - `pages/Dashboard.vue` chỉ thêm móc (`omni-dashboard`, `omni-dash-action`, `omni-dash-user`) và `:loading` cho nút Làm mới.
+  - Không bỏ hay gộp thẻ nào: bố cục là dữ liệu `CRM Dashboard` do quản trị sửa bằng nút Chỉnh sửa.
+- **0007, trang danh sách** (Lead, Deal, Liên hệ, Tổ chức, Ghi chú, Công việc, Call Logs, kanban). CSS trong
+  `src/omni-ui.css` (mục 7), một ảnh, và một móc ở hai tệp crm:
+  - Trạng thái trong danh sách Lead và Deal là viên bo tròn, nền nhạt pha từ màu trạng thái (`color-mix` với `currentColor`;
+    trình duyệt chưa có `color-mix` thì nền xám nhạt). Móc `omni-status` kèm lớp màu của crm gắn vào `ListRowItem` của cột
+    trạng thái trong `ListViews/LeadsListView.vue` và `ListViews/DealsListView.vue` (một thuộc tính `:class`, không đổi
+    logic). Viên cũng hiện ở tab Deal của trang Liên hệ, Tổ chức (cùng `DealsListView`).
+  - Phần còn lại không sửa tệp crm nào (`EmptyState.vue`, `Kanban/KanbanView.vue`, `pages/Notes.vue` giữ nguyên); CSS bám
+    vào lớp và thuộc tính sẵn có, như các mục dưới.
+  - Chế độ tối: dòng danh sách, thẻ Ghi chú rê chuột tô `--surface-gray-1` trong tấm nội dung. Lớp `hover:bg-surface-menu-bar`
+    của frappe-ui tô màu nền ứng dụng, tối hơn tấm, nên trước đây dòng đang rê bị tối đi.
+  - Thẻ kanban (bám `[data-column] > [data-name]`, thuộc tính crm dùng khi kéo thả) và thẻ Ghi chú (bộ lớp `group h-56 …
+    shadow-sm` chỉ có ở `Notes.vue`) nổi khi rê chuột: viền đậm hơn, bóng nhẹ. Chỉ khi có chuột (`hover: hover`), không
+    dùng `transform`.
+  - Trạng thái trống (`ListViews/EmptyState.vue`, dùng chung: trang danh sách, tab trống trong trang chi tiết, bảng thông
+    báo): linh vật Miyano 48 px (`src/assets/omni/miyano-mark.png`, lấy từ `miyano-landing/logo/`) thay biểu tượng xám; chữ
+    giữ nguyên. Trên điện thoại khối chữ rộng 20rem thay vì 4/12 màn hình. Khối "chưa cấu hình" trong Thiết lập (ERPNext,
+    Phân cấp, Exotel, Twilio) trông giống nhưng rộng `w-64`, không bị trúng.
+  - Patch có tệp nhị phân (ảnh), nên tạo bằng `git diff --binary`.
+- **0008, trang chi tiết** (Lead, Deal, Liên hệ, Tổ chức; máy tính và điện thoại). CSS trong `src/omni-ui.css` (mục 3, 8),
+  một tệp mới `utils/fieldPlaceholder.js`, và sửa nhỏ ở 6 tệp crm:
+  - Dòng thời gian (`Activities/Activities.vue`, thêm một thuộc tính `:data-omni-activity`): vòng tròn 28 px sau biểu tượng,
+    màu theo loại hoạt động — tạo Lead xanh lơ, tạo Deal và chuyển Deal xanh lá, bình luận hổ phách, tập tin tím, cuộc gọi
+    xanh dương; gọi nhỡ, máy bận đỏ. Dòng đổi trường (added/changed/removed) giữ chấm xám như cũ. Tab Bình luận và tab Cuộc
+    gọi vẽ danh sách riêng nên có móc riêng: `data-omni-activity="comment"` và `:data-omni-call="call.status"` (đỏ khi
+    "No Answer", "Busy"; còn lại xanh dương).
+  - CSS này dùng `[class~='…']` trong `:not()` và `:has()`, không dùng `.lớp`: Tailwind 3 chép mọi quy tắc có lớp tiện ích
+    sang các lớp `@apply` nó (`.form-input` của frappe-ui `@apply text-ink-gray-8`), bản chép trong `:not()` khớp sai và tô
+    đỏ cả cuộc gọi thành công. Test chặn cách viết `.lớp` trong `:not()`/`:has()`.
+  - Chữ tab trống trong `Activities.vue` (Chưa có email nào, Chưa có tập tin đính kèm nào…) đi qua `__()`; bản dịch nằm ở
+    `omni_crm/translations/vi.csv`. Chưa có dòng dịch thì chữ hiện tiếng Anh như trước.
+  - Bảng bên (`SidePanelLayout.vue`): chữ gợi ý crm ghép sẵn ở máy chủ (`crm_fields_layout.py`, `get_field_obj`:
+    "Add <nhãn>..." hoặc "Select <nhãn>...") được dựng lại từ chuỗi đã có bản dịch ("Add {0}", "Select {0}") và nhãn đã
+    dịch, nên thành "Thêm Khu vực...", "Chọn Người phụ trách Lead...". Chữ gợi ý quản trị tự đặt thì dịch nguyên câu. Sửa
+    phần script: một dòng import, hai dòng gán chữ gợi ý.
+  - Điện thoại: `MobileLead.vue`, `MobileDeal.vue` có dải nhận diện ở thanh thao tác (nền xanh lơ / xanh lá, nhãn Lead / Deal
+    đứng đầu, nút Chuyển đổi và thao tác dồn phải; không thêm chiều cao). `MobileContact.vue`, `MobileOrganization.vue` gắn
+    cùng móc hero như trang máy tính (`omni-hero`, `omni-hero-avatar`, `omni-entity-chip`, `omni-hero-title`).
+- **0009, phần omni_crm** (tab Zalo, Messenger, Bình luận Facebook, Trợ lý; trang Bình luận Facebook; trang Marketing).
+  Hầu hết là tệp của 0001–0003; tệp crm gốc chỉ thêm `LayoutHeader.vue` (dùng chung), `ActivityHeader.vue` (đã có trong
+  0001) và bốn trang chi tiết `Lead.vue`, `Deal.vue`, `MobileLead.vue`, `MobileDeal.vue` (nhãn tab, cuộn thanh tab):
+  - `omni-theme.css`: chữ mặc định của `body` là `--ink-gray-8` (frappe-ui không đặt, nên chữ không ghi lớp màu thành chữ
+    đen trên nền tối); tối `--ink-red-3` `#FC7474`, sáng `--ink-blue-2` `#0267A3` cho chữ lỗi và Badge xanh đạt 4,5:1.
+  - Tab Zalo, Messenger, Bình luận: nút và nhãn dùng `FeatherIcon` thay emoji, tên nút qua `label` hoặc `title` (frappe-ui
+    xóa `aria-label` truyền vào `Button`); màu bong bóng, viền dùng biến của
+    frappe-ui thay lớp màu cố định (`bg-blue-100`, `border-red-400`...). Emoji trong nội dung tin giữ nguyên.
+  - `ActivityHeader.vue`: tiêu đề của 4 tab omni lấy nhãn của tab ("Bình luận FB", "Trợ lý"), không còn tên kỹ thuật.
+    Tab bình luận Facebook ở `Lead.vue`, `Deal.vue` đổi nhãn thành "Bình luận FB" để không trùng tab Bình luận của crm.
+  - Thanh tab của trang chi tiết: tab đang chọn được crm giữ (địa chỉ `#zalo`, localStorage) nhưng thanh tab cuộn ngang của
+    frappe-ui luôn ở đầu, nên tab ở cuối (Zalo, Messenger, Bình luận FB, Trợ lý) nằm ngoài tầm nhìn như đã về tab đầu.
+    `utils/omniTabs.js` (mới), `useActiveTabInView`: cuộn tab đang chọn vào khung khi Tabs dựng xong, khi đổi tab, khi danh
+    sách tab đổi. Tab đang chọn và tab ngay sau nó đều đã thấy trọn thì không cuộn; nếu không, tab đang chọn về sát mép
+    trái (chừa 48px để còn thấy tab trước) và các tab sau hiện tiếp, tới khi hết đường cuộn. Bốn trang gắn `ref="tabsEl"`
+    lên `Tabs` và gọi hàm sau `useActiveTabManager` (mỗi trang 5 dòng).
+  - Con lăn chuột trên thanh tab (yêu cầu thêm 08/12): cùng hàm trên gắn `wheel` (không `passive`) lên thanh tab, đổi cuộn
+    dọc thành cuộn ngang (theo dòng: 40px một dòng; theo trang: một khung). Không chặn, để trang cuộn như thường, khi thanh
+    tab đã tới đầu hoặc cuối theo hướng lăn, khi thanh tab không tràn, khi giữ Ctrl (phóng to), hay khi bàn rê đã cuộn
+    ngang.
+  - Tab Trợ lý (`docs/12` UIUX-P-5). Bấm sang tab thì `AssistantTab.vue` (của 0001) được dựng ba lần trong chưa tới nửa
+    giây, và mỗi lần gọi `start_session`. Hai nguyên nhân, cả hai không sửa:
+    - `Tabs` của frappe-ui dựng một `Activities` cho mỗi `TabsContent`. `Activities` của tab cũ còn vẽ tab mới một nhịp
+      trước khi bị gỡ.
+    - `App.vue` của crm gắn `:key="$route.fullPath"` cho `router-view`, nên đổi `#tab` là dựng lại cả trang.
+    - Hậu quả: trên site mới, ba lời gọi tranh số series `AST` và một lời gọi trả 500. Bản cũ còn có thể đóng phiên ngay sau
+      khi bản mới mở lại nó.
+    - Sửa: `utils/omniAssistant.js` (mới). Các bản tab của cùng bản ghi dùng chung một lời gọi `start_session` (đang chạy
+      hoặc xong chưa quá 2 giây). Bản cuối cùng bị gỡ thì phiên đóng sau 1,5 giây; tab dựng lại trong lúc đó thì giữ phiên.
+      Đóng trang (`pagehide`) thì đóng ngay như cũ.
+    - `AssistantTab.vue` chỉ đổi chỗ gọi `start_session`, `close_session`. Không đổi API.
+  - Đầu trang (`docs/12` UIUX-P-6). `#app-header` (`AppHeader.vue` trên máy tính, `MobileAppHeader.vue` trên điện thoại)
+    là `flex-1`, nên rộng bằng nội dung; tên dài đẩy nút ra ngoài màn hình. Ví dụ: Lead 1138px trong khung 794px ở 1024.
+    - CSS (`omni-ui.css` mục 9) cho nó co bằng khung, khi bên trong là đầu trang mặc định của `LayoutHeader` (thẻ header có
+      `flex-wrap`). Trang tự dựng đầu trang giữ như crm: Lead, Deal trên điện thoại, Nhập dữ liệu.
+    - `Breadcrumbs` của frappe-ui (Lead, Deal, Liên hệ, Tổ chức) không tự cắt chữ, nên mục cuối (tên bản ghi) được cho co
+      và cắt bằng dấu …. Luật bám cấu trúc `Breadcrumbs.vue`.
+    - `LayoutHeader.vue`: dưới `lg` (điện thoại, máy tính hẹp 768–1023), không đủ chỗ thì nhóm nút xuống dòng dưới, canh
+      phải; đủ chỗ thì vẫn một dòng. Từ `lg` một dòng như crm, tên dài cắt bằng dấu ….
+    - Trước đây ngưỡng một dòng là `sm`. Ở 768, nhóm nút của Lead (khoảng 450px) không chừa chỗ cho tên, nên tên đè lên nút.
+  - Trang Chiến dịch (`MarketingCampaigns.vue`): nút lọc trạng thái kèm số đếm, ô tìm theo tên hoặc mã UTM (không phân biệt
+    dấu), thẻ chiến dịch có thời gian chạy, thanh phân bổ bài theo trạng thái (cột đếm của `list_campaigns`), điểm trung
+    bình; trạng thái rỗng và không khớp. Vẫn một lời gọi `list_campaigns`, lọc và tìm trên trình duyệt.
+  - Trang Bài đăng (`MarketingPost.vue`): khung đầu (`omni-hero`) có các bước duyệt Nháp → Chờ duyệt → Đã lên lịch → Đã
+    đăng (Đang xử lý, Thất bại, Đăng một phần, Đã hủy nằm ở bước cuối) và ô điểm chất lượng có vạch ngưỡng; nội dung, ảnh,
+    video/PDF, link và UTM bên trái; nền tảng đăng, xem trước, nhật ký đăng bên phải; thanh "Lưu nội dung" dính đáy chỉ
+    hiện khi có thay đổi. Tên chiến dịch và tên bài trên đường dẫn cắt bằng dấu …, nhờ luật đầu trang ở trên. Không đổi
+    hàm, API hay điều kiện hiện nút. Hàm thuần ở `utils/marketingView.js` (mới).
+  - Lịch đăng content: cặp nền/chữ của mục đạt 4,5:1 ở hai chế độ; trên điện thoại ô thấp hơn, mục chỉ hiện giờ.
+  - Trang Bình luận Facebook trên điện thoại: danh sách bài ở trên, chi tiết ở dưới.
+  - `omni-ui.css` mục 9: đệm cột của bảng số liệu (móc `omni-table`), thẻ nháp của bot ở chế độ tối (bám bộ lớp của
+    `BotDrafts.vue` trong `extra/bot-drafts-crm`, không sửa tệp extra); các bước duyệt (`omni-step`, `omni-steps`: thanh
+    hẹp dưới 480px thì bỏ vạch nối, đo bằng container query) và thước điểm (`omni-score`) của trang Bài đăng; luật co
+    `#app-header` và cắt mục cuối của `Breadcrumbs` (UIUX-P-6).
+  - Lớp `text-ink-amber-4` (không có trong frappe-ui, chữ thành màu mặc định) đổi thành `text-ink-amber-3`.
+  - Ô chọn có dòng "rỗng" ở trang Marketing (Tất cả, Mọi nền tảng, Mọi chiến dịch, (chưa phân loại), —): `Select` của
+    frappe-ui 0.1.261 bỏ lựa chọn giá trị rỗng, và chỉ đổi chuỗi thành `{ label, value }` khi lựa chọn đầu là chuỗi, nên
+    trước đây không chọn lại được "Tất cả", ô Nền tảng hiện dòng trống. `utils/marketingSelect.js` (mới): dòng rỗng mang
+    giá trị canh `__tat_ca__`, `v-model` đi qua `emptyChoiceModel`, dữ liệu của trang và tham số API vẫn là `''`. Dùng ở
+    Lịch, Báo cáo, Bài viết, Chiến dịch (hộp Thêm bài), Kho tri thức, Thiết lập AI & kiểm duyệt (`docs/12` UIUX-O-1).
+  - Không đụng đoạn nào của `extra/*`: patch không chứa các đoạn mà `extra/export-campaign`, `extra/kb-delete`,
+    `extra/bot-drafts-crm`, `extra/demo-calendar` sửa.
+- **Áp trên bench chỉ có chuỗi đánh số** (không có `extra/*`): `./apply.sh` áp đủ 0001–0009, `./apply.sh --revert` gỡ về sạch.
+  Đã thử trên bản clone crm v1.73.0 ngày 07/12/2026; vitest trên cây đó: 18 tệp, 430 test qua. Trên cây có
+  `extra/demo-calendar` là 431: test so thanh bên chạy thêm một lần cho mục "Lịch demo".
+- **Áp trên máy đang chạy kiểu yhct** (`extra/*` áp tay, `apply.sh --check` từ chối vì tệp chưa commit): áp thẳng tại
+  `apps/crm`, theo thứ tự:
+
+  ```bash
+  git apply --check <đường dẫn>/0004-ui-he-thiet-ke.patch && git apply <đường dẫn>/0004-ui-he-thiet-ke.patch
+  git apply --check <đường dẫn>/0005-ui-khung.patch && git apply <đường dẫn>/0005-ui-khung.patch
+  git apply --check <đường dẫn>/0006-ui-dashboard.patch && git apply <đường dẫn>/0006-ui-dashboard.patch
+  git apply --check <đường dẫn>/0007-ui-nghiep-vu.patch && git apply <đường dẫn>/0007-ui-nghiep-vu.patch
+  git apply --check <đường dẫn>/0008-ui-chi-tiet.patch && git apply <đường dẫn>/0008-ui-chi-tiet.patch
+  git apply --check <đường dẫn>/0009-ui-omni.patch && git apply <đường dẫn>/0009-ui-omni.patch
+  ```
+
+  Sau đó chạy `build.sh`. Cách gỡ: `git apply -R` từ patch cuối về 0004 (0009, 0008, 0007, 0006, 0005, 0004), sau đó `build.sh`.
+  - Đã thử trên bản sao trạng thái yhct 02/12, cộng `extra/export-campaign`, `extra/kb-delete`, `0003`.
+  - Áp xong: trùng từng tệp với nhánh thiết kế. Gỡ xong: trùng từng tệp với trạng thái trước, kể cả thư mục font và ảnh.
+- **Gỡ nhanh chỉ phần màu và hình khối:** xóa dòng `@import './omni-theme.css';` trong `src/index.css` rồi build.
+- **Test:**
+  - `tests/unit/omniTheme.test.js` kiểm:
+    - mọi biến màu đang dùng còn trong frappe-ui;
+    - mọi bộ chọn có tiền tố `:root`;
+    - móc còn đủ ở từng tệp;
+    - tương phản WCAG.
+  - `tests/unit/omniNav.test.js` kiểm:
+    - bảng trang con khớp `router.js`;
+    - thanh bên di động có mọi mục của máy tính; Bình luận Facebook nằm trong điều kiện quản lý ở cả hai;
+    - bảng thông báo trống bọc `__()`.
+  - `omniTheme.test.js` kiểm thêm các lớp có sẵn mà Trang tổng quan bám vào (`shadow`, `cursor-pointer` trong
+    `DashboardItem.vue`; `text-[24px]` của NumberChart; `vgl-item` của grid-layout-plus; nhãn `span.truncate` của Button).
+  - Và các điểm bám của 0007: móc `omni-status` ở hai tệp danh sách; gốc và nhãn của `ListRowItem` (frappe-ui), lớp màu
+    `!text-…` của `parseColor`, `currentColor` của `IndicatorIcon`; `hover:bg-surface-menu-bar` trong `ListRow`;
+    `data-column`, `data-name` của thẻ kanban; bộ lớp thẻ Ghi chú chỉ có ở `Notes.vue`; lớp của `EmptyState.vue` (khối, biểu
+    tượng, tiêu đề, ba lớp độ rộng "/12"); không khối giữa trang nào khác mang lớp "/12"; ảnh mà CSS gọi có trên đĩa.
+  - Và của 0008: tập loại hoạt động CSS tô khớp đúng tập `case` trong `timelineIcon` của `Activities.vue`; lớp màu của biểu
+    tượng (`text-ink-gray-8` thường, `text-ink-gray-4` đổi trường, `MissedCallIcon` `text-ink-red-4`, `DeclinedCallIcon`
+    không lớp); danh sách loại có `h-8`; thứ tự con của thanh thao tác điện thoại; tương phản biểu tượng trên vòng tròn
+    ≥ 3:1 ở cả hai chế độ; không `.lớp` trong `:not()`/`:has()`; tập trạng thái tô đỏ ở tab Cuộc gọi khớp tập trạng thái có
+    biểu tượng riêng trong tab đó. `tests/unit/fieldPlaceholder.test.js` neo vào đúng hai dòng
+    ghép chữ gợi ý trong `crm_fields_layout.py`: crm đổi cách ghép thì test đỏ.
+  - Và của 0009: `tests/unit/marketingSelect.test.js` neo vào bộ lọc lựa chọn trong `Select.vue` của frappe-ui (đổi thì
+    test đỏ để xem lại giá trị canh), kiểm 6 tệp Marketing không còn lựa chọn giá trị rỗng hay mảng trộn, và mọi ô có dòng
+    rỗng gắn `v-model` qua `emptyChoiceModel` (10 ô). `omniTheme.test.js`: nhãn tab bình luận Facebook khác bản dịch tiếng
+    Việt của tab Comments của crm. `omniTabs.test.js` neo vào `Tabs.vue` của frappe-ui (`TabsList` cuộn ngang, tab đang
+    chọn mang `data-state="active"` của reka-ui) và kiểm bốn trang chi tiết gắn hàm. Nó cũng tính vị trí cuộn cho tab
+    đang chọn kèm tab sau, ở khung rộng và hẹp, và kiểm con lăn: bước cuộn, kẹp ở hai đầu, không chặn ở đầu/cuối, cuộn
+    ngang hay Ctrl. `marketingView.test.js`: mọi trạng
+    thái bài trong `ITEM_THEME` có chỗ trong các bước duyệt; nhóm của thanh phân bổ khớp cột đếm của `list_campaigns`; trang
+    Bài đăng còn đủ nút và thao tác. `omniTheme.test.js` (UIUX-P-6) kiểm ba thứ: `#app-header` của `AppHeader.vue`; luật co
+    và luật cắt mục cuối; cấu trúc `Breadcrumbs.vue` mà luật bám (khối `text-ellipsis whitespace-nowrap`, mục a/button,
+    tên là span không lớp). Nó cũng kiểm bốn trang dùng `Breadcrumbs` có biểu tượng mang lớp. `omniAssistant.test.js`
+    (UIUX-P-5): ba bản dựng sát nhau một lời gọi; hẹn đóng, hủy hẹn, đóng ngay khi `pagehide`; lỗi; "Cuộc trò chuyện mới".
+    Nó neo hai nguyên nhân (`router-view` theo `fullPath` trong `App.vue`, mỗi `TabsContent` của frappe-ui một
+    `Activities`), và kiểm `AssistantTab.vue` gọi qua bộ giữ phiên.
+  - Nâng crm hoặc frappe-ui mà đổi tên biến hay mất móc thì các test này báo đỏ.
+- **Tạo lại:**
+  - Trong worktree crm nhánh `uiux/thiet-ke-lai`, nền là `af1098a`. Nền đó là crm v1.73.0, cộng 0001, 0002, `extra/bot-drafts`,
+    `extra/demo-calendar`, `extra/export-campaign`, `extra/kb-delete`, 0003.
+  - Lệnh: `git diff --binary <commit đầu nhóm>^ <commit cuối nhóm> -- frontend/src frontend/tests > 000N-ui-<nhóm>.patch`.
 
 ## Kiểm sau khi build (làm bằng mắt, chưa ai làm trên site thật)
 

@@ -94,6 +94,18 @@ def tab_state() -> dict:
 	return {"enabled": bool(flags.assistant_enabled() and frappe.session.user != "Guest")}
 
 
+def _reopen(session: str) -> None:
+	"""Phiên của chính người dùng đang đóng thì mở lại, commit ngay (trước khi gọi AI, không giữ khóa).
+
+	Phiên đóng khi rời trang (`close_session`), kể cả khi một thẻ trình duyệt khác của chính người dùng trên cùng Lead đóng
+	(cùng phiên, xem `_latest_session`), hay khi tải lại trang mà lời đóng của trang cũ tới sau. Dùng lại thì mở lại, như
+	mở lại tab (ADR 0018 mục 7); chủ phiên đã kiểm ở `_own_session` / `_latest_session`.
+	"""
+	if frappe.db.get_value(tools.SESSION, session, "status") != "Open":
+		tools._sys_update(tools.SESSION, session, {"status": "Open"})
+		frappe.db.commit()
+
+
 def _latest_session(lead: str | None) -> str | None:
 	"""Phiên gần nhất của CHÍNH người dùng trên Lead này (Lead đã gộp thì theo Lead chính)."""
 	if not lead or not frappe.db.exists("CRM Lead", lead):
@@ -148,9 +160,7 @@ def start_session(lead: str | None = None, new: int | str = 0) -> dict:
 			"CRM Lead", "read", doc=frappe.db.get_value(tools.SESSION, session, "lead")
 		):
 			frappe.throw(_("Bạn không có quyền xem Lead này"), frappe.PermissionError)
-		if frappe.db.get_value(tools.SESSION, session, "status") != "Open":
-			tools._sys_update(tools.SESSION, session, {"status": "Open"})
-			frappe.db.commit()
+		_reopen(session)
 	else:
 		session = _new_session(lead)
 	return {
@@ -202,8 +212,7 @@ def chat(message: str, session_id: str | None = None, lead: str | None = None) -
 	"""Gửi một câu lệnh cho trợ lý; trả {session, reply, actions, error?}. Tạo phiên mới nếu chưa có `session_id`."""
 	_require_enabled()
 	session = _own_session(session_id).name if session_id else _new_session(lead)
-	if frappe.db.get_value(tools.SESSION, session, "status") != "Open":
-		return {"session": session, "error": _("Phiên đã đóng, tải lại trang để mở phiên mới.")}
+	_reopen(session)  # thẻ khác của chính người dùng có thể đã đóng phiên (docs/12 UIUX-P-7)
 	text = (message or "").strip()
 	if not text:
 		return {"session": session, "error": _("Hãy nhập câu lệnh")}

@@ -171,6 +171,7 @@ ACK_LABELS = {
 	"adjust": "nội dung cần điều chỉnh",
 }  # trường không có ở đây (vd spd_value: khoảng giá trị tiền) thì không xác nhận lại
 ACK_MAX_VALUE = 80
+READBACK_MAX_LINES = 15
 ACK_MAX_TOTAL = 600  # cả danh sách nhiều mặt hàng (27/11: danh sách 4 mặt hàng từ tệp bị bỏ khỏi tin đọc lại)
 ACK_UNSAFE = re.compile(r"https?://|www\.|[<>{}\[\]|\\`$#@]", re.I)
 # số tiền: không nhắc lại. "1 triệu cái", "5 nghìn hộp" là SỐ LƯỢNG (từ chỉ số đứng trước đơn vị hàng), không phải tiền
@@ -215,20 +216,47 @@ def ack_value(value: str | None) -> str:
 	return text
 
 
-def ack_text(pairs: list) -> str:
-	"""Phần `{thong_tin}` của câu xác nhận: "mặt hàng bơm kim tiêm; số lượng 30 cái" (thuần); không có gì thì rỗng."""
+def ack_text(pairs: list, lines: list | None = None) -> str:
+	"""Phần `{thong_tin}` của câu xác nhận: "mặt hàng bơm kim tiêm; số lượng 30 cái" (thuần); không có gì thì rỗng.
+	Từ hai mặt hàng trở lên (03/12): mỗi mặt hàng một dòng đánh số kèm số lượng, các thông tin khác ở dòng cuối."""
 	seen: dict = {}
 	for field, value in pairs or []:
 		label, safe = ACK_LABELS.get(field), ack_value(value)
 		if label and safe:
 			seen[field] = f"{_(label)} {safe}"
+	given = dict(pairs or [])
+	asked = [f for f in ("items", "quantity") if given.get(f)]
+	if asked and all(f in seen for f in asked):  # câu trả lời không qua bộ lọc an toàn (quá dài, có link, số tiền) thì không liệt kê
+		from omni_crm.script import quote_lines
+
+		rows = lines if isinstance(lines, list) and lines else quote_lines.seed(given.get("items"), given.get("quantity"))
+		listed = goods_lines(rows) if len(rows) >= 2 else ""
+		if listed:
+			rest = "; ".join(v for k, v in seen.items() if k not in ("items", "quantity"))
+			return listed + ("\n" + rest[:1].upper() + rest[1:] if rest else "")
 	return "; ".join(seen.values())
+
+
+def goods_lines(rows: list) -> str:
+	"""Danh sách mặt hàng mỗi dòng một mặt hàng, đánh số, kèm số lượng (thuần); không dòng nào nhắc lại được thì rỗng."""
+	shown = []
+	for row in rows[:READBACK_MAX_LINES]:
+		name = ack_value(" ".join(x for x in (row.get("ten"), row.get("quy_cach"), row.get("hang")) if x))
+		amount = ack_value(row.get("sl"))
+		if name:
+			shown.append(f"{len(shown) + 1}. {name}" + (f": {amount}" if amount else ""))
+	if not shown:
+		return ""
+	more = len(rows) - len(shown)
+	if more > 0:
+		shown.append(_("… và {0} mặt hàng nữa theo nội dung anh/chị đã gửi").format(more))
+	return _("{0} mặt hàng:").format(len(rows)) + "\n" + "\n".join(shown)
 
 
 def take_ack(ctx: RouteContext, values: dict) -> str:
 	"""Câu xác nhận thông tin khách vừa trả lời trong lượt (lấy từ ô `XACNHAN_THONGTIN`) rồi xoá hàng chờ; không có thì rỗng."""
 	pairs = ctx.state.pop(ACK_KEY, None)
-	summary = ack_text(pairs)
+	summary = ack_text(pairs, engine.script_state(ctx).get(LINES_KEY))
 	parts = []
 	if summary:
 		rendered = store.render(
@@ -993,7 +1021,6 @@ def _readback_on() -> bool:
 	return bool(cint(frappe.conf.get("omni_script_readback") or 0))
 
 
-READBACK_MAX_LINES = 15
 
 
 def quote_summary(answers: dict, lines: list | None = None) -> str:
@@ -1009,19 +1036,10 @@ def quote_summary(answers: dict, lines: list | None = None) -> str:
 		if not head and answers.get(EXTRACT_FROM):
 			head = _("mặt hàng theo nội dung anh/chị đã gửi")
 		return "; ".join(x for x in (head, rest) if x)
-	shown = []
-	for row in rows[:READBACK_MAX_LINES]:
-		name = ack_value(" ".join(x for x in (row.get("ten"), row.get("quy_cach"), row.get("hang")) if x))
-		amount = ack_value(row.get("sl"))
-		if name:
-			shown.append(f"{len(shown) + 1}. {name}" + (f": {amount}" if amount else ""))
-	if not shown:
+	body = goods_lines(rows)
+	if not body:
 		head = _("{0} mặt hàng theo nội dung anh/chị đã gửi").format(len(rows))
 		return "; ".join(x for x in (head, rest) if x)
-	more = len(rows) - len(shown)
-	if more > 0:
-		shown.append(_("… và {0} mặt hàng nữa theo nội dung anh/chị đã gửi").format(more))
-	body = _("{0} mặt hàng:").format(len(rows)) + "\n" + "\n".join(shown)
 	return body + ("\n" + rest[:1].upper() + rest[1:] if rest else "")
 
 
