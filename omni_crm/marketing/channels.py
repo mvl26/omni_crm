@@ -25,7 +25,7 @@ PLATFORM_DESC = {
 	rules.FACEBOOK: _("Đăng bài lên Trang, đọc tương tác và số liệu bài"),
 	rules.ZALO: _("Đăng bài viết OA (dùng chung OA với kênh chat Zalo)"),
 	rules.TIKTOK: _("Đăng video (chưa được TikTok duyệt quyền đăng)"),
-	rules.YOUTUBE: _("Đăng video và Shorts lên kênh, đọc lượt xem, thích, bình luận (ADR 0039)"),
+	rules.YOUTUBE: _("Đăng video và Shorts lên kênh, đọc lượt xem, thích, bình luận"),  # ADR 0039
 }
 
 
