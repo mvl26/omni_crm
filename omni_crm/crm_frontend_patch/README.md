@@ -297,10 +297,10 @@ lời gọi API, DocType hay quyền.
 
 ## YouTube trên trang Marketing (ADR 0039)
 
-`0010-youtube.patch`, áp sau `0001`–`0009`. Chỉ sửa 8 tệp của Marketing Hub (0002), không thêm tệp mới:
+`0010-youtube.patch`, áp sau `0001`–`0009`. Chỉ sửa 9 tệp của Marketing Hub (0002), không thêm tệp mới:
 `composables/marketing.js`, `utils/marketingMedia.js`, `pages/marketing/MarketingPost.vue`, `MarketingCampaign.vue`,
 `MarketingCalendar.vue`, `Settings/Marketing/SocialChannelsSettings.vue`, `MarketingAISettings.vue`,
-`tests/unit/marketingMedia.test.js`.
+`tests/unit/marketingMedia.test.js`, `tests/unit/marketingView.test.js`.
 
 - Nền tảng YouTube, định dạng `yt_video`, `yt_short`; không có ô chọn kênh (một kênh, kết nối ở form `Omni YouTube
   Settings` trên Desk). Hộp nền tảng có chế độ hiển thị, thẻ, bốn ô tick (link theo dõi, báo người đăng ký, trẻ em, nội
@@ -308,11 +308,16 @@ lời gọi API, DocType hay quyền.
 - Thiết lập > Mạng xã hội: dòng YouTube (Channel ID, không có dòng mã truy cập), nút **Kết nối** / **Định Cấu Hình**
   mở `/app/omni-youtube-settings`, **Kiểm tra quyền** gọi `check_channel("youtube")`.
 - Máy chủ cũ chưa có ADR 0039 thì chọn YouTube sẽ báo lỗi khi lưu (ô `platform` không có YouTube): cài mã máy chủ trước.
-- Số test (`npx vitest run`, 08/12/2026): trên `apply.sh` 0001–0010 **21 tệp, 473 test**; trên bản yhct (ảnh chụp
-  07/12 + 0003 + gói giao diện 0004–0009 + 0010, có `extra/*`) **21 tệp, 474 test**.
+- Số test (`npx vitest run`, 09/12/2026): trên `apply.sh` 0001–0010 **21 tệp, 477 test**; trên bản yhct (ảnh chụp
+  07/12 + 0003 + gói giao diện 0004–0009 + 0010, có `extra/*`) **21 tệp, 478 test**.
 - Trang Bài đăng, Chiến dịch dùng bố cục mới của 0009: hộp YouTube nằm trong hộp **Thêm nền tảng** / **Sửa nền tảng**,
   dòng nền tảng ghi `Video · <tên kênh> · <chế độ hiển thị>`, khung xem trước lấy tên kênh YouTube. Ô **Kênh** giữ
   `label="Kênh" placeholder="Chọn kênh"` trên một dòng (test `marketingSelect.test.js` dò đúng chuỗi đó).
+- Đồng bộ với hệ thiết kế 0004–0009 (09/12/2026): ô ghi chú YouTube trong hộp nền tảng dùng viền
+  `border-outline-gray-modals` và biểu tượng `info` thay nền `bg-surface-gray-1` (ở chế độ tối `--surface-gray-1` trùng
+  `--surface-modal` nên ô mất khung); liên kết Điều khoản dịch vụ YouTube mang màu liên kết `text-ink-blue-3` như các
+  liên kết khác; nhãn "Không công khai (ai có link mới xem)" ngắn lại để vừa ô chọn ở 390 px. Test giữ các điều này:
+  `marketingView.test.js`, nhóm "phần YouTube (0010) theo hệ thiết kế" (4 test).
 - Không đụng hunk của `extra/*`: trên máy đã áp tay `extra/*` (yhct) thì `git apply 0010-youtube.patch` vẫn áp được.
 - Tạo lại 0010: crm sạch ở 3942bf6, `apply.sh` 0001–0009, `git add -A` (mốc), sửa, rồi
   `git diff -- frontend/src frontend/tests > .../0010-youtube.patch`.

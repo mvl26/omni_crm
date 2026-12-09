@@ -247,6 +247,9 @@ class TestYouTubeModel(YouTubeCase):
 		self.assertEqual(row["status"], channels.CONNECTED)
 		self.assertEqual(row["account_name"], "Kênh thử TD39")
 		self.assertNotIn(REFRESH, frappe.as_json(row))
+		# Mô tả hiện cho người dùng ở Thiết lập > Mạng xã hội: không kèm mã tài liệu nội bộ ("ADR 0039")
+		for r in channels.accounts():
+			self.assertNotIn("ADR", r["description"])
 
 
 # ---------------------------------------------------------------- dữ liệu gửi YouTube

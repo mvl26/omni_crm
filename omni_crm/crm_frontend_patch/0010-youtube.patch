@@ -88,7 +88,7 @@ index cddc5ff..d02201d 100644
  }
  </script>
 diff --git a/frontend/src/composables/marketing.js b/frontend/src/composables/marketing.js
-index 42205ab..4bbd599 100644
+index 42205ab..c089608 100644
 --- a/frontend/src/composables/marketing.js
 +++ b/frontend/src/composables/marketing.js
 @@ -50,7 +50,18 @@ export const CAMPAIGN_THEME = {
@@ -103,7 +103,7 @@ index 42205ab..4bbd599 100644
 +export const NO_CHANNEL_PLATFORMS = ['TikTok', 'YouTube']
 +export const YT_PRIVACY = [
 +  { label: 'Công khai', value: 'public' },
-+  { label: 'Không công khai (ai có link mới xem được)', value: 'unlisted' },
++  { label: 'Không công khai (ai có link mới xem)', value: 'unlisted' },
 +  { label: 'Riêng tư', value: 'private' },
 +]
 +export const YT_TITLE_MAX = 100
@@ -231,7 +231,7 @@ index 78a0518..df4ddbb 100644
        },
      })
 diff --git a/frontend/src/pages/marketing/MarketingPost.vue b/frontend/src/pages/marketing/MarketingPost.vue
-index 69ab07f..ac1093b 100644
+index 69ab07f..03a949c 100644
 --- a/frontend/src/pages/marketing/MarketingPost.vue
 +++ b/frontend/src/pages/marketing/MarketingPost.vue
 @@ -51,7 +51,7 @@
@@ -273,7 +273,7 @@ index 69ab07f..ac1093b 100644
              :disabled="!!tdraft.name"
            />
            <FormControl
-@@ -419,8 +420,43 @@
+@@ -419,8 +420,48 @@
            <p v-if="dialogNeed" class="text-p-sm text-ink-amber-3">
              Bài chưa có {{ dialogNeed }}: tải lên ở mục "Video và tài liệu PDF" trước khi duyệt.
            </p>
@@ -288,11 +288,16 @@ index 69ab07f..ac1093b 100644
            <FormControl v-model="tdraft.when" type="datetime-local" label="Giờ đăng" />
 +          <!-- YouTube (ADR 0039): người soạn tự chọn chế độ hiển thị và các khai báo; CRM không tự sửa -->
 +          <template v-if="tdraft.platform === 'YouTube'">
-+            <div class="rounded-lg bg-surface-gray-1 px-3 py-2.5 text-p-sm text-ink-gray-6">
-+              Đăng lên kênh <b>{{ youtubeAccount?.account_name || 'YouTube' }}</b>
-+              <span v-if="youtubeAccount"> ({{ youtubeAccount.status }})</span>. Tiêu đề video là tiêu đề bài
-+              <span :class="titleTooLong ? 'text-ink-red-3' : ''">({{ titleLength }}/{{ YT_TITLE_MAX }} ký tự)</span>,
-+              mô tả là caption.
++            <!-- Ghi chú trong hộp thoại: viền thay nền, vì nền surface-gray-1 trùng nền hộp thoại (surface-modal) ở chế độ tối -->
++            <div class="flex gap-2 rounded-lg border border-outline-gray-modals px-3 py-2.5 text-p-sm text-ink-gray-6">
++              <FeatherIcon name="info" class="mt-0.5 h-4 w-4 shrink-0 text-ink-gray-5" />
++              <div class="min-w-0">
++                Đăng lên kênh
++                <span class="font-medium text-ink-gray-8">{{ youtubeAccount?.account_name || 'YouTube' }}</span>
++                <span v-if="youtubeAccount"> ({{ youtubeAccount.status }})</span>. Tiêu đề video là tiêu đề bài
++                <span :class="titleTooLong ? 'text-ink-red-3' : ''">({{ titleLength }}/{{ YT_TITLE_MAX }} ký tự)</span>,
++                mô tả là caption.
++              </div>
 +            </div>
 +            <FormControl v-model="tdraft.yt_privacy" type="select" label="Chế độ hiển thị" :options="YT_PRIVACY" />
 +            <FormControl
@@ -312,13 +317,13 @@ index 69ab07f..ac1093b 100644
 +            />
 +            <p class="text-p-sm text-ink-gray-5">
 +              Đăng lên YouTube nghĩa là đồng ý
-+              <a :href="YT_TERMS_URL" target="_blank" rel="noopener" class="underline">Điều khoản dịch vụ của YouTube</a>.
++              <a :href="YT_TERMS_URL" target="_blank" rel="noopener" class="text-ink-blue-3 underline">Điều khoản dịch vụ của YouTube</a>.
 +            </p>
 +          </template>
          </div>
        </template>
        <template #actions>
-@@ -443,6 +479,12 @@ import {
+@@ -443,6 +484,12 @@ import {
    TARGET_THEME,
    FORMATS,
    FUNNEL,
@@ -331,7 +336,7 @@ index 69ab07f..ac1093b 100644
    fmtDateTime,
    toInputDateTime,
    fromInputDateTime,
-@@ -636,16 +678,30 @@ function channelName(name) {
+@@ -636,16 +683,30 @@ function channelName(name) {
  }
  const channelOptions = computed(() =>
    (channels.data || [])
@@ -364,7 +369,7 @@ index 69ab07f..ac1093b 100644
  const previewLink = computed(() => d.value?.targets.find((t) => t.tracking_url)?.tracking_url || form.landing_page || d.value?.campaign?.landing_page)
  
  const showTarget = ref(false)
-@@ -663,6 +719,11 @@ function openTarget(t) {
+@@ -663,6 +724,11 @@ function openTarget(t) {
      channel_account: t?.channel_account || '',
      when: toInputDateTime(t?.scheduled_at),
    })
@@ -376,7 +381,7 @@ index 69ab07f..ac1093b 100644
    showTarget.value = true
  }
  watch(
-@@ -679,9 +740,21 @@ function saveTarget() {
+@@ -679,9 +745,21 @@ function saveTarget() {
    return run('target', async () => {
      const values = {
        post_format: tdraft.post_format,
@@ -438,3 +443,70 @@ index 7d469b7..4e10c30 100644
    it('đủ tệp thì rỗng', () => {
      expect(missingFiles(targets, { video: '/files/a.mp4', document: '/files/a.pdf' })).toEqual([])
      expect(missingFiles(null, null)).toEqual([])
+diff --git a/frontend/tests/unit/marketingView.test.js b/frontend/tests/unit/marketingView.test.js
+index cb7c20a..2b13fdf 100644
+--- a/frontend/tests/unit/marketingView.test.js
++++ b/frontend/tests/unit/marketingView.test.js
+@@ -226,3 +226,62 @@ describe('marketingView: trang Bài đăng', () => {
+     }
+   })
+ })
++
++describe('marketingView: phần YouTube (0010) theo hệ thiết kế', () => {
++  const tep = [
++    ...fs
++      .readdirSync(path.join(root, 'src/pages/marketing'))
++      .map((f) => `src/pages/marketing/${f}`),
++    ...fs
++      .readdirSync(path.join(root, 'src/components/Settings/Marketing'))
++      .map((f) => `src/components/Settings/Marketing/${f}`),
++  ].filter((f) => f.endsWith('.vue'))
++  const template = (f) => read(f).split('<script')[0]
++
++  it('trong hộp thoại không dùng nền surface-gray-1: ở chế độ tối nó trùng nền hộp thoại (surface-modal), ô ghi chú mất khung', () => {
++    const sai = []
++    for (const f of tep) {
++      for (const m of template(f).matchAll(/<Dialog\b[\s\S]*?<\/Dialog>/g)) {
++        if (/\bbg-surface-gray-1\b/.test(m[0])) sai.push(f)
++      }
++    }
++    expect(sai).toEqual([])
++    // Mốc: hai biến này đúng là trùng nhau ở chế độ tối (frappe-ui, omni-theme.css)
++    const toi = read('src/omni-theme.css')
++      .split(":root[data-theme='dark'] {")[1]
++      .split('}')[0]
++    expect(toi.match(/--surface-modal:\s*([^;]+);/)?.[1]).toBe(
++      toi.match(/--surface-gray-1:\s*([^;]+);/)?.[1],
++    )
++  })
++
++  it('liên kết có gạch chân mang màu liên kết (text-ink-blue-*), như "Xem bài đã đăng"', () => {
++    const sai = []
++    for (const f of tep) {
++      for (const m of template(f).matchAll(/<a\b[^>]*class="([^"]*)"/g)) {
++        if (/\bunderline\b/.test(m[1]) && !/\btext-ink-blue-/.test(m[1]))
++          sai.push(`${f}: ${m[1]}`)
++      }
++    }
++    expect(sai).toEqual([])
++  })
++
++  it('hộp YouTube ở trang bài: ghi chú có viền outline-gray-modals và biểu tượng info', () => {
++    const yt = template('src/pages/marketing/MarketingPost.vue').split(
++      `<template v-if="tdraft.platform === 'YouTube'">`,
++    )[1]
++    expect(yt).toBeTruthy()
++    const ghiChu = yt.split('Đăng lên kênh')[0]
++    expect(ghiChu).toMatch(/border-outline-gray-modals/)
++    expect(ghiChu).toMatch(/<FeatherIcon name="info"/)
++  })
++
++  it('nhãn chế độ hiển thị YouTube vừa ô chọn trên điện thoại (390 px): không quá 36 ký tự', () => {
++    const src = read('src/composables/marketing.js')
++      .split('export const YT_PRIVACY')[1]
++      .split(']')[0]
++    const nhan = [...src.matchAll(/label: '([^']+)'/g)].map((m) => m[1])
++    expect(nhan.length).toBe(3)
++    for (const n of nhan) expect(n.length, n).toBeLessThanOrEqual(36)
++  })
++})
