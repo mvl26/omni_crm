@@ -38,10 +38,11 @@ class Adapter:
 
 def get_adapter(platform: str) -> Adapter:
 	from omni_crm.marketing import rules
-	from omni_crm.marketing.publisher import facebook, tiktok, zalo
+	from omni_crm.marketing.publisher import facebook, tiktok, youtube, zalo
 
 	return {
 		rules.FACEBOOK: facebook.FacebookAdapter,
 		rules.ZALO: zalo.ZaloAdapter,
 		rules.TIKTOK: tiktok.TikTokAdapter,
+		rules.YOUTUBE: youtube.YouTubeAdapter,
 	}[platform]()

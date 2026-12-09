@@ -44,6 +44,10 @@ def check_channel(name: str) -> dict[str, Any]:
 	_require_hub()
 	if not roles.is_settings_admin():
 		frappe.throw(_("Chỉ Omni Admin được kiểm tra quyền kênh"), frappe.PermissionError)
+	from omni_crm.marketing.youtube import connect as youtube_connect
+
+	if name == youtube_connect.ACCOUNT:  # kênh YouTube không là Omni Channel (ADR 0039)
+		return youtube_connect.check()
 	if not name or not frappe.db.exists("Omni Channel", name):
 		frappe.throw(_("Không tìm thấy kênh"), frappe.DoesNotExistError)
 	return channels.check(name)

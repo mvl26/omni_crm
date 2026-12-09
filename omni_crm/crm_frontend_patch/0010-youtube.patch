@@ -1,0 +1,440 @@
+diff --git a/frontend/src/components/Settings/Marketing/MarketingAISettings.vue b/frontend/src/components/Settings/Marketing/MarketingAISettings.vue
+index 463d56b..0a06354 100644
+--- a/frontend/src/components/Settings/Marketing/MarketingAISettings.vue
++++ b/frontend/src/components/Settings/Marketing/MarketingAISettings.vue
+@@ -29,7 +29,7 @@
+     <div v-if="form" class="flex-1 flex flex-col overflow-y-auto">
+       <Row
+         title="Chế độ thử"
+-        desc="Bật: không gọi API Facebook, Zalo, TikTok; bài đến giờ chỉ ghi nhật ký. Chỉ tắt khi đã kiểm quyền và đăng thử."
++        desc="Bật: không gọi API Facebook, Zalo, TikTok, YouTube; bài đến giờ chỉ ghi nhật ký. Chỉ tắt khi đã kiểm quyền và đăng thử."
+       >
+         <Switch v-model="form.dry_run" :disabled="!canEditMarketingSettings" />
+       </Row>
+diff --git a/frontend/src/components/Settings/Marketing/SocialChannelsSettings.vue b/frontend/src/components/Settings/Marketing/SocialChannelsSettings.vue
+index cddc5ff..d02201d 100644
+--- a/frontend/src/components/Settings/Marketing/SocialChannelsSettings.vue
++++ b/frontend/src/components/Settings/Marketing/SocialChannelsSettings.vue
+@@ -7,7 +7,8 @@
+         </h2>
+         <p class="text-p-base text-ink-gray-6">
+           Tài khoản dùng để đăng bài theo lịch. Dùng chung kênh Facebook và Zalo
+-          OA đã kết nối của CRM, không có mã truy cập riêng.
++          OA đã kết nối của CRM, không có mã truy cập riêng. Kênh YouTube kết
++          nối riêng bằng tài khoản Google (nút Kết nối).
+         </p>
+       </div>
+       <div class="flex items-center w-3/12 justify-end">
+@@ -61,7 +62,11 @@
+               />
+               <Button
+                 v-if="acc.name && canEditMarketingSettings"
+-                label="Định Cấu Hình"
++                :label="
++                  acc.platform === 'YouTube' && !acc.enabled
++                    ? 'Kết nối'
++                    : 'Định Cấu Hình'
++                "
+                 @click="openChannel(acc)"
+               />
+               <Button v-if="!acc.name" label="Chưa kết nối" :disabled="true" />
+@@ -72,15 +77,13 @@
+             class="grid grid-cols-[10rem_1fr] gap-x-3 gap-y-1 text-p-sm text-ink-gray-6 pl-0.5"
+           >
+             <span class="text-ink-gray-5">
+-              {{
+-                acc.platform === 'Zalo OA'
+-                  ? 'OA ID đang dùng'
+-                  : 'Page ID đang dùng'
+-              }}
++              {{ ID_LABEL[acc.platform] || 'Page ID đang dùng' }}
+             </span>
+             <span class="font-mono">{{ acc.external_id || '—' }}</span>
+-            <span class="text-ink-gray-5">Mã truy cập</span>
+-            <span class="font-mono">{{ acc.token_tail || 'chưa có' }}</span>
++            <template v-if="acc.platform !== 'YouTube'">
++              <span class="text-ink-gray-5">Mã truy cập</span>
++              <span class="font-mono">{{ acc.token_tail || 'chưa có' }}</span>
++            </template>
+             <template v-if="acc.token_expires_at">
+               <span class="text-ink-gray-5">Hết hạn</span>
+               <span>{{
+@@ -122,6 +125,10 @@ import { Badge, Button, call, createResource, toast } from 'frappe-ui'
+ import { ref } from 'vue'
+ 
+ const checking = ref('')
++const ID_LABEL = {
++  'Zalo OA': 'OA ID đang dùng',
++  YouTube: 'Channel ID đang dùng',
++}
+ 
+ const accounts = createResource({
+   url: 'omni_crm.marketing.api.get_social_channels',
+@@ -149,10 +156,11 @@ async function runCheck(acc) {
+ }
+ 
+ function openChannel(acc) {
+-  window.open(
+-    `/app/omni-channel/${encodeURIComponent(acc.name)}`,
+-    '_blank',
+-    'noopener',
+-  )
++  // YouTube (ADR 0039): một kênh, kết nối bằng OAuth ở Omni YouTube Settings, không phải Omni Channel
++  const url =
++    acc.platform === 'YouTube'
++      ? '/app/omni-youtube-settings'
++      : `/app/omni-channel/${encodeURIComponent(acc.name)}`
++  window.open(url, '_blank', 'noopener')
+ }
+ </script>
+diff --git a/frontend/src/composables/marketing.js b/frontend/src/composables/marketing.js
+index 42205ab..4bbd599 100644
+--- a/frontend/src/composables/marketing.js
++++ b/frontend/src/composables/marketing.js
+@@ -50,7 +50,18 @@ export const CAMPAIGN_THEME = {
+   'Đã hủy': 'gray',
+   'Có lỗi': 'red',
+ }
+-export const PLATFORMS = ['Facebook', 'Zalo OA', 'TikTok']
++export const PLATFORMS = ['Facebook', 'Zalo OA', 'TikTok', 'YouTube']
++// Nền tảng soạn được trên trang bài / chiến dịch (TikTok chưa hỗ trợ đăng)
++export const POST_PLATFORMS = ['Facebook', 'Zalo OA', 'YouTube']
++// Không chọn kênh: YouTube đăng lên kênh duy nhất đã kết nối ở Thiết lập > Mạng xã hội (ADR 0039)
++export const NO_CHANNEL_PLATFORMS = ['TikTok', 'YouTube']
++export const YT_PRIVACY = [
++  { label: 'Công khai', value: 'public' },
++  { label: 'Không công khai (ai có link mới xem được)', value: 'unlisted' },
++  { label: 'Riêng tư', value: 'private' },
++]
++export const YT_TITLE_MAX = 100
++export const YT_TERMS_URL = 'https://www.youtube.com/t/terms'
+ export const FORMATS = {
+   Facebook: [
+     { label: 'Bài có link', value: 'fb_link' },
+@@ -67,6 +78,21 @@ export const FORMATS = {
+     { label: 'Bài viết có link tới PDF', value: 'zalo_pdf_link' },
+   ],
+   TikTok: [{ label: 'Video (chưa hỗ trợ)', value: 'tiktok_video' }],
++  // ADR 0039: cần tệp ở ô Video của bài. YouTube tự xếp Shorts khi video dọc hoặc vuông, tối đa 3 phút
++  YouTube: [
++    { label: 'Video', value: 'yt_video' },
++    { label: 'Shorts (video dọc hoặc vuông, tối đa 3 phút)', value: 'yt_short' },
++  ],
++}
++
++// Giá trị mặc định của các ô YouTube trên nền tảng đăng (khớp Omni Content Target)
++export const YT_DEFAULTS = {
++  yt_privacy: 'public',
++  yt_append_link: 1,
++  yt_notify_subscribers: 1,
++  yt_made_for_kids: 0,
++  yt_synthetic_media: 0,
++  yt_tags: '',
+ }
+ export const FUNNEL = ['Nhận biết', 'Cân nhắc', 'Chuyển đổi']
+ 
+diff --git a/frontend/src/pages/marketing/MarketingCalendar.vue b/frontend/src/pages/marketing/MarketingCalendar.vue
+index 7599c26..271f664 100644
+--- a/frontend/src/pages/marketing/MarketingCalendar.vue
++++ b/frontend/src/pages/marketing/MarketingCalendar.vue
+@@ -118,7 +118,7 @@ function today() {
+ 
+ const pad = (n) => String(n).padStart(2, '0')
+ const hhmm = (v) => String(v || '').slice(11, 16)
+-const short = (p) => ({ Facebook: 'FB', 'Zalo OA': 'Zalo', TikTok: 'TT' })[p] || p
++const short = (p) => ({ Facebook: 'FB', 'Zalo OA': 'Zalo', TikTok: 'TT', YouTube: 'YT' })[p] || p
+ 
+ const cells = computed(() => {
+   const first = new Date(year.value, month.value - 1, 1)
+diff --git a/frontend/src/pages/marketing/MarketingCampaign.vue b/frontend/src/pages/marketing/MarketingCampaign.vue
+index 78a0518..df4ddbb 100644
+--- a/frontend/src/pages/marketing/MarketingCampaign.vue
++++ b/frontend/src/pages/marketing/MarketingCampaign.vue
+@@ -113,12 +113,21 @@
+           <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+             <FormControl v-model="pillarChoice" type="select" label="Trụ cột" :options="pillarOptions" />
+             <FormControl v-model="funnelChoice" type="select" label="Giai đoạn phễu" :options="funnelOptions" />
+-            <FormControl v-model="draft.platform" type="select" label="Nền tảng" :options="['Facebook', 'Zalo OA']" />
++            <FormControl v-model="draft.platform" type="select" label="Nền tảng" :options="POST_PLATFORMS" />
+             <FormControl v-model="draft.post_format" type="select" label="Định dạng" :options="FORMATS[draft.platform]" />
+-            <FormControl v-model="draft.channel_account" type="select" label="Kênh" placeholder="Chọn kênh" :options="channelOptions" />
++            <FormControl
++              v-if="!NO_CHANNEL_PLATFORMS.includes(draft.platform)"
++              v-model="draft.channel_account"
++              type="select"
++              label="Kênh" placeholder="Chọn kênh"
++              :options="channelOptions"
++            />
+             <FormControl v-model="draft.when" type="datetime-local" label="Giờ đăng" />
+           </div>
+           <p class="text-p-sm text-ink-gray-5">Bài mới ở trạng thái Nháp. Mở bài để chấm điểm AI, thêm ảnh (hoặc video, PDF) và gửi duyệt.</p>
++          <p v-if="draft.platform === 'YouTube'" class="text-p-sm text-ink-gray-5">
++            YouTube: tiêu đề bài là tiêu đề video (tối đa 100 ký tự). Chế độ hiển thị, thẻ và link theo dõi chỉnh ở trang bài.
++          </p>
+         </div>
+       </template>
+       <template #actions>
+@@ -131,7 +140,7 @@
+ <script setup>
+ import LayoutHeader from '@/components/LayoutHeader.vue'
+ import { Badge, Dialog, FormControl, createResource, call, toast } from 'frappe-ui'
+-import { ref, computed, reactive } from 'vue'
++import { ref, computed, reactive, watch } from 'vue'
+ import { useRouter } from 'vue-router'
+ import {
+   API,
+@@ -141,6 +150,8 @@ import {
+   TARGET_THEME,
+   FORMATS,
+   FUNNEL,
++  NO_CHANNEL_PLATFORMS,
++  POST_PLATFORMS,
+   fmtDateTime,
+   fromInputDateTime,
+   scoreClass,
+@@ -191,7 +202,7 @@ const funnelOptions = choicesWithEmpty('—', FUNNEL)
+ const channels = createResource({ url: API + 'get_social_channels', auto: true })
+ const channelOptions = computed(() =>
+   (channels.data || [])
+-    .filter((a) => a.platform === draft.platform && a.name && a.platform !== 'TikTok')
++    .filter((a) => a.platform === draft.platform && a.name && !NO_CHANNEL_PLATFORMS.includes(a.platform))
+     .map((a) => ({ label: `${a.account_name} (${a.status})`, value: a.name })),
+ )
+ 
+@@ -214,6 +225,17 @@ function openNew() {
+   showNew.value = true
+ }
+ 
++// Đổi nền tảng thì về định dạng đầu tiên của nền tảng đó (YouTube không có fb_link)
++watch(
++  () => draft.platform,
++  (p) => {
++    if (p && !(FORMATS[p] || []).some((f) => f.value === draft.post_format)) {
++      draft.post_format = FORMATS[p][0].value
++      draft.channel_account = ''
++    }
++  },
++)
++
+ async function createPost() {
+   if (!draft.title || !draft.when) return toast.error('Nhập tiêu đề và giờ đăng')
+   saving.value = true
+@@ -234,7 +256,9 @@ async function createPost() {
+         content_item: item.name,
+         platform: draft.platform,
+         post_format: draft.post_format,
+-        channel_account: draft.channel_account || channelOptions.value[0]?.value,
++        channel_account: NO_CHANNEL_PLATFORMS.includes(draft.platform)
++          ? null
++          : draft.channel_account || channelOptions.value[0]?.value,
+         scheduled_at: fromInputDateTime(draft.when),
+       },
+     })
+diff --git a/frontend/src/pages/marketing/MarketingPost.vue b/frontend/src/pages/marketing/MarketingPost.vue
+index 69ab07f..ac1093b 100644
+--- a/frontend/src/pages/marketing/MarketingPost.vue
++++ b/frontend/src/pages/marketing/MarketingPost.vue
+@@ -51,7 +51,7 @@
+       <div class="flex-1 px-3 py-4 sm:px-5">
+         <div v-if="d.dry_run" class="mb-3 flex items-start gap-2 rounded-lg bg-surface-amber-1 px-3 py-2 text-p-sm text-ink-amber-3">
+           <FeatherIcon name="info" class="mt-0.5 h-4 w-4 shrink-0" />
+-          <span>Chế độ chạy thử đang bật: bài được "đăng" chỉ ghi nhật ký, không gửi lên Facebook / Zalo.</span>
++          <span>Chế độ chạy thử đang bật: bài được "đăng" chỉ ghi nhật ký, không gửi lên Facebook, Zalo, YouTube.</span>
+         </div>
+ 
+         <!-- Thẻ nhận diện của bài: trạng thái, chiến dịch, các bước duyệt, điểm chất lượng -->
+@@ -203,8 +203,9 @@
+             <section v-if="fileSlotsOn" class="omni-card p-4 sm:p-5">
+               <h3 class="text-base font-semibold text-ink-gray-9">Video và tài liệu PDF</h3>
+               <p class="mb-3 mt-0.5 text-p-sm text-ink-gray-5">
+-                Cho định dạng video (Facebook: MP4, MOV; Zalo OA: chỉ MP4, tối đa 50 MB) hoặc có link tới PDF. Tệp tải lên
+-                ở chế độ công khai: ai có link đều mở được.
++                Cho định dạng video (Facebook: MP4, MOV; Zalo OA: chỉ MP4, tối đa 50 MB; YouTube: MP4, MOV, tối đa 512 MB,
++                Shorts phải dọc hoặc vuông và tối đa 3 phút) hoặc có link tới PDF. Tệp tải lên ở chế độ công khai: ai có
++                link đều mở được.
+               </p>
+               <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                 <div v-for="s in slots" :key="s.key" class="flex min-w-0 flex-col gap-2 rounded-lg border border-outline-gray-1 p-3">
+@@ -303,7 +304,7 @@
+                       <Button size="sm" variant="ghost" icon="edit-2" @click="openTarget(t)" />
+                     </Tooltip>
+                   </div>
+-                  <div class="text-p-sm text-ink-gray-6">{{ formatLabel(t) }} · {{ channelName(t.channel_account) }}</div>
++                  <div class="text-p-sm text-ink-gray-6">{{ formatLabel(t) }} · {{ targetChannel(t) }}</div>
+                   <div class="inline-flex items-center gap-1.5 text-p-sm text-ink-gray-8">
+                     <FeatherIcon name="clock" class="h-3.5 w-3.5 text-ink-gray-5" />
+                     {{ fmtDateTime(t.scheduled_at) }}
+@@ -407,7 +408,7 @@
+             v-model="tdraft.platform"
+             type="select"
+             label="Nền tảng"
+-            :options="['Facebook', 'Zalo OA']"
++            :options="POST_PLATFORMS"
+             :disabled="!!tdraft.name"
+           />
+           <FormControl
+@@ -419,8 +420,43 @@
+           <p v-if="dialogNeed" class="text-p-sm text-ink-amber-3">
+             Bài chưa có {{ dialogNeed }}: tải lên ở mục "Video và tài liệu PDF" trước khi duyệt.
+           </p>
+-          <FormControl v-model="tdraft.channel_account" type="select" label="Kênh" placeholder="Chọn kênh" :options="channelOptions" />
++          <FormControl
++            v-if="!NO_CHANNEL_PLATFORMS.includes(tdraft.platform)"
++            v-model="tdraft.channel_account"
++            type="select"
++            label="Kênh" placeholder="Chọn kênh"
++            :options="channelOptions"
++          />
+           <FormControl v-model="tdraft.when" type="datetime-local" label="Giờ đăng" />
++          <!-- YouTube (ADR 0039): người soạn tự chọn chế độ hiển thị và các khai báo; CRM không tự sửa -->
++          <template v-if="tdraft.platform === 'YouTube'">
++            <div class="rounded-lg bg-surface-gray-1 px-3 py-2.5 text-p-sm text-ink-gray-6">
++              Đăng lên kênh <b>{{ youtubeAccount?.account_name || 'YouTube' }}</b>
++              <span v-if="youtubeAccount"> ({{ youtubeAccount.status }})</span>. Tiêu đề video là tiêu đề bài
++              <span :class="titleTooLong ? 'text-ink-red-3' : ''">({{ titleLength }}/{{ YT_TITLE_MAX }} ký tự)</span>,
++              mô tả là caption.
++            </div>
++            <FormControl v-model="tdraft.yt_privacy" type="select" label="Chế độ hiển thị" :options="YT_PRIVACY" />
++            <FormControl
++              v-model="tdraft.yt_tags"
++              type="textarea"
++              :rows="2"
++              label="Thẻ (cách nhau bằng dấu phẩy)"
++              placeholder="spd, thiết bị y tế"
++            />
++            <FormControl v-model="tdraft.yt_append_link" type="checkbox" label="Thêm link theo dõi vào cuối mô tả" />
++            <FormControl v-model="tdraft.yt_notify_subscribers" type="checkbox" label="Báo cho người đăng ký kênh" />
++            <FormControl v-model="tdraft.yt_made_for_kids" type="checkbox" label="Video dành cho trẻ em" />
++            <FormControl
++              v-model="tdraft.yt_synthetic_media"
++              type="checkbox"
++              label="Có cảnh tạo hoặc sửa bằng AI trông như thật"
++            />
++            <p class="text-p-sm text-ink-gray-5">
++              Đăng lên YouTube nghĩa là đồng ý
++              <a :href="YT_TERMS_URL" target="_blank" rel="noopener" class="underline">Điều khoản dịch vụ của YouTube</a>.
++            </p>
++          </template>
+         </div>
+       </template>
+       <template #actions>
+@@ -443,6 +479,12 @@ import {
+   TARGET_THEME,
+   FORMATS,
+   FUNNEL,
++  NO_CHANNEL_PLATFORMS,
++  POST_PLATFORMS,
++  YT_DEFAULTS,
++  YT_PRIVACY,
++  YT_TERMS_URL,
++  YT_TITLE_MAX,
+   fmtDateTime,
+   toInputDateTime,
+   fromInputDateTime,
+@@ -636,16 +678,30 @@ function channelName(name) {
+ }
+ const channelOptions = computed(() =>
+   (channels.data || [])
+-    .filter((a) => a.name && a.platform === tdraft.platform)
++    .filter((a) => a.name && a.platform === tdraft.platform && !NO_CHANNEL_PLATFORMS.includes(a.platform))
+     .map((a) => ({ label: `${a.account_name} (${a.status})`, value: a.name })),
+ )
++const youtubeAccount = computed(() => (channels.data || []).find((a) => a.platform === 'YouTube'))
++function targetChannel(t) {
++  if (t.platform === 'YouTube') {
++    const privacy = YT_PRIVACY.find((p) => p.value === t.yt_privacy)?.label.split(' (')[0]
++    return [youtubeAccount.value?.account_name || 'YouTube', privacy].filter(Boolean).join(' · ')
++  }
++  return channelName(t.channel_account)
++}
++const titleLength = computed(() => (form.title || '').trim().length)
++const titleTooLong = computed(() => titleLength.value > YT_TITLE_MAX)
+ function formatLabel(t) {
+   return (FORMATS[t.platform] || []).find((f) => f.value === t.post_format)?.label || t.post_format
+ }
+ function platformOf(target) {
+   return d.value?.targets.find((t) => t.name === target)?.platform || target
+ }
+-const previewChannel = computed(() => channelName(d.value?.targets[0]?.channel_account) || 'Trang của bạn')
++const previewChannel = computed(() => {
++  const t = d.value?.targets[0]
++  if (t?.platform === 'YouTube') return youtubeAccount.value?.account_name || 'YouTube'
++  return channelName(t?.channel_account) || 'Trang của bạn'
++})
+ const previewLink = computed(() => d.value?.targets.find((t) => t.tracking_url)?.tracking_url || form.landing_page || d.value?.campaign?.landing_page)
+ 
+ const showTarget = ref(false)
+@@ -663,6 +719,11 @@ function openTarget(t) {
+     channel_account: t?.channel_account || '',
+     when: toInputDateTime(t?.scheduled_at),
+   })
++  // Ô YouTube: Check của Frappe là 0/1, hộp tick cần true/false
++  for (const [key, value] of Object.entries(YT_DEFAULTS)) {
++    const v = t && t[key] !== undefined && t[key] !== null ? t[key] : value
++    tdraft[key] = key === 'yt_privacy' || key === 'yt_tags' ? v || value : !!Number(v)
++  }
+   showTarget.value = true
+ }
+ watch(
+@@ -679,9 +740,21 @@ function saveTarget() {
+   return run('target', async () => {
+     const values = {
+       post_format: tdraft.post_format,
+-      channel_account: tdraft.channel_account || channelOptions.value[0]?.value,
++      channel_account: NO_CHANNEL_PLATFORMS.includes(tdraft.platform)
++        ? null
++        : tdraft.channel_account || channelOptions.value[0]?.value,
+       scheduled_at: fromInputDateTime(tdraft.when),
+     }
++    if (tdraft.platform === 'YouTube') {
++      Object.assign(values, {
++        yt_privacy: tdraft.yt_privacy,
++        yt_tags: tdraft.yt_tags || '',
++        yt_append_link: tdraft.yt_append_link ? 1 : 0,
++        yt_notify_subscribers: tdraft.yt_notify_subscribers ? 1 : 0,
++        yt_made_for_kids: tdraft.yt_made_for_kids ? 1 : 0,
++        yt_synthetic_media: tdraft.yt_synthetic_media ? 1 : 0,
++      })
++    }
+     if (tdraft.name) {
+       await call('frappe.client.set_value', { doctype: 'Omni Content Target', name: tdraft.name, fieldname: values })
+     } else {
+diff --git a/frontend/src/utils/marketingMedia.js b/frontend/src/utils/marketingMedia.js
+index 38e38b4..de58a30 100644
+--- a/frontend/src/utils/marketingMedia.js
++++ b/frontend/src/utils/marketingMedia.js
+@@ -24,6 +24,8 @@ export const NEED_FILE = {
+   fb_pdf_link: 'document',
+   zalo_video: 'video',
+   zalo_pdf_link: 'document',
++  yt_video: 'video', // ADR 0039
++  yt_short: 'video',
+ }
+ 
+ // Đuôi tệp viết thường, có dấu chấm ('.mp4'); '' nếu không có
+diff --git a/frontend/tests/unit/marketingMedia.test.js b/frontend/tests/unit/marketingMedia.test.js
+index 7d469b7..4e10c30 100644
+--- a/frontend/tests/unit/marketingMedia.test.js
++++ b/frontend/tests/unit/marketingMedia.test.js
+@@ -110,6 +110,21 @@ describe('missingFiles', () => {
+       { target: 'Z2', platform: 'Zalo OA', slot: 'document' },
+     ])
+   })
++  it('YouTube video và Shorts cần ô video (ADR 0039)', () => {
++    expect(
++      missingFiles(
++        [
++          { name: 'Y1', platform: 'YouTube', post_format: 'yt_video', status: 'Chờ duyệt' },
++          { name: 'Y2', platform: 'YouTube', post_format: 'yt_short', status: 'Chờ duyệt' },
++        ],
++        { document: '/files/a.pdf' },
++      ),
++    ).toEqual([
++      { target: 'Y1', platform: 'YouTube', slot: 'video' },
++      { target: 'Y2', platform: 'YouTube', slot: 'video' },
++    ])
++    expect(previewKind([{ post_format: 'yt_short', status: 'Chờ duyệt' }])).toBe('video')
++  })
+   it('đủ tệp thì rỗng', () => {
+     expect(missingFiles(targets, { video: '/files/a.mp4', document: '/files/a.pdf' })).toEqual([])
+     expect(missingFiles(null, null)).toEqual([])

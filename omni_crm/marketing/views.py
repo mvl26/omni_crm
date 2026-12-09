@@ -66,6 +66,13 @@ def _targets_of(items: list[str]) -> dict[str, list]:
 			"error_type",
 			"last_error",
 			"next_retry_at",
+			# Tùy chọn YouTube (ADR 0039), để trang bài trên /crm sửa được
+			"yt_privacy",
+			"yt_append_link",
+			"yt_notify_subscribers",
+			"yt_made_for_kids",
+			"yt_synthetic_media",
+			"yt_tags",
 		],
 		order_by="scheduled_at asc",
 	):

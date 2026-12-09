@@ -383,3 +383,9 @@ doc_events["File"]["after_insert"] = [
 ]
 page_renderer = [*globals().get("page_renderer", []), "omni_crm.marketing.s3_media.MediaRenderer"]
 # <<< ADR 0033 kho anh S3 (MinIO)
+
+# >>> ADR 0039 YouTube: mỗi ngày (3:41) kiểm quyền kênh YouTube còn hiệu lực; bị thu hồi hoặc hết hạn thì xóa mã và số
+# liệu video (Chính sách cho nhà phát triển YouTube III.D.2.c, III.E.4.b). Nối ngoài dict ở trên để không đụng dòng có sẵn.
+scheduler_events.setdefault("cron", {})["41 3 * * *"] = [
+	"omni_crm.marketing.youtube.connect.verify_authorization"
+]

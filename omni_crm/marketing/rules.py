@@ -8,15 +8,18 @@ from collections.abc import Iterable
 from datetime import date, datetime
 from urllib.parse import urlencode
 
-FACEBOOK, ZALO, TIKTOK = "Facebook", "Zalo OA", "TikTok"
-PLATFORMS = (FACEBOOK, ZALO, TIKTOK)
-UTM_SOURCE = {FACEBOOK: "facebook", ZALO: "zalo", TIKTOK: "tiktok"}
-UTM_MEDIUM = {FACEBOOK: "social", ZALO: "oa", TIKTOK: "social"}
+FACEBOOK, ZALO, TIKTOK, YOUTUBE = "Facebook", "Zalo OA", "TikTok", "YouTube"
+PLATFORMS = (FACEBOOK, ZALO, TIKTOK, YOUTUBE)
+UTM_SOURCE = {FACEBOOK: "facebook", ZALO: "zalo", TIKTOK: "tiktok", YOUTUBE: "youtube"}
+UTM_MEDIUM = {FACEBOOK: "social", ZALO: "oa", TIKTOK: "social", YOUTUBE: "video"}
 FORMATS = {
 	FACEBOOK: ("fb_link", "fb_photo", "fb_multi_photo", "fb_video", "fb_pdf_link"),
 	ZALO: ("zalo_article", "zalo_video", "zalo_pdf_link"),
 	TIKTOK: ("tiktok_video",),
+	YOUTUBE: ("yt_video", "yt_short"),  # ADR 0039: YouTube tự xếp Shorts theo khung hình và độ dài
 }
+# Nền tảng không gắn Omni Channel: TikTok (chưa có quyền), YouTube (một kênh, kết nối ở Omni YouTube Settings)
+NO_CHANNEL_PLATFORMS = (TIKTOK, YOUTUBE)
 
 # trạng thái bài (Omni Content Item)
 I_DRAFT, I_REVIEW, I_SCHEDULED, I_PROCESSING = "Nháp", "Chờ duyệt", "Đã lên lịch", "Đang xử lý"

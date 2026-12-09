@@ -14,6 +14,7 @@ Ngoại lệ có chủ đích của quy tắc "không sửa app `crm`": chỉ **
 | `0007-ui-nghiep-vu.patch` | Thiết kế lại /crm, trang danh sách: trạng thái Lead/Deal dạng viên, dòng rê chuột ở chế độ tối, thẻ kanban và thẻ Ghi chú nổi khi rê chuột, trạng thái trống có linh vật Miyano (mục "Giao diện Miyano" dưới) |
 | `0008-ui-chi-tiet.patch` | Thiết kế lại /crm, trang chi tiết: biểu tượng dòng thời gian tô màu theo loại, chữ gợi ý ô trường bảng bên tiếng Việt, chữ tab trống dịch được, nhận diện Lead/Deal/Liên hệ/Tổ chức trên điện thoại (mục "Giao diện Miyano" dưới) |
 | `0009-ui-omni.patch` | Thiết kế lại /crm, phần omni_crm: tab Zalo/Messenger/Bình luận/Trợ lý dùng biểu tượng và màu của frappe-ui, thanh tab cuộn tới tab đang chọn và hiện các tab sau nó, con lăn chuột cuộn ngang thanh tab, tab Trợ lý gọi `start_session` một lần khi mở, chế độ tối đọc được ở các trang marketing, bố cục mới của trang Chiến dịch và trang Bài đăng, lịch đăng content và trang Bình luận Facebook dùng được trên điện thoại (mục "Giao diện Miyano" dưới) |
+| `0010-youtube.patch` | ADR 0039: nền tảng **YouTube** (Video, Shorts) trên trang bài, chiến dịch, lịch và Thiết lập > Mạng xã hội (mục dưới) |
 | `apply.sh` | Áp / kiểm (`--check`) / gỡ (`--revert`) patch. Idempotent. Từ chối nếu crm không đúng commit, nếu tệp đích đang bị sửa, hoặc patch không khớp. Kiểm theo chuỗi (patch sau được sửa tệp patch trước đã sửa) |
 | `build.sh` | Dựng lại giao diện (`yarn build`) bằng Node >= 20.19; sao lưu giao diện đang chạy và tự phục hồi nếu build lỗi |
 | `CRM_VERSION` | tag và commit crm mà patch dành cho |
@@ -293,6 +294,28 @@ lời gọi API, DocType hay quyền.
   - Trong worktree crm nhánh `uiux/thiet-ke-lai`, nền là `af1098a`. Nền đó là crm v1.73.0, cộng 0001, 0002, `extra/bot-drafts`,
     `extra/demo-calendar`, `extra/export-campaign`, `extra/kb-delete`, 0003.
   - Lệnh: `git diff --binary <commit đầu nhóm>^ <commit cuối nhóm> -- frontend/src frontend/tests > 000N-ui-<nhóm>.patch`.
+
+## YouTube trên trang Marketing (ADR 0039)
+
+`0010-youtube.patch`, áp sau `0001`–`0009`. Chỉ sửa 8 tệp của Marketing Hub (0002), không thêm tệp mới:
+`composables/marketing.js`, `utils/marketingMedia.js`, `pages/marketing/MarketingPost.vue`, `MarketingCampaign.vue`,
+`MarketingCalendar.vue`, `Settings/Marketing/SocialChannelsSettings.vue`, `MarketingAISettings.vue`,
+`tests/unit/marketingMedia.test.js`.
+
+- Nền tảng YouTube, định dạng `yt_video`, `yt_short`; không có ô chọn kênh (một kênh, kết nối ở form `Omni YouTube
+  Settings` trên Desk). Hộp nền tảng có chế độ hiển thị, thẻ, bốn ô tick (link theo dõi, báo người đăng ký, trẻ em, nội
+  dung AI), số ký tự tiêu đề, liên kết Điều khoản dịch vụ YouTube.
+- Thiết lập > Mạng xã hội: dòng YouTube (Channel ID, không có dòng mã truy cập), nút **Kết nối** / **Định Cấu Hình**
+  mở `/app/omni-youtube-settings`, **Kiểm tra quyền** gọi `check_channel("youtube")`.
+- Máy chủ cũ chưa có ADR 0039 thì chọn YouTube sẽ báo lỗi khi lưu (ô `platform` không có YouTube): cài mã máy chủ trước.
+- Số test (`npx vitest run`, 08/12/2026): trên `apply.sh` 0001–0010 **21 tệp, 473 test**; trên bản yhct (ảnh chụp
+  07/12 + 0003 + gói giao diện 0004–0009 + 0010, có `extra/*`) **21 tệp, 474 test**.
+- Trang Bài đăng, Chiến dịch dùng bố cục mới của 0009: hộp YouTube nằm trong hộp **Thêm nền tảng** / **Sửa nền tảng**,
+  dòng nền tảng ghi `Video · <tên kênh> · <chế độ hiển thị>`, khung xem trước lấy tên kênh YouTube. Ô **Kênh** giữ
+  `label="Kênh" placeholder="Chọn kênh"` trên một dòng (test `marketingSelect.test.js` dò đúng chuỗi đó).
+- Không đụng hunk của `extra/*`: trên máy đã áp tay `extra/*` (yhct) thì `git apply 0010-youtube.patch` vẫn áp được.
+- Tạo lại 0010: crm sạch ở 3942bf6, `apply.sh` 0001–0009, `git add -A` (mốc), sửa, rồi
+  `git diff -- frontend/src frontend/tests > .../0010-youtube.patch`.
 
 ## Kiểm sau khi build (làm bằng mắt, chưa ai làm trên site thật)
 

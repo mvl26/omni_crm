@@ -30,6 +30,8 @@ NEED_FILE = {
 	"fb_pdf_link": ("document", "tài liệu PDF"),
 	"zalo_video": ("video", "video"),
 	"zalo_pdf_link": ("document", "tài liệu PDF"),
+	"yt_video": ("video", "video"),  # ADR 0039
+	"yt_short": ("video", "video"),
 }
 
 
@@ -137,6 +139,14 @@ def approve(item: str) -> str:
 		frappe.throw(_("Chiến dịch chưa có mã utm_campaign"))
 	base = mk_settings.get("landing_base_url")
 	landing = doc.landing_page or campaign.get("landing_page") or mk_settings.get("default_landing_page")
+	# ADR 0039: báo lỗi tiêu đề, mô tả, thẻ của bài YouTube ngay lúc duyệt
+	if any(t.platform == rules.YOUTUBE for t in targets):
+		from omni_crm.marketing.publisher import youtube
+
+		url = rules.tracking_url(base, landing, rules.YOUTUBE, campaign.utm_campaign, doc.utm_content)
+		for t in targets:
+			if t.platform == rules.YOUTUBE:
+				youtube.check_before_approve(doc, t.name, url)
 	for t in targets:
 		_set_target(
 			t.name,
