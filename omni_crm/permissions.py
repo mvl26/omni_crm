@@ -3,6 +3,10 @@
 Sales User có quyền Đọc ở mức DocType trên Omni Inbound/Outbound Message và Omni Identity; hai hook dưới đây
 thu hẹp về các bản ghi có `lead` mà người dùng được xem theo quyền của chính CRM Lead (kể cả phân cấp bán
 hàng của CRM, vì gọi lại đúng hook của CRM). Omni Admin, System Manager và Administrator thấy tất cả.
+
+Hook has_permission trả True (không chặn, Frappe xét tiếp DocPerm) hoặc False (chặn), KHÔNG trả None: Frappe 15 coi
+None là "không ý kiến" nhưng Frappe 16 (has_controller_permissions: `if not controller_permission`) coi None là từ
+chối, nên trên ERP (Frappe 16.65.0) nhóm toàn quyền bị chặn mở bản ghi (14/12/2026).
 """
 
 from __future__ import annotations
@@ -69,11 +73,11 @@ def care_log_conditions(user: str | None = None) -> str:
 	return lead_scoped_condition("Omni Care Log", user)
 
 
-def has_lead_scoped_permission(doc: Any, ptype: str | None = None, user: str | None = None) -> bool | None:
+def has_lead_scoped_permission(doc: Any, ptype: str | None = None, user: str | None = None) -> bool:
 	"""has_permission cho ba DocType trên: người ngoài nhóm toàn quyền chỉ đọc bản ghi có Lead xem được."""
 	user = user or frappe.session.user
 	if _full_access(user):
-		return None
+		return True  # không chặn: Frappe xét tiếp DocPerm (Frappe 16 coi None là từ chối)
 	lead = doc.get("lead")
 	if not lead:
 		return False
@@ -96,11 +100,11 @@ def candidate_conditions(user: str | None = None) -> str:
 	return f"({t}.`lead_a` in ({sub}) and {t}.`lead_b` in ({sub}))"
 
 
-def has_candidate_permission(doc: Any, ptype: str | None = None, user: str | None = None) -> bool | None:
+def has_candidate_permission(doc: Any, ptype: str | None = None, user: str | None = None) -> bool:
 	"""has_permission của Omni Duplicate Candidate: phải đọc được cả lead_a và lead_b."""
 	user = user or frappe.session.user
 	if _full_access(user):
-		return None
+		return True  # không chặn: Frappe xét tiếp DocPerm (Frappe 16 coi None là từ chối)
 	leads = [doc.get("lead_a"), doc.get("lead_b")]
 	if not all(leads):
 		return False
@@ -140,11 +144,11 @@ def organization_leads_readable(organization: str | None, user: str | None = Non
 	return any(frappe.has_permission(LEAD, "read", doc=lead, user=user) for lead in leads)
 
 
-def has_bid_award_permission(doc: Any, ptype: str | None = None, user: str | None = None) -> bool | None:
+def has_bid_award_permission(doc: Any, ptype: str | None = None, user: str | None = None) -> bool:
 	"""has_permission của Omni Bid Award: người ngoài nhóm toàn quyền chỉ đọc gói của nhà thầu có Lead xem được."""
 	user = user or frappe.session.user
 	if _full_access(user):
-		return None
+		return True  # không chặn: Frappe xét tiếp DocPerm (Frappe 16 coi None là từ chối)
 	if ptype and ptype not in ("read", "select"):
 		return False
 	return organization_leads_readable(doc.get("organization"), user)
