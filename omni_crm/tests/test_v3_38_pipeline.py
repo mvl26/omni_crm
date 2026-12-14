@@ -94,6 +94,122 @@ class TestBoard(InboxTestCase):
 		self.assertFalse(card["task"]["overdue"])
 
 
+def _task(lead: str, title: str, days: int, status: str = "Todo") -> None:
+	frappe.get_doc(
+		{
+			"doctype": "CRM Task",
+			"title": title,
+			"status": status,
+			"due_date": frappe.utils.add_days(frappe.utils.now_datetime(), days),
+			"reference_doctype": LEAD,
+			"reference_docname": lead,
+		}
+	).insert(ignore_permissions=True)
+
+
+class TestBoardSummary(InboxTestCase):
+	"""Số liệu cả phễu và bộ lọc nhanh tính trên máy chủ, không phụ thuộc số thẻ đã tải (extra/pipeline-giao-dien)."""
+
+	def setUp(self):
+		super().setUp()
+		self.lead3 = self.make_lead("TD338 Lan", SALE1)
+		frappe.db.set_value(LEAD, self.lead1, "omni_estimated_value", 120_000_000)
+		frappe.db.set_value(LEAD, self.lead3, {"omni_estimated_value": 30_000_000, "omni_temperature": "Ấm"})
+		_task(self.lead1, "Gọi lại TD338", -1)  # quá hạn
+		_task(self.lead1, "Gửi báo giá TD338", 3)
+		_task(self.lead3, "Đã xong TD338", -2, "Done")  # việc đã đóng không tính
+
+	def test_summary_counts_whole_funnel_with_one_card_per_column(self):
+		self.as_user(SALE1)
+		full = pipeline.board(page_length=100)
+		self.assertTrue(all(not c["has_more"] for c in full["columns"]))
+		every = [r for c in full["columns"] for r in c["rows"]]
+		data = pipeline.board(page_length=1)
+		summary = data["summary"]
+		self.assertEqual(summary, full["summary"])
+		self.assertEqual(summary["total"], len(every))
+		self.assertEqual(summary["by_column"], {c["temperature"]: c["total"] for c in full["columns"]})
+		self.assertEqual(summary["value"], sum(r["estimated_value"] for r in every))
+		self.assertEqual(summary["overdue"], sum(1 for r in every if r["task"] and r["task"]["overdue"]))
+		self.assertEqual(summary["no_task"], sum(1 for r in every if not r["task"]))
+		self.assertIn(self.lead3, [r["name"] for r in every if not r["task"]])
+		self.assertEqual(
+			_col(data, "Ấm")["value"], sum(r["estimated_value"] for r in _col(full, "Ấm")["rows"])
+		)
+		self.assertGreaterEqual(_col(data, "Lạnh")["value"], 120_000_000)
+
+	def test_summary_follows_search(self):
+		self.as_user(SALE1)
+		summary = pipeline.board(search="TD338 Lan")["summary"]
+		self.assertEqual(summary["total"], 1)
+		self.assertEqual(summary["value"], 30_000_000)
+		self.assertEqual((summary["overdue"], summary["no_task"]), (0, 1))
+
+	def test_task_filter_pages_on_server_and_keeps_summary(self):
+		self.as_user(SALE1)
+		plain = pipeline.board()
+		overdue = pipeline.board(task_filter="overdue")
+		self.assertEqual(overdue["summary"], plain["summary"])
+		rows = [r for c in overdue["columns"] for r in c["rows"]]
+		self.assertIn(self.lead1, [r["name"] for r in rows])
+		self.assertTrue(all(r["task"] and r["task"]["overdue"] for r in rows))
+		self.assertEqual(sum(c["total"] for c in overdue["columns"]), plain["summary"]["overdue"])
+		notask = pipeline.board(task_filter="notask")
+		rows = [r for c in notask["columns"] for r in c["rows"]]
+		self.assertIn(self.lead3, [r["name"] for r in rows])
+		self.assertNotIn(self.lead1, [r["name"] for r in rows])
+		self.assertTrue(all(not r["task"] for r in rows))
+		page = pipeline.column("Lạnh", task_filter="overdue", page_length=1)
+		self.assertEqual(page["rows"][0]["name"], self.lead1)
+		self.assertEqual(page["value"], sum(r["estimated_value"] for r in _col(overdue, "Lạnh")["rows"]))
+		with self.assertRaises(frappe.ValidationError):
+			pipeline.board(task_filter="soi")
+
+	def test_new_lead_with_temperature_lands_in_that_column(self):
+		doc = frappe.get_doc(
+			{"doctype": LEAD, "first_name": "TD338 Moi", "lead_owner": SALE1, "omni_temperature": "Nóng"}
+		)
+		doc.flags.ignore_permissions = True
+		with mock.patch("frappe.enqueue"):
+			doc.insert()
+		self.as_user(SALE1)
+		self.assertIn(doc.name, _names(_col(pipeline.board(), "Nóng")))
+
+
+class TestRestore(InboxTestCase):
+	def test_restore_undoes_discard(self):
+		self.as_user(SALE1)
+		before = frappe.db.get_value(LEAD, self.lead1, ["status", "lost_reason", "lost_notes"], as_dict=True)
+		res = pipeline.discard(self.lead1)
+		self.assertEqual((res["previous_status"], res["reason_set"]), (before.status, True))
+		pipeline.restore(self.lead1, res["previous_status"], clear_reason=1)
+		after = frappe.db.get_value(LEAD, self.lead1, ["status", "lost_reason", "lost_notes"], as_dict=True)
+		self.assertEqual(after.status, before.status)
+		self.assertFalse(after.lost_reason)
+		self.assertFalse(after.lost_notes)
+		self.assertIn(self.lead1, _names(_col(pipeline.board(), "Lạnh")))
+
+	def test_restore_keeps_reason_set_by_someone_else(self):
+		frappe.db.set_value(LEAD, self.lead1, {"lost_reason": "Other", "lost_notes": "Khách hẹn năm sau"})
+		self.as_user(SALE1)
+		res = pipeline.discard(self.lead1)
+		self.assertFalse(res["reason_set"])
+		pipeline.restore(self.lead1, res["previous_status"], clear_reason=0)
+		row = frappe.db.get_value(LEAD, self.lead1, ["lost_reason", "lost_notes"], as_dict=True)
+		self.assertEqual((row.lost_reason, row.lost_notes), ("Other", "Khách hẹn năm sau"))
+
+	def test_restore_rejects_bad_requests(self):
+		self.as_user(SALE1)
+		with self.assertRaises(frappe.ValidationError):
+			pipeline.restore(self.lead1, "New")  # chưa bị loại
+		pipeline.discard(self.lead1)
+		for status in ("Junk", "Converted", "Khong-co"):
+			with self.assertRaises(frappe.ValidationError):
+				pipeline.restore(self.lead1, status)
+		with self.assertRaises(frappe.PermissionError):
+			pipeline.restore(self.lead2, "New")
+
+
 class TestChannels(InboxTestCase):
 	def test_sale_lists_enabled_channels_without_secrets(self):
 		self.as_user(SALE1)
