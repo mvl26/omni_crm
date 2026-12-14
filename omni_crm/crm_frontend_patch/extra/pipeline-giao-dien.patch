@@ -1,8 +1,8 @@
 diff --git a/frontend/src/components/Pipeline/PipelineBoard.vue b/frontend/src/components/Pipeline/PipelineBoard.vue
-index 935eaae..1a3b7af 100644
+index 935eaae..4ecf265 100644
 --- a/frontend/src/components/Pipeline/PipelineBoard.vue
 +++ b/frontend/src/components/Pipeline/PipelineBoard.vue
-@@ -1,51 +1,153 @@
+@@ -1,51 +1,162 @@
  <template>
    <div class="flex min-h-0 flex-1 flex-col">
 -    <div class="flex flex-wrap items-center gap-2 pb-3">
@@ -26,15 +26,15 @@ index 935eaae..1a3b7af 100644
 +      <Button v-if="filter" variant="outline" :label="FILTERS[filter]" @click="filter = ''">
 +        <template #suffix><LucideX class="h-3.5 w-3.5" /></template>
 +      </Button>
-+      <Button class="sm:ml-auto" tooltip="Tải lại" aria-label="Tải lại" :loading="loading" @click="load()">
++      <Button class="sm:ml-auto" tooltip="Tải lại" label="Tải lại" :loading="loading" @click="load()">
 +        <template #icon><LucideRefreshCw class="h-4 w-4" /></template>
 +      </Button>
-+      <Button aria-label="Gửi ưu đãi hàng loạt" @click="showBulk = true">
++      <Button @click="showBulk = true">
 +        <template #prefix><LucideGift class="h-4 w-4" /></template>
 +        <span class="xl:hidden">Gửi ưu đãi</span>
 +        <span class="max-xl:hidden">Gửi ưu đãi hàng loạt</span>
 +      </Button>
-+      <Button aria-label="Thêm cơ hội mới" @click="$emit('create')">
++      <Button @click="$emit('create')">
 +        <template #prefix><LucidePlus class="h-4 w-4" /></template>
 +        <span class="xl:hidden">Thêm cơ hội</span>
 +        <span class="max-xl:hidden">Thêm cơ hội mới</span>
@@ -50,17 +50,17 @@ index 935eaae..1a3b7af 100644
 +      <div class="bg-surface-white px-4 py-2.5">
 +        <div class="text-sm text-ink-gray-5">Khách trong phễu</div>
 +        <div class="mt-1.5 text-xl font-semibold text-ink-gray-9">{{ summary.total }}</div>
-       </div>
--      <button type="button" class="op-action op-action-soft" @click="showBulk = true">
--        <LucideGift class="h-3.5 w-3.5" />
--        Gửi ưu đãi hàng loạt
++      </div>
 +      <div class="bg-surface-white px-4 py-2.5" :title="summary.complete ? '' : partialNote">
 +        <div class="text-sm text-ink-gray-5">Tổng dự toán</div>
 +        <div class="mt-1.5 flex items-baseline justify-between gap-2">
 +          <span class="text-xl font-semibold text-ink-gray-9">{{ formatVndShort(summary.value) }}</span>
 +          <span v-if="!summary.complete" class="truncate text-xs text-ink-gray-5">{{ partialNote }}</span>
 +        </div>
-+      </div>
+       </div>
+-      <button type="button" class="op-action op-action-soft" @click="showBulk = true">
+-        <LucideGift class="h-3.5 w-3.5" />
+-        Gửi ưu đãi hàng loạt
 +      <div class="bg-surface-white px-4 py-2.5 max-sm:hidden">
 +        <div class="flex justify-between gap-2 text-sm text-ink-gray-5">
 +          <span>Phân bổ theo cột</span>
@@ -166,6 +166,15 @@ index 935eaae..1a3b7af 100644
 -            <div class="op-col-hint">{{ col.hint }}</div>
 +            </h2>
 +            <span class="text-sm text-ink-gray-5">{{ countOf(col) }}</span>
++            <Button
++              class="-my-0.5 ml-auto"
++              variant="ghost"
++              :tooltip="`Thêm khách vào cột ${col.key}`"
++              :label="`Thêm khách vào cột ${col.key}`"
++              @click="$emit('create', col.key)"
++            >
++              <template #icon><LucidePlus class="h-4 w-4" /></template>
++            </Button>
            </div>
 -          <span class="op-count">{{ state(col.key).total }}</span>
 -        </div>
@@ -187,7 +196,7 @@ index 935eaae..1a3b7af 100644
              :key="card.name"
              :card="card"
              :moves="col.moves"
-@@ -54,30 +156,28 @@
+@@ -54,30 +165,28 @@
              @move="move"
              @discard="askDiscard"
            />
@@ -211,10 +220,10 @@ index 935eaae..1a3b7af 100644
 +          </template>
 +          <div v-else-if="!shownRows(col.key).length && dragOver !== col.key" class="px-2 py-7 text-center">
 +            <p class="text-base text-ink-gray-7">
-+              {{ filter && state(col.key).rows.length ? 'Không có khách khớp bộ lọc.' : 'Chưa có khách nào ở cột này.' }}
++              {{ filter ? 'Không có khách khớp bộ lọc.' : 'Chưa có khách nào ở cột này.' }}
 +            </p>
 +            <p class="mt-1.5 text-sm text-ink-gray-5">
-+              {{ filter && state(col.key).rows.length ? 'Bỏ lọc để xem cả cột.' : 'Kéo thẻ vào đây để chuyển khách.' }}
++              {{ filter ? 'Bỏ lọc để xem cả cột.' : 'Kéo thẻ vào đây để chuyển khách.' }}
 +            </p>
            </div>
 +          <p v-if="state(col.key).loadingMore" class="py-1 text-center text-sm text-ink-gray-5">Đang tải thêm...</p>
@@ -234,7 +243,7 @@ index 935eaae..1a3b7af 100644
          </p>
        </template>
        <template #actions>
-@@ -96,16 +196,35 @@
+@@ -96,16 +205,34 @@
  import LucideSearch from '~icons/lucide/search'
  import LucideGift from '~icons/lucide/gift'
  import LucidePlus from '~icons/lucide/plus'
@@ -255,7 +264,6 @@ index 935eaae..1a3b7af 100644
 +  errorText,
 +  formatVndShort,
 +  funnelSummary,
-+  matchesFilter,
 +  moveCard,
 +  removeCard,
 +} from '@/utils/pipeline'
@@ -274,7 +282,66 @@ index 935eaae..1a3b7af 100644
  const router = useRouter()
  
  const PAGE = 30
-@@ -164,10 +283,20 @@ function onScroll(e, key) {
+@@ -114,10 +241,16 @@ const loading = ref(false)
+ const failed = ref(false)
+ const dragOver = ref('')
+ const columns = reactive(
+-  COLUMNS.map((c) => ({ temperature: c.key, total: 0, rows: [], has_more: false, loadingMore: false })),
++  COLUMNS.map((c) => ({ temperature: c.key, total: 0, value: null, rows: [], has_more: false, loadingMore: false })),
+ )
+ const state = (key) => columns.find((c) => c.temperature === key)
+-const filters = () => ({ search: search.value.trim() || null, channel: selectedChannel.value || null })
++const server = ref(null) // `summary` của pipeline.board: số liệu cả phễu
++const filter = ref('') // bộ lọc nhanh của dải tổng quan: '' | 'overdue' | 'notask' (máy chủ lọc)
++const filters = () => ({
++  search: search.value.trim() || null,
++  channel: selectedChannel.value || null,
++  ...(filter.value ? { task_filter: filter.value } : {}),
++})
+ 
+ let requestId = 0
+ async function load() {
+@@ -126,9 +259,10 @@ async function load() {
+   failed.value = false
+   try {
+     const data = await api('board', { ...filters(), page_length: PAGE })
+-    if (id !== requestId) return // đã có lần tải mới hơn (gõ tiếp, đổi kênh)
++    if (id !== requestId) return // đã có lần tải mới hơn (gõ tiếp, đổi kênh, đổi bộ lọc)
++    server.value = data.summary || null
+     for (const c of data.columns || []) {
+-      Object.assign(state(c.temperature), { total: c.total, rows: c.rows, has_more: c.has_more })
++      Object.assign(state(c.temperature), { total: c.total, value: c.value ?? null, rows: c.rows, has_more: c.has_more })
+     }
+   } catch {
+     if (id === requestId) failed.value = true
+@@ -151,6 +285,7 @@ async function loadMore(key) {
+     const known = new Set(col.rows.map((r) => r.name))
+     col.rows.push(...data.rows.filter((r) => !known.has(r.name)))
+     col.total = data.total
++    col.value = data.value ?? null
+     col.has_more = data.has_more
+   } catch (e) {
+     toast.error(errorText(e))
+@@ -159,15 +294,40 @@ async function loadMore(key) {
+   }
+ }
+ 
++// sau khi chuyển, loại hay đưa khách trở lại: lấy lại số đếm, tổng dự toán và dải tổng quan (một thẻ mỗi cột),
++// giữ nguyên các thẻ đang hiện và vị trí cuộn
++const refreshCounts = useDebounceFn(async () => {
++  const id = requestId
++  try {
++    const data = await api('board', { ...filters(), page_length: 1 })
++    if (id !== requestId) return
++    server.value = data.summary || null
++    for (const c of data.columns || []) Object.assign(state(c.temperature), { total: c.total, value: c.value ?? null })
++  } catch {
++    // giữ số cũ; lần tải sau sẽ đúng lại
++  }
++}, 400)
++
+ function onScroll(e, key) {
+   const el = e.target
    if (el.scrollTop + el.clientHeight >= el.scrollHeight - 80) loadMore(key)
  }
  
@@ -284,6 +351,7 @@ index 935eaae..1a3b7af 100644
    const undo = moveCard(columns, card.name, to)
    try {
      await api('move', { lead: card.name, temperature: to })
++    refreshCounts()
 +    if (!undoable) return
 +    const title = COLUMNS.find((c) => c.key === to)?.title || to
 +    toast.success(`Đã chuyển ${card.lead_name || card.name} sang ${title}`, {
@@ -296,18 +364,51 @@ index 935eaae..1a3b7af 100644
    } catch (e) {
      undo()
      toast.error(errorText(e))
-@@ -207,6 +336,25 @@ function openLead(card) {
+@@ -191,12 +351,29 @@ async function discard() {
+   const card = discarding.value
+   showDiscard.value = false
+   if (!card) return
+-  const undo = removeCard(columns, card.name)
++  const putBack = removeCard(columns, card.name)
+   try {
+-    await api('discard', { lead: card.name })
+-    toast.success('Đã loại khách khỏi phễu')
++    const res = await api('discard', { lead: card.name })
++    refreshCounts()
++    const undoable = res?.previous_status && res.previous_status !== res.status
++    toast.success(
++      `Đã loại ${card.lead_name || card.name} khỏi phễu`,
++      undoable ? { action: { label: 'Hoàn tác', onClick: () => restore(card, res, putBack) } } : {},
++    )
++  } catch (e) {
++    putBack()
++    toast.error(errorText(e))
++  }
++}
++
++// hoàn tác "Loại khỏi phễu": máy chủ trả Lead về trạng thái cũ và gỡ lý do mất khách chính `discard` đã đặt
++async function restore(card, res, putBack) {
++  try {
++    await api('restore', { lead: card.name, status: res.previous_status, clear_reason: res.reason_set ? 1 : 0 })
++    putBack()
++    refreshCounts()
++    toast.success(`Đã đưa ${card.lead_name || card.name} trở lại phễu`)
+   } catch (e) {
+-    undo()
+     toast.error(errorText(e))
+   }
+ }
+@@ -207,8 +384,27 @@ function openLead(card) {
  
  const showBulk = ref(false)
  
-+// dải tổng quan và bộ lọc nhanh (chỉ lọc các thẻ đã tải)
-+const filter = ref('')
++// dải tổng quan và bộ lọc nhanh: máy chủ đếm và lọc trên cả phễu; số đếm và tổng tiền của cột theo bộ lọc đang chọn
 +const mobileCol = ref(COLUMNS[0].key)
-+const summary = computed(() => funnelSummary(columns))
++const summary = computed(() => funnelSummary(columns, server.value))
 +const partialNote = computed(() => `Trong ${summary.value.loaded}/${summary.value.total} thẻ đã tải`)
-+const shownRows = (key) => state(key).rows.filter((r) => matchesFilter(r, filter.value))
-+const countOf = (col) => (filter.value ? shownRows(col.key).length : state(col.key).total)
-+const valueOf = (col) => (filter.value ? null : columnValue(state(col.key)))
++const shownRows = (key) => state(key).rows
++const countOf = (col) => state(col.key).total
++const valueOf = (col) => columnValue(state(col.key))
 +const toggle = (key) => () => (filter.value = filter.value === key ? '' : key)
 +const alertHint = (key) => {
 +  if (filter.value === key) return 'Đang lọc'
@@ -321,7 +422,10 @@ index 935eaae..1a3b7af 100644
 +
  watch(search, useDebounceFn(load, 300))
  watch(selectedChannel, load)
++watch(filter, load)
  onMounted(load)
+ defineExpose({ reload: load })
+ </script>
 diff --git a/frontend/src/components/Pipeline/PipelineBulkOffer.vue b/frontend/src/components/Pipeline/PipelineBulkOffer.vue
 index ed6b911..ba299d8 100644
 --- a/frontend/src/components/Pipeline/PipelineBulkOffer.vue
@@ -954,10 +1058,15 @@ index cff2a77..4ae7418 100644
    { key: 'all', label: 'Tất cả' },
    // Tổng đài chỉ hiện pill khi có hội thoại chưa đọc hoặc đang được chọn
 diff --git a/frontend/src/pages/LeadsPipeline.vue b/frontend/src/pages/LeadsPipeline.vue
-index 659a02e..4ba832d 100644
+index 659a02e..b963a20 100644
 --- a/frontend/src/pages/LeadsPipeline.vue
 +++ b/frontend/src/pages/LeadsPipeline.vue
-@@ -28,32 +28,47 @@
+@@ -24,44 +24,60 @@
+       </div>
+     </template>
+     <template #right-header>
+-      <Button variant="solid" :label="__('Create')" iconLeft="plus" @click="showLeadModal = true" />
++      <Button variant="solid" :label="__('Create')" iconLeft="plus" @click="openCreate()" />
      </template>
    </LayoutHeader>
  
@@ -1016,7 +1125,7 @@ index 659a02e..4ba832d 100644
 +      v-if="sub === 'pipeline'"
 +      ref="board"
 +      :unread="unreadAll"
-+      @create="showLeadModal = true"
++      @create="openCreate"
 +      @chat="chatWith"
 +      @open-inbox="setSub('inbox')"
 +    />
@@ -1027,8 +1136,10 @@ index 659a02e..4ba832d 100644
 +    />
    </div>
  
-   <LeadModal v-if="showLeadModal" v-model="showLeadModal" :defaults="{}" />
-@@ -62,6 +77,7 @@
+-  <LeadModal v-if="showLeadModal" v-model="showLeadModal" :defaults="{}" />
++  <LeadModal v-if="showLeadModal" v-model="showLeadModal" :defaults="createDefaults" />
+ </template>
+ 
  <script setup>
  import LucideFunnel from '~icons/lucide/funnel'
  import LucideMessagesSquare from '~icons/lucide/messages-square'
@@ -1036,14 +1147,17 @@ index 659a02e..4ba832d 100644
  import LucideList from '~icons/lucide/list'
  import LucideKanban from '~icons/lucide/kanban'
  import LucideGroup from '~icons/lucide/group'
-@@ -71,14 +87,15 @@ import PipelineBoard from '@/components/Pipeline/PipelineBoard.vue'
+@@ -71,14 +87,18 @@ import PipelineBoard from '@/components/Pipeline/PipelineBoard.vue'
  import PipelineInbox from '@/components/Pipeline/PipelineInbox.vue'
  import PipelineChannelFilter from '@/components/Pipeline/PipelineChannelFilter.vue'
  import { useBroadcast } from '@/composables/useBroadcast'
 +import { api, selectedChannel } from '@/composables/pipeline'
++import { globalStore } from '@/stores/global'
++import { ZALO_EVENT } from '@/utils/zaloThread'
  import { Button, Dropdown } from 'frappe-ui'
 -import { computed, markRaw, ref, watch } from 'vue'
-+import { computed, markRaw, onMounted, ref, watch } from 'vue'
++import { useDebounceFn } from '@vueuse/core'
++import { computed, markRaw, onBeforeUnmount, onMounted, ref, watch } from 'vue'
  import { useRoute, useRouter } from 'vue-router'
  
  // Tab "AI phản hồi bình luận" của mẫu: omni_crm chưa có trang cấu hình AI trả lời bình luận nên chưa hiện.
@@ -1055,7 +1169,22 @@ index 659a02e..4ba832d 100644
  ]
  
  const route = useRoute()
-@@ -113,378 +130,34 @@ watch(showLeadModal, (open) => !open && board.value?.reload())
+@@ -103,7 +123,14 @@ const viewOptions = [
+ 
+ const board = ref(null)
+ const showLeadModal = ref(false)
++const createDefaults = ref({})
++// nút "+" ở đầu cột truyền nhiệt độ của cột: LeadModal gộp `defaults` vào bản ghi trước khi tạo nên Lead vào đúng cột
++function openCreate(temperature) {
++  createDefaults.value = temperature ? { omni_temperature: temperature } : {}
++  showLeadModal.value = true
++}
+ on('trigger_lead_create', (data) => {
++  createDefaults.value = {}
+   showLeadModal.value = Boolean(data)
+ })
+ // đóng hộp tạo Lead mà vẫn ở trang này (người dùng hủy): tải lại để thấy Lead vừa tạo nếu có
+@@ -113,378 +140,52 @@ watch(showLeadModal, (open) => !open && board.value?.reload())
  function chatWith(card) {
    router.replace({ query: { ...route.query, sub: 'inbox', lead: card.name } })
  }
@@ -1071,8 +1200,26 @@ index 659a02e..4ba832d 100644
 +    unreadAll.value = null // không lấy được: ẩn số, không hiện số sai
 +  }
 +}
-+onMounted(loadUnread)
++// Đang ở tab Phễu thì tự cập nhật: khi có tin mới (realtime `omni_inbox_update`, chỉ tới người phụ trách và người được
++// giao của Lead) và 60 giây một lần khi tab trình duyệt đang hiện (người khác, hoặc mất kết nối realtime).
++const UNREAD_POLL_MS = 60000
++const { $socket } = globalStore()
++const refreshUnread = useDebounceFn(() => sub.value === 'pipeline' && loadUnread(), 1000)
++const onVisible = () => !document.hidden && refreshUnread()
++let unreadTimer = null
++onMounted(() => {
++  loadUnread()
++  $socket?.on(ZALO_EVENT, refreshUnread)
++  unreadTimer = setInterval(() => !document.hidden && refreshUnread(), UNREAD_POLL_MS)
++  document.addEventListener('visibilitychange', onVisible)
++})
++onBeforeUnmount(() => {
++  $socket?.off(ZALO_EVENT, refreshUnread)
++  clearInterval(unreadTimer)
++  document.removeEventListener('visibilitychange', onVisible)
++})
 +watch(selectedChannel, () => sub.value === 'pipeline' && loadUnread())
++watch(sub, (key) => key === 'pipeline' && loadUnread()) // từ Hộp thư quay lại: lấy số mới nhất
  </script>
  
  <style>
@@ -1462,10 +1609,10 @@ index 659a02e..4ba832d 100644
 +.pp-scroll { scrollbar-width: thin; scrollbar-color: var(--outline-gray-2) transparent; }
  </style>
 diff --git a/frontend/src/utils/pipeline.js b/frontend/src/utils/pipeline.js
-index 4fd6a06..87a56fa 100644
+index 4fd6a06..d5d4c89 100644
 --- a/frontend/src/utils/pipeline.js
 +++ b/frontend/src/utils/pipeline.js
-@@ -156,3 +156,101 @@ export function errorText(e) {
+@@ -156,3 +156,120 @@ export function errorText(e) {
    const m = e?.messages?.[0] || e?.message || e?.exc_type || ''
    return String(m).replace(/<[^>]*>/g, '') || 'Có lỗi xảy ra, vui lòng thử lại'
  }
@@ -1535,8 +1682,25 @@ index 4fd6a06..87a56fa 100644
 +  return true
 +}
 +
-+// dải tổng quan: số khách lấy từ tổng của máy chủ (cả phễu); tiền và số việc chỉ tính trên thẻ đã tải
-+export function funnelSummary(columns) {
++// dải tổng quan: ưu tiên `summary` của pipeline.board (máy chủ tính trên cả phễu theo tìm kiếm và kênh, không theo
++// bộ lọc việc chăm sóc). Máy chủ chưa trả `summary` thì số khách lấy từ tổng từng cột, tiền và số việc tính trên thẻ đã tải.
++export function funnelSummary(columns, server = null) {
++  if (server) {
++    const total = Number(server.total) || 0
++    const by = server.by_column || {}
++    return {
++      total,
++      loaded: total,
++      complete: true,
++      value: Number(server.value) || 0,
++      overdue: Number(server.overdue) || 0,
++      noTask: Number(server.no_task) || 0,
++      parts: columns.map((c) => {
++        const n = Number(by[c.temperature]) || 0
++        return { temperature: c.temperature, total: n, share: total ? n / total : 0 }
++      }),
++    }
++  }
 +  const rows = columns.flatMap((c) => c.rows)
 +  const total = columns.reduce((sum, c) => sum + (Number(c.total) || 0), 0)
 +  return {
@@ -1554,8 +1718,10 @@ index 4fd6a06..87a56fa 100644
 +  }
 +}
 +
-+// tổng dự toán một cột; null khi cột còn thẻ chưa tải (không hiện một tổng thiếu)
++// tổng dự toán một cột: số máy chủ trả (`value`, cả cột); máy chủ chưa trả thì cộng thẻ đã tải, và null khi cột còn
++// thẻ chưa tải (không hiện một tổng thiếu)
 +export function columnValue(column) {
++  if (typeof column.value === 'number') return column.value
 +  if (column.has_more) return null
 +  return column.rows.reduce((sum, r) => sum + (Number(r.estimated_value) || 0), 0)
 +}
@@ -1569,10 +1735,10 @@ index 4fd6a06..87a56fa 100644
 +}
 diff --git a/frontend/tests/unit/pipelineGiaoDien.test.js b/frontend/tests/unit/pipelineGiaoDien.test.js
 new file mode 100644
-index 0000000..b8d0f1e
+index 0000000..517e374
 --- /dev/null
 +++ b/frontend/tests/unit/pipelineGiaoDien.test.js
-@@ -0,0 +1,126 @@
+@@ -0,0 +1,143 @@
 +import { describe, expect, it } from 'vitest'
 +import {
 +  COLD,
@@ -1660,11 +1826,28 @@ index 0000000..b8d0f1e
 +    expect(empty.parts[0].share).toBe(0)
 +  })
 +
++  it('funnelSummary: có summary của máy chủ thì dùng số cả phễu, không cộng thẻ đã tải', () => {
++    const server = { total: 40, value: 3060000000, overdue: 5, no_task: 12, by_column: { [COLD]: 30, [WARM]: 8, [HOT]: 2 } }
++    const s = funnelSummary(cols(), server)
++    expect(s).toMatchObject({ total: 40, loaded: 40, complete: true, value: 3060000000, overdue: 5, noTask: 12 })
++    expect(s.parts.map((p) => p.total)).toEqual([30, 8, 2])
++    expect(s.parts[2].share).toBeCloseTo(2 / 40)
++    const zero = funnelSummary(cols(), { total: 0, value: 0, overdue: 0, no_task: 0, by_column: {} })
++    expect(zero.parts.map((p) => p.share)).toEqual([0, 0, 0])
++  })
++
 +  it('columnValue: không cộng cột còn thẻ chưa tải', () => {
 +    const [cold, warm, hot] = cols()
 +    expect(columnValue(cold)).toBeNull()
 +    expect(columnValue(warm)).toBe(730000000)
 +    expect(columnValue(hot)).toBe(0)
++  })
++
++  it('columnValue: có value của máy chủ thì dùng, kể cả cột còn thẻ chưa tải', () => {
++    const [cold, , hot] = cols()
++    expect(columnValue({ ...cold, value: 215000000 })).toBe(215000000)
++    expect(columnValue({ ...hot, value: 0 })).toBe(0)
++    expect(columnValue({ ...cold, value: null })).toBeNull()
 +  })
 +
 +  it('matchesFilter', () => {

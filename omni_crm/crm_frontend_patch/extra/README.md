@@ -62,21 +62,32 @@ Group By giữ nguyên). Hai tab `?sub=pipeline|inbox`, nút "Tất cả kênh" 
 ## `pipeline-giao-dien.patch` (giao diện view "Phễu" theo hệ thiết kế /crm; áp SAU `pipeline.patch`)
 
 Vẽ lại giao diện view Phễu của `pipeline.patch` cho khớp giao diện /crm mới (frappe-ui + Tailwind, màu lấy từ token
-`surface-*`/`ink-*`/`outline-*`, chạy được cả nền sáng lẫn tối). Không đổi API, DocType, quyền hay nghiệp vụ: vẫn gọi đúng
-các hàm `omni_crm.api.pipeline.*` mà `pipeline.patch` đang gọi, với cùng tham số.
+`surface-*`/`ink-*`/`outline-*`, chạy được cả nền sáng lẫn tối). Không đổi DocType hay quyền. Bản vá này gọi thêm phần
+máy chủ cùng nhánh (`omni_crm/api/pipeline.py`), nên phải triển khai mã máy chủ của nhánh này cùng lúc:
+
+- `board` trả thêm `summary` (số khách, tổng dự toán, số khách có việc quá hạn, số khách chưa có việc, số khách từng
+  cột). Các số này tính trên cả phễu theo ô tìm kiếm và bộ lọc kênh, không phụ thuộc số thẻ đã tải.
+- `board` và `column` nhận thêm `task_filter` (`overdue` / `notask`): máy chủ lọc rồi mới chia trang. Mỗi cột trả thêm
+  `value` (tổng dự toán của cả cột theo bộ lọc đang chọn).
+- `discard` trả thêm `previous_status` và `reason_set`. Hàm mới `restore` (POST) đưa Lead đang Junk về trạng thái cũ
+  và gỡ lý do mất khách mà chính `discard` đã đặt.
+
+Giao diện:
 
 - Thanh tab Phễu / Hộp thư dạng gạch chân (trên điện thoại rút gọn thành "Phễu" / "Hộp thư"). Tab Hộp thư hiện số hội
-  thoại chưa đọc. "Tất cả kênh" vẫn nằm ở thanh tab cho cả hai tab.
-- Thêm dải tổng quan: số khách trong phễu, tổng dự toán, thanh phân bổ theo cột, và ba ô bấm để lọc là "Việc quá hạn",
-  "Chưa có việc", "Tin chưa đọc" (ô cuối mở Hộp thư). Số khách và phân bổ lấy từ `total` của máy chủ. Tổng dự toán, quá
-  hạn và chưa có việc chỉ tính trên các thẻ đã tải (mỗi cột tải 30 thẻ một lần), nên khi còn thẻ chưa tải sẽ ghi
-  "Trong N/M thẻ đã tải". Tổng dự toán của một cột chỉ hiện khi cột đó đã tải hết.
+  thoại chưa đọc. Số này tự cập nhật khi có tin mới (sự kiện realtime `omni_inbox_update`) và 60 giây một lần khi tab
+  trình duyệt đang hiện. "Tất cả kênh" vẫn nằm ở thanh tab cho cả hai tab.
+- Dải tổng quan: số khách trong phễu, tổng dự toán, thanh phân bổ theo cột, và ba ô bấm để lọc là "Việc quá hạn",
+  "Chưa có việc", "Tin chưa đọc" (ô cuối mở Hộp thư). Khi đang lọc, dải tổng quan vẫn hiện số của cả phễu. Số đếm và
+  tổng dự toán ở đầu mỗi cột thì theo bộ lọc đang chọn.
 - Cột có nền theo nhiệt độ (xanh / hổ phách / đỏ). Khi kéo thẻ qua, cột hiện viền và vạch chèn. Mỗi cột rộng tối thiểu
   18rem và cuộn ngang khi thiếu chỗ, giống Kanban sẵn có của CRM. Trên điện thoại có nút chọn cột Lạnh / Ấm / Nóng.
+- Nút "+" ở đầu mỗi cột mở hộp tạo Lead của CRM, với `omni_temperature` đặt sẵn theo cột qua prop `defaults` có sẵn
+  của `LeadModal`. Nút "Tạo" ở đầu trang và "Thêm cơ hội mới" giữ như cũ (Lead vào cột Lạnh).
 - Thẻ: tên, dự toán rút gọn (di chuột xem số đủ), tổ chức, nguồn, trạng thái Lead (màu lấy từ `CRM Lead Status`), ô việc
   chăm sóc (đang mở / quá hạn / chưa có), các nút Nhắn tin, chuyển cột, loại khỏi phễu.
-- Chuyển cột hiện thông báo kèm nút "Hoàn tác" (gọi lại `move` về cột cũ). Loại khỏi phễu KHÔNG có hoàn tác, vì không
-  có API gỡ trạng thái Junk.
+- Chuyển cột và loại khỏi phễu đều hiện thông báo kèm nút "Hoàn tác". Hoàn tác chuyển cột gọi lại `move` về cột cũ;
+  hoàn tác loại khách gọi `restore`.
 - Hộp thư: chọn nhiệt độ bằng nút chọn Lạnh / Ấm / Nóng thay cho `<select>`. Bấm lại nhiệt độ đang chọn thì không gọi
   `move`. Khung chat Zalo / Messenger giữ nguyên.
 - Tệp sửa: `frontend/src/pages/LeadsPipeline.vue`, 5 tệp `frontend/src/components/Pipeline/*.vue`,
@@ -85,6 +96,8 @@ các hàm `omni_crm.api.pipeline.*` mà `pipeline.patch` đang gọi, với cùn
 - Vẽ trên nền giao diện mới 0004–0009 cộng `pipeline.patch`. Cũng áp sạch lên nền giao diện cũ (0001 + 0002 + `extra/*`
   + `pipeline.patch`), nhưng chưa kiểm bằng mắt trên nền đó.
 - Áp tay tại `apps/crm`, sau `pipeline.patch`: `git apply <đường dẫn>/pipeline-giao-dien.patch`, rồi `build.sh`.
+  Phía máy chủ: `bench restart` để nạp `api/pipeline.py` mới. Không cần `migrate` thêm ngoài phần của `pipeline.patch`.
 - Gỡ: `git apply -R <đường dẫn>/pipeline-giao-dien.patch`, rồi build lại. Phải gỡ bản này trước khi gỡ `pipeline.patch`.
+  Phần máy chủ thêm vào chỉ mở rộng API cũ, nên giao diện của `pipeline.patch` vẫn chạy khi gỡ bản này.
 - Máy ít RAM có thể gặp "JavaScript heap out of memory" khi build. Lúc đó đặt biến môi trường
   `NODE_OPTIONS=--max-old-space-size=6144` trước khi chạy `build.sh`; không cần sửa `build.sh`.
