@@ -58,3 +58,33 @@ Group By giữ nguyên). Hai tab `?sub=pipeline|inbox`, nút "Tất cả kênh" 
 - Cần trước: `bench migrate` (hai trường `omni_temperature`, `omni_estimated_value` và patch `v3.lead_temperature`).
 - Áp tay tại `apps/crm`: `git apply <đường dẫn>/pipeline.patch`, rồi `build.sh`.
 - Gỡ: `git apply -R <đường dẫn>/pipeline.patch`, rồi build lại.
+
+## `pipeline-giao-dien.patch` (giao diện view "Phễu" theo hệ thiết kế /crm; áp SAU `pipeline.patch`)
+
+Vẽ lại giao diện view Phễu của `pipeline.patch` cho khớp giao diện /crm mới (frappe-ui + Tailwind, màu lấy từ token
+`surface-*`/`ink-*`/`outline-*`, chạy được cả nền sáng lẫn tối). Không đổi API, DocType, quyền hay nghiệp vụ: vẫn gọi đúng
+các hàm `omni_crm.api.pipeline.*` mà `pipeline.patch` đang gọi, với cùng tham số.
+
+- Thanh tab Phễu / Hộp thư dạng gạch chân (trên điện thoại rút gọn thành "Phễu" / "Hộp thư"). Tab Hộp thư hiện số hội
+  thoại chưa đọc. "Tất cả kênh" vẫn nằm ở thanh tab cho cả hai tab.
+- Thêm dải tổng quan: số khách trong phễu, tổng dự toán, thanh phân bổ theo cột, và ba ô bấm để lọc là "Việc quá hạn",
+  "Chưa có việc", "Tin chưa đọc" (ô cuối mở Hộp thư). Số khách và phân bổ lấy từ `total` của máy chủ. Tổng dự toán, quá
+  hạn và chưa có việc chỉ tính trên các thẻ đã tải (mỗi cột tải 30 thẻ một lần), nên khi còn thẻ chưa tải sẽ ghi
+  "Trong N/M thẻ đã tải". Tổng dự toán của một cột chỉ hiện khi cột đó đã tải hết.
+- Cột có nền theo nhiệt độ (xanh / hổ phách / đỏ). Khi kéo thẻ qua, cột hiện viền và vạch chèn. Mỗi cột rộng tối thiểu
+  18rem và cuộn ngang khi thiếu chỗ, giống Kanban sẵn có của CRM. Trên điện thoại có nút chọn cột Lạnh / Ấm / Nóng.
+- Thẻ: tên, dự toán rút gọn (di chuột xem số đủ), tổ chức, nguồn, trạng thái Lead (màu lấy từ `CRM Lead Status`), ô việc
+  chăm sóc (đang mở / quá hạn / chưa có), các nút Nhắn tin, chuyển cột, loại khỏi phễu.
+- Chuyển cột hiện thông báo kèm nút "Hoàn tác" (gọi lại `move` về cột cũ). Loại khỏi phễu KHÔNG có hoàn tác, vì không
+  có API gỡ trạng thái Junk.
+- Hộp thư: chọn nhiệt độ bằng nút chọn Lạnh / Ấm / Nóng thay cho `<select>`. Bấm lại nhiệt độ đang chọn thì không gọi
+  `move`. Khung chat Zalo / Messenger giữ nguyên.
+- Tệp sửa: `frontend/src/pages/LeadsPipeline.vue`, 5 tệp `frontend/src/components/Pipeline/*.vue`,
+  `frontend/src/utils/pipeline.js` (chỉ thêm hàm thuần, không sửa hàm cũ). Tệp mới:
+  `frontend/tests/unit/pipelineGiaoDien.test.js`.
+- Vẽ trên nền giao diện mới 0004–0009 cộng `pipeline.patch`. Cũng áp sạch lên nền giao diện cũ (0001 + 0002 + `extra/*`
+  + `pipeline.patch`), nhưng chưa kiểm bằng mắt trên nền đó.
+- Áp tay tại `apps/crm`, sau `pipeline.patch`: `git apply <đường dẫn>/pipeline-giao-dien.patch`, rồi `build.sh`.
+- Gỡ: `git apply -R <đường dẫn>/pipeline-giao-dien.patch`, rồi build lại. Phải gỡ bản này trước khi gỡ `pipeline.patch`.
+- Máy ít RAM có thể gặp "JavaScript heap out of memory" khi build. Lúc đó đặt biến môi trường
+  `NODE_OPTIONS=--max-old-space-size=6144` trước khi chạy `build.sh`; không cần sửa `build.sh`.
