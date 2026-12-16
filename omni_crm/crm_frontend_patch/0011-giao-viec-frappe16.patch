@@ -1,0 +1,32 @@
+diff --git a/crm/fcrm/doctype/crm_deal/crm_deal.py b/crm/fcrm/doctype/crm_deal/crm_deal.py
+index d26bacc..3e49bf0 100644
+--- a/crm/fcrm/doctype/crm_deal/crm_deal.py
++++ b/crm/fcrm/doctype/crm_deal/crm_deal.py
+@@ -3,7 +3,10 @@
+ 
+ import frappe
+ from frappe import _
+-from frappe.desk.form.assign_to import add as assign
++try:  # omni_crm 0011: Frappe 16 bỏ ignore_permissions khỏi add(); phần việc nằm ở _add
++	from frappe.desk.form.assign_to import _add as assign
++except ImportError:  # Frappe 15 bản cũ (15.107) chưa có _add
++	from frappe.desk.form.assign_to import add as assign
+ from frappe.model.document import Document
+ 
+ from crm.api.exchange_rate import get_exchange_rate
+diff --git a/crm/fcrm/doctype/crm_lead/crm_lead.py b/crm/fcrm/doctype/crm_lead/crm_lead.py
+index 111058d..fd04ac7 100644
+--- a/crm/fcrm/doctype/crm_lead/crm_lead.py
++++ b/crm/fcrm/doctype/crm_lead/crm_lead.py
+@@ -5,7 +5,10 @@ import json
+ 
+ import frappe
+ from frappe import _
+-from frappe.desk.form.assign_to import add as assign
++try:  # omni_crm 0011: Frappe 16 bỏ ignore_permissions khỏi add(); phần việc nằm ở _add
++	from frappe.desk.form.assign_to import _add as assign
++except ImportError:  # Frappe 15 bản cũ (15.107) chưa có _add
++	from frappe.desk.form.assign_to import add as assign
+ from frappe.model.document import Document
+ from frappe.utils import has_gravatar, validate_email_address
+ 
