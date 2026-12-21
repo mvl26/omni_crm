@@ -101,3 +101,18 @@ Giao diện:
   Phần máy chủ thêm vào chỉ mở rộng API cũ, nên giao diện của `pipeline.patch` vẫn chạy khi gỡ bản này.
 - Máy ít RAM có thể gặp "JavaScript heap out of memory" khi build. Lúc đó đặt biến môi trường
   `NODE_OPTIONS=--max-old-space-size=6144` trước khi chạy `build.sh`; không cần sửa `build.sh`.
+
+## `khung-chat.patch` (khung chat kiểu ứng dụng nhắn tin theo màu Miyano; áp SAU `pipeline-giao-dien.patch`)
+
+Vùng tin của tab Zalo, tab Messenger (trang Lead/Deal) và Hộp thư hội thoại của Phễu: nền xanh ngọc nhạt có chấm mờ,
+tin của khách là bong bóng trắng bên trái, tin của Miyano (nhân viên, bot) là bong bóng cyan nhạt bên phải, nhãn ngày
+dạng viên. Có bản tối. Màu theo bộ nhận diện: cyan `#0EB3D7`, navy `#003366`, nền `#E7F6FB`.
+
+- Tệp mới `frontend/src/omni-chat.css` (nạp từ `omni-theme.css` của 0004). Ba tệp chỉ thay lớp nền cũ bằng lớp móc
+  `omni-chat-area`, `omni-bubble-in` / `omni-bubble-out`, `omni-chat-day`. Viền bong bóng vẽ bằng `box-shadow`, nên viền
+  đỏ của tin gửi lỗi vẫn hiện.
+- Tạo trên crm v1.73.0 + 0001–0011 + `pipeline.patch` + `pipeline-giao-dien.patch`.
+- Áp tay tại `apps/crm`: `git apply <đường dẫn>/khung-chat.patch`, rồi `build.sh`.
+- Gỡ: `git apply -R <đường dẫn>/khung-chat.patch`, rồi build lại.
+- Trên yhct (cách dựng crm_frontend của ADR giao diện) cùng thay đổi này là commit "khung chat kiểu ứng dụng nhắn tin
+  theo màu Miyano" của nhánh deploy, tệp giống hệt.
