@@ -1,4 +1,4 @@
-"""Khởi tạo một lần nhiệt độ khách cho view Phễu (ADR 0037): New/Contacted -> Lạnh, Nurture -> Ấm, Qualified -> Nóng.
+"""Khởi tạo một lần nhiệt độ khách cho view Phễu (ADR 0042): New/Contacted -> Lạnh, Nurture -> Ấm, Qualified -> Nóng.
 
 Fixtures chỉ được nạp SAU các patch, nên patch tự tạo hai trường (cùng định nghĩa với fixtures) trước khi điền.
 """

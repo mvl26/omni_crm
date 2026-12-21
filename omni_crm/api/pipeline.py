@@ -1,4 +1,4 @@
-"""API cho view "Phễu" của trang Leads trong Frappe CRM (ADR 0037): phễu Lạnh/Ấm/Nóng, hộp thư hội thoại, lọc theo kênh.
+"""API cho view "Phễu" của trang Leads trong Frappe CRM (ADR 0042): phễu Lạnh/Ấm/Nóng, hộp thư hội thoại, lọc theo kênh.
 
 Mọi truy vấn Lead đi qua `frappe.get_list` (quyền của người đang đăng nhập); ghi Lead đi qua `doc.save()`.
 Gửi tin dùng lại `omni_crm.api.inbox` (cùng các chặn: quyền ghi, từ chối liên hệ, khung giờ và quỹ tin Zalo).
@@ -11,7 +11,7 @@ from typing import Any
 
 import frappe
 from frappe import _
-from frappe.utils import cint, get_datetime, now_datetime
+from frappe.utils import cint, flt, get_datetime, now_datetime
 
 from omni_crm.api import inbox
 from omni_crm.crm_bridge.timeline import TIMELINE_EVENTS
@@ -29,6 +29,8 @@ TEMPERATURES = (COLD, WARM, HOT)
 HIDDEN_STATUSES = ("Converted", "Unqualified", "Junk")
 DISCARD_STATUS = "Junk"
 DISCARD_REASON = "Other"
+DISCARD_NOTE = "Loại khỏi phễu khách hàng"
+TASK_FILTERS = ("overdue", "notask")  # bộ lọc nhanh của dải tổng quan
 TASK_CLOSED = ("Done", "Canceled")
 PAGE_LENGTH = 30
 PAGE_LENGTH_MAX = 100
@@ -154,8 +156,8 @@ def _scope(search: str | None, channel: str | None) -> set[str] | None:
 # --- phễu --------------------------------------------------------------------------------------------
 
 
-def _column_names(temperature: str, scope: set[str] | None) -> list[str]:
-	"""Tên mọi Lead của một cột (đã áp quyền), mới sửa trước."""
+def _column_rows(temperature: str, scope: set[str] | None) -> list[Any]:
+	"""Tên và dự toán của mọi Lead một cột (đã áp quyền), mới sửa trước."""
 	if scope is not None and not scope:
 		return []
 	filters: list = [
@@ -166,7 +168,65 @@ def _column_names(temperature: str, scope: set[str] | None) -> list[str]:
 	]
 	if scope is not None:
 		filters.append(["name", "in", sorted(scope)])
-	return frappe.get_list(LEAD, filters=filters, pluck="name", order_by="modified desc", limit_page_length=0)
+	return frappe.get_list(
+		LEAD,
+		filters=filters,
+		fields=["name", "omni_estimated_value"],
+		order_by="modified desc",
+		limit_page_length=0,
+	)
+
+
+def _column_names(temperature: str, scope: set[str] | None) -> list[str]:
+	"""Tên mọi Lead của một cột (đã áp quyền), mới sửa trước."""
+	return [r.name for r in _column_rows(temperature, scope)]
+
+
+def _task_states(leads: list[str]) -> dict[str, str]:
+	"""Lead có việc chăm sóc còn mở -> "overdue" (có việc quá hạn) hoặc "open"; Lead không có trong kết quả là chưa có việc.
+
+	Cùng cách hiểu với `_next_tasks`: thẻ báo quá hạn khi việc có hạn sớm nhất đã quá hạn.
+	"""
+	if not leads or not frappe.has_permission(TASK, "read"):
+		return {}
+	rows = frappe.get_list(
+		TASK,
+		filters={
+			"reference_doctype": LEAD,
+			"reference_docname": ["in", leads],
+			"status": ["not in", list(TASK_CLOSED)],
+		},
+		fields=["reference_docname", "due_date"],
+		limit_page_length=0,
+	)
+	now = now_datetime()
+	out: dict[str, str] = {}
+	for r in rows:
+		if r.due_date and get_datetime(r.due_date) < now:
+			out[r.reference_docname] = "overdue"
+		else:
+			out.setdefault(r.reference_docname, "open")
+	return out
+
+
+def _task_filter(value: Any) -> str:
+	if not value:
+		return ""
+	if value not in TASK_FILTERS:
+		frappe.throw(_("Bộ lọc việc chăm sóc không hợp lệ: {0}").format(value))
+	return value
+
+
+def _by_task(rows: list[Any], states: dict[str, str], task_filter: str) -> list[Any]:
+	if task_filter == "overdue":
+		return [r for r in rows if states.get(r.name) == "overdue"]
+	if task_filter == "notask":
+		return [r for r in rows if r.name not in states]
+	return rows
+
+
+def _value(rows: list[Any]) -> float:
+	return float(sum(flt(r.omni_estimated_value) for r in rows))
 
 
 def _next_tasks(leads: list[str]) -> dict[str, dict]:
@@ -229,14 +289,27 @@ def _cards(names: list[str]) -> list[dict]:
 	return out
 
 
-def _column(temperature: str, scope: set[str] | None, start: int, page_length: int) -> dict:
-	names = _column_names(temperature, scope)
+def _column(temperature: str, rows: list[Any], start: int, page_length: int) -> dict:
+	names = [r.name for r in rows]
 	page = names[start : start + page_length]
 	return {
 		"temperature": temperature,
 		"total": len(names),
+		"value": _value(rows),
 		"rows": _cards(page),
 		"has_more": start + page_length < len(names),
+	}
+
+
+def _summary(rows: dict[str, list[Any]], states: dict[str, str]) -> dict:
+	"""Số liệu cả phễu theo ô tìm kiếm và bộ lọc kênh (KHÔNG theo bộ lọc việc chăm sóc)."""
+	every = [r for t in TEMPERATURES for r in rows[t]]
+	return {
+		"total": len(every),
+		"value": _value(every),
+		"overdue": sum(1 for r in every if states.get(r.name) == "overdue"),
+		"no_task": sum(1 for r in every if r.name not in states),
+		"by_column": {t: len(rows[t]) for t in TEMPERATURES},
 	}
 
 
@@ -251,12 +324,26 @@ def _temperature(value: Any) -> str:
 
 
 @frappe.whitelist()
-def board(search: str | None = None, channel: str | None = None, page_length: int = PAGE_LENGTH) -> dict:
-	"""Ba cột của phễu (trang đầu của mỗi cột) kèm tổng số thẻ từng cột."""
+def board(
+	search: str | None = None,
+	channel: str | None = None,
+	page_length: int = PAGE_LENGTH,
+	task_filter: str | None = None,
+) -> dict:
+	"""Ba cột của phễu (trang đầu mỗi cột, số thẻ, tổng dự toán) kèm số liệu cả phễu (`summary`).
+
+	`task_filter` ("overdue" / "notask") lọc thẻ của các cột; `summary` vẫn tính trên cả phễu.
+	"""
 	_require_crm()
 	_start, page_length = _page(0, page_length)
+	task_filter = _task_filter(task_filter)
 	scope = _scope(search, channel)
-	return {"columns": [_column(t, scope, 0, page_length) for t in TEMPERATURES]}
+	rows = {t: _column_rows(t, scope) for t in TEMPERATURES}
+	states = _task_states([r.name for t in TEMPERATURES for r in rows[t]])
+	return {
+		"columns": [_column(t, _by_task(rows[t], states, task_filter), 0, page_length) for t in TEMPERATURES],
+		"summary": _summary(rows, states),
+	}
 
 
 @frappe.whitelist()
@@ -266,11 +353,17 @@ def column(
 	channel: str | None = None,
 	start: int = 0,
 	page_length: int = PAGE_LENGTH,
+	task_filter: str | None = None,
 ) -> dict:
 	"""Một trang thẻ của một cột (cuộn tới cuối thì tải tiếp)."""
 	_require_crm()
 	start, page_length = _page(start, page_length)
-	return _column(_temperature(temperature), _scope(search, channel), start, page_length)
+	temperature = _temperature(temperature)
+	task_filter = _task_filter(task_filter)
+	rows = _column_rows(temperature, _scope(search, channel))
+	if task_filter:
+		rows = _by_task(rows, _task_states([r.name for r in rows]), task_filter)
+	return _column(temperature, rows, start, page_length)
 
 
 def _lead_for_write(lead: str) -> Any:
@@ -294,18 +387,44 @@ def move(lead: str, temperature: str) -> dict:
 
 @frappe.whitelist(methods=["POST"])
 def discard(lead: str) -> dict:
-	"""Loại khách khỏi phễu: đặt trạng thái Junk. KHÔNG xóa bản ghi."""
+	"""Loại khách khỏi phễu: đặt trạng thái Junk. KHÔNG xóa bản ghi.
+
+	Trả kèm trạng thái cũ và việc có đặt lý do mất khách hay không, để `restore` hoàn tác đúng.
+	"""
 	doc = _lead_for_write(lead)
 	if not frappe.db.exists("CRM Lead Status", DISCARD_STATUS):
 		frappe.throw(_("Site chưa có trạng thái Lead {0}").format(DISCARD_STATUS))
+	previous, reason_set = doc.status, False
 	if doc.status != DISCARD_STATUS:
 		doc.status = DISCARD_STATUS
 		if not doc.get("lost_reason"):  # CRM bắt buộc lý do khi trạng thái thuộc loại "Lost"
 			if not frappe.db.exists("CRM Lost Reason", DISCARD_REASON):
 				frappe.throw(_("Site chưa có lý do mất khách {0} (CRM Lost Reason)").format(DISCARD_REASON))
 			doc.lost_reason = DISCARD_REASON
-			doc.lost_notes = doc.get("lost_notes") or _("Loại khỏi phễu khách hàng")
+			doc.lost_notes = doc.get("lost_notes") or _(DISCARD_NOTE)
+			reason_set = True
 		doc.save()
+	return {"lead": doc.name, "status": doc.status, "previous_status": previous, "reason_set": reason_set}
+
+
+@frappe.whitelist(methods=["POST"])
+def restore(lead: str, status: str, clear_reason: Any = 0) -> dict:
+	"""Hoàn tác "Loại khỏi phễu": Lead đang Junk về lại `status` cũ.
+
+	`clear_reason` (từ `reason_set` của `discard`) gỡ lý do mất khách mà chính `discard` đã đặt; ghi chú chỉ bị gỡ khi
+	vẫn là câu mặc định.
+	"""
+	doc = _lead_for_write(lead)
+	if doc.status != DISCARD_STATUS:
+		frappe.throw(_("Lead không còn ở trạng thái {0} nên không hoàn tác được").format(DISCARD_STATUS))
+	if not status or status in HIDDEN_STATUSES or not frappe.db.exists("CRM Lead Status", status):
+		frappe.throw(_("Trạng thái Lead không hợp lệ: {0}").format(status))
+	doc.status = status
+	if cint(clear_reason) and doc.get("lost_reason") == DISCARD_REASON:
+		doc.lost_reason = None
+		if doc.get("lost_notes") in (DISCARD_NOTE, _(DISCARD_NOTE)):
+			doc.lost_notes = None
+	doc.save()
 	return {"lead": doc.name, "status": doc.status}
 
 
