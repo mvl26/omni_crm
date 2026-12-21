@@ -1,0 +1,1758 @@
+diff --git a/frontend/src/components/Pipeline/PipelineBoard.vue b/frontend/src/components/Pipeline/PipelineBoard.vue
+new file mode 100644
+index 0000000..935eaae
+--- /dev/null
++++ b/frontend/src/components/Pipeline/PipelineBoard.vue
+@@ -0,0 +1,214 @@
++<template>
++  <div class="flex min-h-0 flex-1 flex-col">
++    <div class="flex flex-wrap items-center gap-2 pb-3">
++      <div class="op-search min-w-[220px] flex-1">
++        <LucideSearch class="h-3.5 w-3.5 shrink-0" />
++        <input
++          v-model="search"
++          type="text"
++          placeholder="Tìm kiếm cơ hội bán hàng (tên, công ty, sản phẩm)..."
++        />
++      </div>
++      <button type="button" class="op-action op-action-soft" @click="showBulk = true">
++        <LucideGift class="h-3.5 w-3.5" />
++        Gửi ưu đãi hàng loạt
++      </button>
++      <button type="button" class="op-action op-action-solid" @click="$emit('create')">
++        <LucidePlus class="h-3.5 w-3.5" />
++        Thêm cơ hội mới
++      </button>
++    </div>
++
++    <div v-if="failed" class="py-10 text-center text-sm text-ink-red-4">
++      Không tải được phễu khách hàng.
++      <button type="button" class="underline" @click="load()">Thử lại</button>
++    </div>
++    <div v-else class="op-columns">
++      <div
++        v-for="col in COLUMNS"
++        :key="col.key"
++        class="op-col"
++        :class="['op-col-' + col.tone, { 'op-col-over': dragOver === col.key }]"
++        @dragover.prevent="dragOver = col.key"
++        @dragleave="dragOver === col.key && (dragOver = '')"
++        @drop.prevent="onDrop($event, col.key)"
++      >
++        <div class="flex items-start justify-between gap-2 px-1 pb-2.5">
++          <div class="min-w-0">
++            <div class="op-col-title flex items-center gap-1.5">
++              {{ col.title }}
++              <span v-if="col.tone === 'hot'" class="op-dot" />
++            </div>
++            <div class="op-col-hint">{{ col.hint }}</div>
++          </div>
++          <span class="op-count">{{ state(col.key).total }}</span>
++        </div>
++        <div class="op-col-body" @scroll="onScroll($event, col.key)">
++          <PipelineCard
++            v-for="card in state(col.key).rows"
++            :key="card.name"
++            :card="card"
++            :moves="col.moves"
++            @open="openLead"
++            @chat="(c) => $emit('chat', c)"
++            @move="move"
++            @discard="askDiscard"
++          />
++          <div
++            v-if="loading && !state(col.key).rows.length"
++            class="py-6 text-center text-xs text-ink-gray-5"
++          >
++            Đang tải...
++          </div>
++          <div
++            v-else-if="!state(col.key).rows.length"
++            class="py-6 text-center text-xs italic text-ink-gray-5"
++          >
++            Chưa có khách nào ở cột này.
++          </div>
++          <div v-if="state(col.key).loadingMore" class="py-2 text-center text-[10px] text-ink-gray-5">
++            Đang tải thêm...
++          </div>
++        </div>
++      </div>
++    </div>
++
++    <Dialog v-model="showDiscard" :options="{ title: 'Loại khách này khỏi phễu?' }">
++      <template #body-content>
++        <p class="text-p-sm text-ink-gray-7">
++          <b>{{ discarding?.lead_name || discarding?.name }}</b> sẽ chuyển sang trạng thái Junk và
++          không còn hiện trên phễu. Bản ghi Lead không bị xóa.
++        </p>
++      </template>
++      <template #actions>
++        <div class="flex justify-end gap-2">
++          <Button label="Hủy" @click="showDiscard = false" />
++          <Button variant="solid" theme="red" label="Loại khỏi phễu" @click="discard" />
++        </div>
++      </template>
++    </Dialog>
++
++    <PipelineBulkOffer v-if="showBulk" v-model="showBulk" :search="search" />
++  </div>
++</template>
++
++<script setup>
++import LucideSearch from '~icons/lucide/search'
++import LucideGift from '~icons/lucide/gift'
++import LucidePlus from '~icons/lucide/plus'
++import PipelineCard from '@/components/Pipeline/PipelineCard.vue'
++import PipelineBulkOffer from '@/components/Pipeline/PipelineBulkOffer.vue'
++import { api, selectedChannel } from '@/composables/pipeline'
++import { COLUMNS, errorText, moveCard, removeCard } from '@/utils/pipeline'
++import { Button, Dialog, toast } from 'frappe-ui'
++import { useDebounceFn } from '@vueuse/core'
++import { reactive, ref, watch, onMounted } from 'vue'
++import { useRouter } from 'vue-router'
++
++defineEmits(['create', 'chat'])
++const router = useRouter()
++
++const PAGE = 30
++const search = ref('')
++const loading = ref(false)
++const failed = ref(false)
++const dragOver = ref('')
++const columns = reactive(
++  COLUMNS.map((c) => ({ temperature: c.key, total: 0, rows: [], has_more: false, loadingMore: false })),
++)
++const state = (key) => columns.find((c) => c.temperature === key)
++const filters = () => ({ search: search.value.trim() || null, channel: selectedChannel.value || null })
++
++let requestId = 0
++async function load() {
++  const id = ++requestId
++  loading.value = true
++  failed.value = false
++  try {
++    const data = await api('board', { ...filters(), page_length: PAGE })
++    if (id !== requestId) return // đã có lần tải mới hơn (gõ tiếp, đổi kênh)
++    for (const c of data.columns || []) {
++      Object.assign(state(c.temperature), { total: c.total, rows: c.rows, has_more: c.has_more })
++    }
++  } catch {
++    if (id === requestId) failed.value = true
++  } finally {
++    if (id === requestId) loading.value = false
++  }
++}
++
++async function loadMore(key) {
++  const col = state(key)
++  if (!col.has_more || col.loadingMore) return
++  col.loadingMore = true
++  try {
++    const data = await api('column', {
++      temperature: key,
++      ...filters(),
++      start: col.rows.length,
++      page_length: PAGE,
++    })
++    const known = new Set(col.rows.map((r) => r.name))
++    col.rows.push(...data.rows.filter((r) => !known.has(r.name)))
++    col.total = data.total
++    col.has_more = data.has_more
++  } catch (e) {
++    toast.error(errorText(e))
++  } finally {
++    col.loadingMore = false
++  }
++}
++
++function onScroll(e, key) {
++  const el = e.target
++  if (el.scrollTop + el.clientHeight >= el.scrollHeight - 80) loadMore(key)
++}
++
++async function move(card, to) {
++  const undo = moveCard(columns, card.name, to)
++  try {
++    await api('move', { lead: card.name, temperature: to })
++  } catch (e) {
++    undo()
++    toast.error(errorText(e))
++  }
++}
++
++function onDrop(e, key) {
++  dragOver.value = ''
++  const name = e.dataTransfer.getData('text/omni-lead')
++  const card = columns.flatMap((c) => c.rows).find((r) => r.name === name)
++  if (card && card.temperature !== key) move(card, key)
++}
++
++const showDiscard = ref(false)
++const discarding = ref(null)
++function askDiscard(card) {
++  discarding.value = card
++  showDiscard.value = true
++}
++async function discard() {
++  const card = discarding.value
++  showDiscard.value = false
++  if (!card) return
++  const undo = removeCard(columns, card.name)
++  try {
++    await api('discard', { lead: card.name })
++    toast.success('Đã loại khách khỏi phễu')
++  } catch (e) {
++    undo()
++    toast.error(errorText(e))
++  }
++}
++
++function openLead(card) {
++  router.push({ name: 'Lead', params: { leadId: card.name } })
++}
++
++const showBulk = ref(false)
++
++watch(search, useDebounceFn(load, 300))
++watch(selectedChannel, load)
++onMounted(load)
++defineExpose({ reload: load })
++</script>
+diff --git a/frontend/src/components/Pipeline/PipelineBulkOffer.vue b/frontend/src/components/Pipeline/PipelineBulkOffer.vue
+new file mode 100644
+index 0000000..ed6b911
+--- /dev/null
++++ b/frontend/src/components/Pipeline/PipelineBulkOffer.vue
+@@ -0,0 +1,148 @@
++<template>
++  <Dialog v-model="show" :options="{ title: 'Gửi ưu đãi hàng loạt', size: 'lg' }">
++    <template #body-content>
++      <div v-if="result" class="space-y-2 text-p-sm text-ink-gray-8">
++        <p>
++          Đã xếp hàng gửi <b>{{ result.queued }}</b> tin.
++        </p>
++        <ul class="list-disc space-y-1 pl-5 text-ink-gray-7">
++          <li v-if="result.needs_paid">
++            {{ result.needs_paid }} khách Zalo ngoài khung gửi miễn phí: không gửi (không tự tiêu quỹ
++            tin trả phí).
++          </li>
++          <li v-if="result.blocked">{{ result.blocked }} khách bị chặn gửi (khung giờ, hạn mức hoặc đã từ chối liên hệ).</li>
++          <li v-if="result.no_channel">{{ result.no_channel }} khách không có kênh nhắn được: bỏ qua.</li>
++          <li v-if="result.failed">{{ result.failed }} khách gửi lỗi.</li>
++        </ul>
++      </div>
++      <div v-else class="space-y-4">
++        <div>
++          <div class="mb-1.5 text-xs font-semibold text-ink-gray-7">Gửi cho khách ở cột</div>
++          <div class="flex flex-wrap gap-2">
++            <label
++              v-for="c in COLUMNS"
++              :key="c.key"
++              class="flex cursor-pointer items-center gap-1.5 rounded-lg border border-outline-gray-2 px-2.5 py-1.5 text-xs text-ink-gray-8"
++            >
++              <input v-model="temps" type="checkbox" :value="c.key" class="rounded-sm" />
++              {{ c.title }}
++            </label>
++          </div>
++        </div>
++        <div>
++          <div class="mb-1.5 text-xs font-semibold text-ink-gray-7">Mẫu tin</div>
++          <div v-if="tpl.loading" class="text-xs text-ink-gray-5">Đang tải mẫu tin...</div>
++          <div v-else-if="!templates.length" class="text-xs italic text-ink-gray-5">
++            Chưa có mẫu tin nào đang bật (Omni Chat Template). Hãy tạo mẫu tin trước khi gửi hàng loạt.
++          </div>
++          <select v-else v-model="template" class="op-select">
++            <option value="">Chọn mẫu tin</option>
++            <option v-for="t in templates" :key="t.name" :value="t.name">
++              {{ t.template_name }}{{ t.channel_type ? ' (' + channelLabel(t.channel_type) + ')' : '' }}
++            </option>
++          </select>
++          <pre
++            v-if="picked"
++            class="mt-2 max-h-40 overflow-y-auto whitespace-pre-wrap rounded-lg bg-surface-gray-2 p-2.5 text-xs text-ink-gray-7"
++            >{{ picked.content }}</pre
++          >
++        </div>
++        <div
++          v-if="currentChannel || search"
++          class="text-xs text-ink-gray-6"
++        >
++          Đang áp dụng
++          <span v-if="currentChannel">kênh <b>{{ currentChannel.channel_name }}</b></span>
++          <span v-if="currentChannel && search"> và </span>
++          <span v-if="search">ô tìm kiếm "<b>{{ search }}</b>"</span>.
++        </div>
++        <div v-if="previewError" class="text-xs text-ink-red-4">{{ previewError }}</div>
++        <div v-else-if="preview" class="rounded-lg border border-outline-gray-2 p-3 text-p-sm text-ink-gray-8">
++          <div>
++            Sẽ gửi tới <b>{{ preview.total }}</b> khách<span v-if="preview.total">:</span>
++            <span v-for="(n, type, i) in preview.by_channel" :key="type">
++              {{ i ? ', ' : ' ' }}{{ channelLabel(type) }} {{ n }}
++            </span>
++          </div>
++          <div v-if="preview.no_channel" class="mt-1 text-xs text-ink-gray-6">
++            {{ preview.no_channel }} khách không có kênh nhắn được (Zalo OA / Messenger) sẽ bị bỏ qua.
++          </div>
++          <div v-if="preview.over_limit" class="mt-1 text-xs text-ink-red-4">
++            Mỗi lần gửi tối đa {{ preview.limit }} khách. Hãy thu hẹp bằng ô tìm kiếm hoặc bộ lọc kênh.
++          </div>
++        </div>
++      </div>
++    </template>
++    <template #actions>
++      <div class="flex justify-end gap-2">
++        <Button :label="result ? 'Đóng' : 'Hủy'" @click="show = false" />
++        <Button
++          v-if="!result"
++          variant="solid"
++          :label="preview?.total ? `Gửi tới ${preview.total} khách` : 'Gửi'"
++          :disabled="!canSend"
++          :loading="sending"
++          @click="send"
++        />
++      </div>
++    </template>
++  </Dialog>
++</template>
++
++<script setup>
++import { api, currentChannel, selectedChannel } from '@/composables/pipeline'
++import { COLUMNS, channelLabel, errorText } from '@/utils/pipeline'
++import { Button, Dialog, createResource, toast } from 'frappe-ui'
++import { computed, ref, watch } from 'vue'
++
++const props = defineProps({ search: { type: String, default: '' } })
++const show = defineModel({ type: Boolean })
++
++const temps = ref([])
++const template = ref('')
++const preview = ref(null)
++const previewError = ref('')
++const sending = ref(false)
++const result = ref(null)
++
++const tpl = createResource({ url: 'omni_crm.api.pipeline.templates', auto: true })
++const templates = computed(() => tpl.data?.templates || [])
++const picked = computed(() => templates.value.find((t) => t.name === template.value))
++
++const params = () => ({
++  temperatures: temps.value,
++  template: template.value,
++  search: props.search.trim() || null,
++  channel: selectedChannel.value || null,
++})
++
++let requestId = 0
++watch([temps, template], async () => {
++  preview.value = null
++  previewError.value = ''
++  if (!temps.value.length || !template.value) return
++  const id = ++requestId
++  try {
++    const data = await api('bulk_offer_preview', params())
++    if (id === requestId) preview.value = data
++  } catch (e) {
++    if (id === requestId) previewError.value = errorText(e)
++  }
++}, { deep: true })
++
++const canSend = computed(
++  () => preview.value && preview.value.total > 0 && !preview.value.over_limit && !sending.value,
++)
++
++async function send() {
++  if (!canSend.value) return
++  sending.value = true
++  try {
++    result.value = await api('bulk_offer_send', params())
++  } catch (e) {
++    toast.error(errorText(e))
++  } finally {
++    sending.value = false
++  }
++}
++</script>
+diff --git a/frontend/src/components/Pipeline/PipelineCard.vue b/frontend/src/components/Pipeline/PipelineCard.vue
+new file mode 100644
+index 0000000..0ce33ee
+--- /dev/null
++++ b/frontend/src/components/Pipeline/PipelineCard.vue
+@@ -0,0 +1,84 @@
++<template>
++  <div
++    class="op-card"
++    draggable="true"
++    @dragstart="onDragStart"
++    @click="$emit('open', card)"
++  >
++    <div class="flex items-center gap-2.5">
++      <div class="op-avatar">
++        <img v-if="card.image" :src="card.image" alt="" class="h-full w-full rounded-full object-cover" />
++        <span v-else>{{ initials(card.lead_name) }}</span>
++      </div>
++      <div class="min-w-0">
++        <div class="op-name truncate">{{ card.lead_name || 'Khách chưa có tên' }}</div>
++        <div class="op-source truncate">{{ sourceLine(card.first_channel) }}</div>
++      </div>
++    </div>
++    <div class="op-rule" />
++    <div class="flex items-start justify-between gap-2">
++      <div class="min-w-0">
++        <div class="op-label">Tiến độ</div>
++        <span class="op-chip">{{ statusLabel(card.status) }}</span>
++      </div>
++      <div class="min-w-0 text-right">
++        <div class="op-label">Dự toán đơn</div>
++        <div class="op-value truncate">{{ formatVnd(card.estimated_value) }}</div>
++      </div>
++    </div>
++    <div class="op-rule" />
++    <div class="flex items-center justify-between gap-2">
++      <div
++        class="flex min-w-0 items-center gap-1.5 text-[10px]"
++        :class="card.task?.overdue ? 'font-semibold text-ink-red-4' : 'op-muted'"
++        :title="taskLine(card.task)"
++      >
++        <LucideClock class="h-3 w-3 shrink-0" />
++        <span class="truncate">{{ taskLine(card.task) }}</span>
++      </div>
++      <button
++        type="button"
++        class="op-trash"
++        title="Loại khỏi phễu"
++        @click.stop="$emit('discard', card)"
++      >
++        <LucideTrash2 class="h-3 w-3" />
++      </button>
++    </div>
++    <div class="op-rule" />
++    <div class="flex items-center gap-1.5">
++      <button type="button" class="op-btn op-btn-chat" @click.stop="$emit('chat', card)">
++        <LucideMessageSquare class="h-3 w-3" />
++        Nhắn tin
++      </button>
++      <button
++        v-for="m in moves"
++        :key="m.to"
++        type="button"
++        class="op-btn"
++        :class="'op-btn-' + m.tone"
++        @click.stop="$emit('move', card, m.to)"
++      >
++        {{ m.label }}
++      </button>
++    </div>
++  </div>
++</template>
++
++<script setup>
++import LucideClock from '~icons/lucide/clock'
++import LucideTrash2 from '~icons/lucide/trash-2'
++import LucideMessageSquare from '~icons/lucide/message-square'
++import { formatVnd, initials, sourceLine, statusLabel, taskLine } from '@/utils/pipeline'
++
++const props = defineProps({
++  card: { type: Object, required: true },
++  moves: { type: Array, default: () => [] },
++})
++defineEmits(['open', 'chat', 'move', 'discard'])
++
++function onDragStart(e) {
++  e.dataTransfer.effectAllowed = 'move'
++  e.dataTransfer.setData('text/omni-lead', props.card.name)
++}
++</script>
+diff --git a/frontend/src/components/Pipeline/PipelineChannelFilter.vue b/frontend/src/components/Pipeline/PipelineChannelFilter.vue
+new file mode 100644
+index 0000000..a159f3b
+--- /dev/null
++++ b/frontend/src/components/Pipeline/PipelineChannelFilter.vue
+@@ -0,0 +1,91 @@
++<template>
++  <Popover placement="bottom-end">
++    <template #target="{ togglePopover }">
++      <button type="button" class="op-channel-btn" @click="togglePopover()">
++        <component :is="iconOf(currentChannel?.group)" class="h-3.5 w-3.5" />
++        <span class="max-w-[160px] truncate">{{
++          currentChannel ? currentChannel.channel_name : 'Tất cả kênh'
++        }}</span>
++        <LucideChevronDown class="h-3 w-3" />
++      </button>
++    </template>
++    <template #body="{ close }">
++      <div class="op-channel-pop">
++        <div class="flex items-center justify-between gap-3">
++          <span class="text-xs font-semibold text-ink-gray-8">Chọn tài khoản hiển thị</span>
++          <button
++            type="button"
++            class="rounded-md border border-outline-gray-2 px-2 py-0.5 text-[10px] font-bold text-ink-gray-7 hover:bg-surface-gray-2"
++            @click="pick('', close)"
++          >
++            Hiện tất cả
++          </button>
++        </div>
++        <div v-if="!groups.length" class="py-3 text-center text-xs italic text-ink-gray-5">
++          Chưa có kênh nào đang bật.
++        </div>
++        <div v-for="g in groups" :key="g.key" class="mt-2.5">
++          <div class="mb-1 flex items-center gap-1.5 text-[10px] font-bold uppercase text-ink-gray-5">
++            <component :is="iconOf(g.key)" class="h-3 w-3" />
++            {{ g.filterLabel }}
++          </div>
++          <select
++            class="op-select"
++            :value="g.items.some((c) => c.name === selectedChannel) ? selectedChannel : ''"
++            @change="pick($event.target.value, close)"
++          >
++            <option value="">Tất cả</option>
++            <option v-for="c in g.items" :key="c.name" :value="c.name">
++              {{ c.channel_name }}
++            </option>
++          </select>
++        </div>
++      </div>
++    </template>
++  </Popover>
++</template>
++
++<script setup>
++import LucideChevronDown from '~icons/lucide/chevron-down'
++import LucideLayers from '~icons/lucide/layers'
++import LucideFacebook from '~icons/lucide/facebook'
++import LucideMessageCircle from '~icons/lucide/message-circle'
++import LucideMail from '~icons/lucide/mail'
++import LucideGlobe from '~icons/lucide/globe'
++import LucidePhone from '~icons/lucide/phone'
++import { Popover } from 'frappe-ui'
++import { computed, onMounted } from 'vue'
++import { GROUPS } from '@/utils/pipeline'
++import {
++  channelList,
++  channels,
++  currentChannel,
++  selectedChannel,
++  setChannel,
++} from '@/composables/pipeline'
++
++const ICONS = {
++  facebook: LucideFacebook,
++  zalo: LucideMessageCircle,
++  email: LucideMail,
++  website: LucideGlobe,
++  telephony: LucidePhone,
++}
++const iconOf = (group) => ICONS[group] || LucideLayers
++
++const groups = computed(() =>
++  GROUPS.map((g) => ({
++    ...g,
++    items: channels.value.filter((c) => c.group === g.key),
++  })).filter((g) => g.items.length),
++)
++
++function pick(name, close) {
++  setChannel(name)
++  close()
++}
++
++onMounted(() => {
++  if (!channelList.data && !channelList.loading) channelList.fetch()
++})
++</script>
+diff --git a/frontend/src/components/Pipeline/PipelineInbox.vue b/frontend/src/components/Pipeline/PipelineInbox.vue
+new file mode 100644
+index 0000000..cff2a77
+--- /dev/null
++++ b/frontend/src/components/Pipeline/PipelineInbox.vue
+@@ -0,0 +1,284 @@
++<template>
++  <div class="op-inbox">
++    <div class="op-inbox-list">
++      <div class="op-search">
++        <LucideSearch class="h-3.5 w-3.5 shrink-0" />
++        <input v-model="search" type="text" placeholder="Tìm tên khách hàng..." />
++      </div>
++      <div class="op-pills">
++        <button
++          v-for="p in pills"
++          :key="p.key"
++          type="button"
++          class="op-pill"
++          :class="{ 'op-pill-on': group === p.key }"
++          @click="group = p.key"
++        >
++          {{ p.label }}
++          <span class="op-pill-n" :class="{ 'op-pill-n-on': unread[p.key] }">{{ unread[p.key] || 0 }}</span>
++        </button>
++      </div>
++      <div class="min-h-0 flex-1 overflow-y-auto">
++        <button
++          v-for="c in rows"
++          :key="c.key"
++          type="button"
++          class="op-conv"
++          :class="{ 'op-conv-on': active?.key === c.key }"
++          @click="select(c)"
++        >
++          <div class="relative shrink-0">
++            <div class="op-avatar">
++              <img v-if="c.image" :src="c.image" alt="" class="h-full w-full rounded-full object-cover" />
++              <span v-else>{{ initials(c.lead_name) }}</span>
++            </div>
++            <span class="op-conv-ch" :class="'op-ch-' + c.group" :title="channelLabel(c.channel_type)">
++              <component :is="iconOf(c.group)" class="h-2.5 w-2.5" />
++            </span>
++          </div>
++          <div class="min-w-0 flex-1 text-left">
++            <div class="flex items-center justify-between gap-2">
++              <span class="op-name truncate">{{ c.lead_name }}</span>
++              <span class="shrink-0 text-[9px] text-ink-gray-5">{{ relativeTime(c.last_at) }}</span>
++            </div>
++            <div class="flex items-center justify-between gap-2">
++              <span class="truncate text-[10px]" :class="c.unread ? 'font-semibold text-ink-gray-8' : 'text-ink-gray-5'">
++                {{ (c.last_direction === 'out' ? 'Bạn: ' : '') + (c.last_text || '[Tệp đính kèm]') }}
++              </span>
++              <span v-if="c.unread" class="op-unread" />
++            </div>
++          </div>
++        </button>
++        <div v-if="list.loading && !rows.length" class="py-6 text-center text-xs text-ink-gray-5">
++          Đang tải...
++        </div>
++        <div v-else-if="failed" class="py-6 text-center text-xs text-ink-red-4">
++          Không tải được danh sách hội thoại.
++        </div>
++        <div v-else-if="!rows.length" class="py-6 text-center text-xs italic text-ink-gray-5">
++          Chưa có cuộc hội thoại nào.
++        </div>
++      </div>
++    </div>
++
++    <div class="op-inbox-main">
++      <div v-if="!active" class="flex h-full flex-col items-center justify-center px-6 text-center">
++        <div class="op-empty-icon"><LucideMessagesSquare class="h-6 w-6" /></div>
++        <div class="mt-3 text-sm font-bold text-ink-gray-8">Chưa chọn cuộc hội thoại</div>
++        <div class="mt-1 max-w-sm text-xs text-ink-gray-5">
++          Vui lòng chọn một cuộc trò chuyện từ danh sách bên trái hoặc nhắn tin từ thẻ cơ hội bán hàng
++          để bắt đầu.
++        </div>
++      </div>
++      <template v-else>
++        <div class="op-inbox-head">
++          <div class="op-avatar">
++            <img v-if="active.image" :src="active.image" alt="" class="h-full w-full rounded-full object-cover" />
++            <span v-else>{{ initials(active.lead_name) }}</span>
++          </div>
++          <div class="min-w-0 flex-1">
++            <div class="op-name truncate">{{ active.lead_name }}</div>
++            <div class="op-source">{{ active.channel_type ? channelLabel(active.channel_type) : 'Chưa có kênh nhắn tin' }}</div>
++          </div>
++          <select
++            class="op-temp"
++            :class="'op-temp-' + toneOf(active.temperature)"
++            :value="active.temperature"
++            title="Đổi cột phễu của khách"
++            @change="changeTemp($event.target.value)"
++          >
++            <option v-for="c in COLUMNS" :key="c.key" :value="c.key">{{ c.key }}</option>
++          </select>
++          <router-link
++            :to="{ name: 'Lead', params: { leadId: active.lead } }"
++            class="op-btn op-btn-chat !flex-none px-2.5"
++          >
++            <LucideExternalLink class="h-3 w-3" />
++            Mở Lead
++          </router-link>
++        </div>
++        <div class="min-h-0 flex-1">
++          <ZaloTab
++            v-if="active.channel_type === 'Zalo OA' && zaloEnabled"
++            :key="'z' + active.lead"
++            doctype="CRM Lead"
++            :docname="active.lead"
++          />
++          <MessengerTab
++            v-else-if="active.channel_type === 'Meta Messenger' && messengerEnabled"
++            :key="'m' + active.lead"
++            doctype="CRM Lead"
++            :docname="active.lead"
++          />
++          <div v-else class="flex h-full flex-col">
++            <div class="min-h-0 flex-1 overflow-y-auto px-4 py-3">
++              <div v-if="thread.loading" class="py-6 text-center text-xs text-ink-gray-5">Đang tải...</div>
++              <div v-else-if="!items.length" class="py-6 text-center text-xs italic text-ink-gray-5">
++                Chưa có tin nhắn nào trên kênh này.
++              </div>
++              <div
++                v-for="(m, i) in items"
++                :key="i"
++                class="mb-2 flex"
++                :class="m.direction === 'out' ? 'justify-end' : 'justify-start'"
++              >
++                <div class="op-bubble" :class="m.direction === 'out' ? 'op-bubble-out' : 'op-bubble-in'">
++                  <div v-if="m.source === 'Bot'" class="mb-0.5 text-[9px] font-bold uppercase opacity-80">Bot</div>
++                  <div class="whitespace-pre-wrap break-words">{{ m.text || '[Tệp đính kèm]' }}</div>
++                  <div class="mt-0.5 text-right text-[9px] opacity-70">{{ relativeTime(m.at) }}</div>
++                </div>
++              </div>
++            </div>
++            <div class="border-t border-outline-gray-1 px-4 py-2.5 text-xs text-ink-gray-6">
++              Kênh này trả lời từ trang Lead (email dùng trình soạn thư của CRM).
++              <router-link :to="{ name: 'Lead', params: { leadId: active.lead } }" class="font-semibold text-ink-blue-3">
++                Mở trang Lead
++              </router-link>
++            </div>
++          </div>
++        </div>
++      </template>
++    </div>
++  </div>
++</template>
++
++<script setup>
++import LucideSearch from '~icons/lucide/search'
++import LucideMessagesSquare from '~icons/lucide/messages-square'
++import LucideExternalLink from '~icons/lucide/external-link'
++import LucideFacebook from '~icons/lucide/facebook'
++import LucideMessageCircle from '~icons/lucide/message-circle'
++import LucideMail from '~icons/lucide/mail'
++import LucideGlobe from '~icons/lucide/globe'
++import LucidePhone from '~icons/lucide/phone'
++import ZaloTab from '@/components/Activities/ZaloTab.vue'
++import MessengerTab from '@/components/Activities/MessengerTab.vue'
++import { zaloEnabled } from '@/composables/zalo'
++import { messengerEnabled } from '@/composables/messenger'
++import { api, selectedChannel } from '@/composables/pipeline'
++import {
++  COLUMNS,
++  GROUPS,
++  channelLabel,
++  errorText,
++  initials,
++  relativeTime,
++} from '@/utils/pipeline'
++import { ZALO_EVENT } from '@/utils/zaloThread'
++import { globalStore } from '@/stores/global'
++import { createResource, toast } from 'frappe-ui'
++import { useDebounceFn } from '@vueuse/core'
++import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
++
++const props = defineProps({
++  // Lead cần mở sẵn hội thoại (bấm "Nhắn tin" trên thẻ của phễu)
++  openLead: { type: String, default: '' },
++})
++const { $socket } = globalStore()
++
++const REFRESH_MS = 30000
++const ICONS = {
++  facebook: LucideFacebook,
++  zalo: LucideMessageCircle,
++  email: LucideMail,
++  website: LucideGlobe,
++  telephony: LucidePhone,
++}
++const iconOf = (g) => ICONS[g] || LucideMessageCircle
++const toneOf = (t) => COLUMNS.find((c) => c.key === t)?.tone || 'cold'
++
++const search = ref('')
++const group = ref('all')
++const active = ref(null)
++const failed = ref(false)
++
++const list = createResource({
++  url: 'omni_crm.api.pipeline.conversations',
++  makeParams: () => ({
++    search: search.value.trim() || null,
++    group: group.value,
++    channel: selectedChannel.value || null,
++    page_length: 100,
++  }),
++  onSuccess: () => (failed.value = false),
++  onError: () => (failed.value = true),
++})
++const rows = computed(() => list.data?.rows || [])
++const unread = computed(() => list.data?.unread || {})
++const pills = computed(() => [
++  { key: 'all', label: 'Tất cả' },
++  // Tổng đài chỉ hiện pill khi có hội thoại chưa đọc hoặc đang được chọn
++  ...GROUPS.filter((g) => g.key !== 'telephony' || unread.value.telephony || group.value === 'telephony'),
++])
++
++const thread = createResource({ url: 'omni_crm.api.pipeline.thread' })
++const items = computed(() => thread.data?.items || [])
++
++function usesChatTab(c) {
++  return (
++    (c.channel_type === 'Zalo OA' && zaloEnabled.value) ||
++    (c.channel_type === 'Meta Messenger' && messengerEnabled.value)
++  )
++}
++
++async function select(c) {
++  active.value = { ...c }
++  if (!c.channel_type) return
++  if (!usesChatTab(c)) thread.submit({ lead: c.lead, channel_type: c.channel_type })
++  try {
++    await api('mark_read', { lead: c.lead, channel_type: c.channel_type })
++    const row = rows.value.find((r) => r.key === c.key)
++    if (row?.unread) list.reload()
++  } catch {
++    // không đánh dấu được đã đọc: hội thoại vẫn mở bình thường
++  }
++}
++
++async function changeTemp(to) {
++  const conv = active.value
++  const previous = conv.temperature
++  conv.temperature = to
++  try {
++    await api('move', { lead: conv.lead, temperature: to })
++    rows.value.filter((r) => r.lead === conv.lead).forEach((r) => (r.temperature = to))
++  } catch (e) {
++    conv.temperature = previous
++    toast.error(errorText(e))
++  }
++}
++
++async function openFor(lead) {
++  if (!lead) return
++  try {
++    const conv = await api('open_conversation', { lead })
++    group.value = 'all'
++    await select(conv)
++  } catch (e) {
++    toast.error(errorText(e))
++  }
++}
++
++// tin mới: máy chủ chỉ báo "Lead X có tin", không kèm nội dung; tải lại qua API có kiểm quyền
++function onUpdate(payload) {
++  list.reload()
++  const conv = active.value
++  if (conv && payload?.lead === conv.lead && conv.channel_type && !usesChatTab(conv)) {
++    thread.submit({ lead: conv.lead, channel_type: conv.channel_type })
++  }
++}
++
++let timer = null
++watch(search, useDebounceFn(() => list.reload(), 300))
++watch([group, selectedChannel], () => list.reload())
++watch(() => props.openLead, openFor)
++onMounted(() => {
++  list.fetch()
++  openFor(props.openLead)
++  $socket?.on(ZALO_EVENT, onUpdate)
++  timer = setInterval(() => !document.hidden && list.reload(), REFRESH_MS)
++})
++onBeforeUnmount(() => {
++  $socket?.off(ZALO_EVENT, onUpdate)
++  clearInterval(timer)
++})
++</script>
+diff --git a/frontend/src/components/ViewControls.vue b/frontend/src/components/ViewControls.vue
+index ad33a13..06e1dc5 100644
+--- a/frontend/src/components/ViewControls.vue
++++ b/frontend/src/components/ViewControls.vue
+@@ -301,6 +301,7 @@
+ <script setup>
+ import ListIcon from '@/components/Icons/ListIcon.vue'
+ import KanbanIcon from '@/components/Icons/KanbanIcon.vue'
++import LucideFunnel from '~icons/lucide/funnel'
+ import GroupByIcon from '@/components/Icons/GroupByIcon.vue'
+ import QuickFilterField from '@/components/QuickFilterField.vue'
+ import RefreshIcon from '@/components/Icons/RefreshIcon.vue'
+@@ -391,6 +392,11 @@ function getViewType() {
+       label: __('Kanban'),
+       icon: markRaw(KanbanIcon),
+     },
++    pipeline: {
++      name: 'pipeline',
++      label: 'Phễu',
++      icon: markRaw(LucideFunnel),
++    },
+   }
+ 
+   return types[viewType]
+@@ -623,6 +629,18 @@ if (allowedViews.includes('group_by')) {
+     },
+   })
+ }
++// View "Phễu" của trang Leads (omni_crm, ADR 0037)
++if (allowedViews.includes('pipeline')) {
++  standardViews.push({
++    name: 'pipeline',
++    label: 'Phễu',
++    icon: markRaw(LucideFunnel),
++    onClick() {
++      viewUpdated.value = false
++      router.push({ name: route.name, params: { viewType: 'pipeline' } })
++    },
++  })
++}
+ 
+ function getIcon(icon, type) {
+   if (isEmoji(icon)) {
+diff --git a/frontend/src/composables/pipeline.js b/frontend/src/composables/pipeline.js
+new file mode 100644
+index 0000000..60d3600
+--- /dev/null
++++ b/frontend/src/composables/pipeline.js
+@@ -0,0 +1,56 @@
++// Trạng thái dùng chung của view "Phễu" (omni_crm, ADR 0037): kênh đang lọc, danh sách kênh, lời gọi API
++import { call, createResource } from 'frappe-ui'
++import { computed, ref } from 'vue'
++import { sessionStore } from '@/stores/session'
++
++const API = 'omni_crm.api.pipeline.'
++
++export const api = (method, params) => call(API + method, params)
++
++function storageKey() {
++  try {
++    return 'omni_pipeline_channel:' + (sessionStore().user || '')
++  } catch {
++    return 'omni_pipeline_channel:'
++  }
++}
++
++function readStored() {
++  try {
++    return localStorage.getItem(storageKey()) || ''
++  } catch {
++    return ''
++  }
++}
++
++// tên Omni Channel đang lọc; rỗng = tất cả kênh
++export const selectedChannel = ref(readStored())
++
++export function setChannel(name) {
++  selectedChannel.value = name || ''
++  try {
++    if (name) localStorage.setItem(storageKey(), name)
++    else localStorage.removeItem(storageKey())
++  } catch {
++    // trình duyệt chặn localStorage: bộ lọc vẫn chạy trong phiên này
++  }
++}
++
++export const channelList = createResource({
++  url: API + 'channels',
++  cache: 'Omni Pipeline Channels',
++  onSuccess(data) {
++    // kênh đã lưu không còn bật thì bỏ lọc
++    const names = (data?.channels || []).map((c) => c.name)
++    if (selectedChannel.value && !names.includes(selectedChannel.value)) setChannel('')
++  },
++  onError() {
++    setChannel('')
++  },
++})
++
++export const channels = computed(() => channelList.data?.channels || [])
++
++export const currentChannel = computed(
++  () => channels.value.find((c) => c.name === selectedChannel.value) || null,
++)
+diff --git a/frontend/src/pages/Leads.vue b/frontend/src/pages/Leads.vue
+index 80f3ef5..fff9123 100644
+--- a/frontend/src/pages/Leads.vue
++++ b/frontend/src/pages/Leads.vue
+@@ -1,4 +1,7 @@
+ <template>
++  <!-- View "Phễu" (omni_crm, ADR 0037): thay toàn bộ phần danh sách khi viewType = pipeline -->
++  <LeadsPipeline v-if="route.params.viewType === 'pipeline'" />
++  <template v-else>
+   <LayoutHeader>
+     <template #left-header>
+       <ViewBreadcrumbs v-model="viewControls" routeName="Leads" />
+@@ -25,7 +28,7 @@
+     doctype="CRM Lead"
+     :filters="{ converted: 0 }"
+     :options="{
+-      allowedViews: ['list', 'group_by', 'kanban'],
++      allowedViews: ['list', 'group_by', 'kanban', 'pipeline'],
+     }"
+   />
+   <KanbanView
+@@ -265,6 +268,7 @@
+     v-model="showLeadModal"
+     :defaults="defaults"
+   />
++  </template>
+ </template>
+ 
+ <script setup>
+@@ -284,6 +288,7 @@ import EmptyState from '@/components/ListViews/EmptyState.vue'
+ import KanbanView from '@/components/Kanban/KanbanView.vue'
+ import LeadModal from '@/components/Modals/LeadModal.vue'
+ import ViewControls from '@/components/ViewControls.vue'
++import LeadsPipeline from '@/pages/LeadsPipeline.vue'
+ import { useDoctypeModal } from '@/composables/doctypeModal'
+ import { getMeta } from '@/stores/meta'
+ import { globalStore } from '@/stores/global'
+diff --git a/frontend/src/pages/LeadsPipeline.vue b/frontend/src/pages/LeadsPipeline.vue
+new file mode 100644
+index 0000000..659a02e
+--- /dev/null
++++ b/frontend/src/pages/LeadsPipeline.vue
+@@ -0,0 +1,490 @@
++<template>
++  <LayoutHeader>
++    <template #left-header>
++      <div class="flex items-center">
++        <router-link
++          :to="{ name: 'Leads' }"
++          class="px-0.5 py-1 text-lg font-medium text-ink-gray-5 hover:text-ink-gray-7"
++        >
++          {{ __('Leads') }}
++        </router-link>
++        <span class="mx-0.5 text-base text-ink-gray-4" aria-hidden="true">/</span>
++        <Dropdown :options="viewOptions">
++          <template #default="{ open }">
++            <Button
++              variant="ghost"
++              class="text-lg font-medium text-nowrap"
++              label="Phễu"
++              :iconRight="open ? 'chevron-up' : 'chevron-down'"
++            >
++              <template #prefix><LucideFunnel class="h-4" /></template>
++            </Button>
++          </template>
++        </Dropdown>
++      </div>
++    </template>
++    <template #right-header>
++      <Button variant="solid" :label="__('Create')" iconLeft="plus" @click="showLeadModal = true" />
++    </template>
++  </LayoutHeader>
++
++  <div class="omni-pipe">
++    <div class="op-frame">
++      <div class="flex flex-wrap items-center justify-between gap-2 pb-3">
++        <div class="flex flex-wrap items-center gap-1">
++          <button
++            v-for="t in TABS"
++            :key="t.key"
++            type="button"
++            class="op-tab"
++            :class="{ 'op-tab-on': sub === t.key }"
++            @click="setSub(t.key)"
++          >
++            <component :is="t.icon" class="h-3.5 w-3.5" />
++            {{ t.label }}
++          </button>
++        </div>
++        <PipelineChannelFilter />
++      </div>
++      <PipelineBoard
++        v-if="sub === 'pipeline'"
++        ref="board"
++        @create="showLeadModal = true"
++        @chat="chatWith"
++      />
++      <PipelineInbox v-else :open-lead="String(route.query.lead || '')" />
++    </div>
++  </div>
++
++  <LeadModal v-if="showLeadModal" v-model="showLeadModal" :defaults="{}" />
++</template>
++
++<script setup>
++import LucideFunnel from '~icons/lucide/funnel'
++import LucideMessagesSquare from '~icons/lucide/messages-square'
++import LucideList from '~icons/lucide/list'
++import LucideKanban from '~icons/lucide/kanban'
++import LucideGroup from '~icons/lucide/group'
++import LayoutHeader from '@/components/LayoutHeader.vue'
++import LeadModal from '@/components/Modals/LeadModal.vue'
++import PipelineBoard from '@/components/Pipeline/PipelineBoard.vue'
++import PipelineInbox from '@/components/Pipeline/PipelineInbox.vue'
++import PipelineChannelFilter from '@/components/Pipeline/PipelineChannelFilter.vue'
++import { useBroadcast } from '@/composables/useBroadcast'
++import { Button, Dropdown } from 'frappe-ui'
++import { computed, markRaw, ref, watch } from 'vue'
++import { useRoute, useRouter } from 'vue-router'
++
++// Tab "AI phản hồi bình luận" của mẫu: omni_crm chưa có trang cấu hình AI trả lời bình luận nên chưa hiện.
++const TABS = [
++  { key: 'pipeline', label: 'Phễu khách hàng', icon: markRaw(LucideFunnel) },
++  { key: 'inbox', label: 'Hộp thư hội thoại', icon: markRaw(LucideMessagesSquare) },
++]
++
++const route = useRoute()
++const router = useRouter()
++const { on } = useBroadcast()
++
++const sub = computed(() => (route.query.sub === 'inbox' ? 'inbox' : 'pipeline'))
++function setSub(key) {
++  if (key === sub.value) return
++  const query = { ...route.query, sub: key }
++  delete query.lead
++  router.replace({ query })
++}
++
++const goView = (viewType) => router.push({ name: 'Leads', params: { viewType } })
++const viewOptions = [
++  { label: 'Phễu', icon: markRaw(LucideFunnel), onClick: () => goView('pipeline') },
++  { label: __('List'), icon: markRaw(LucideList), onClick: () => goView('list') },
++  { label: __('Kanban'), icon: markRaw(LucideKanban), onClick: () => goView('kanban') },
++  { label: __('Group By'), icon: markRaw(LucideGroup), onClick: () => goView('group_by') },
++]
++
++const board = ref(null)
++const showLeadModal = ref(false)
++on('trigger_lead_create', (data) => {
++  showLeadModal.value = Boolean(data)
++})
++// đóng hộp tạo Lead mà vẫn ở trang này (người dùng hủy): tải lại để thấy Lead vừa tạo nếu có
++watch(showLeadModal, (open) => !open && board.value?.reload())
++
++// Lead cần mở sẵn nằm trên địa chỉ (?sub=inbox&lead=...): tải lại trang vẫn mở đúng hội thoại
++function chatWith(card) {
++  router.replace({ query: { ...route.query, sub: 'inbox', lead: card.name } })
++}
++</script>
++
++<style>
++/* View "Phễu" (omni_crm, ADR 0037). Màu sáng theo mẫu; nền tối dùng biến màu của Frappe CRM. */
++.omni-pipe {
++  --op-bg: #f6f8fd;
++  --op-frame: #ffffff;
++  --op-card: #ffffff;
++  --op-line: #e2e8f0;
++  --op-rule: #f1f5f9;
++  --op-ink: #152033;
++  --op-ink-2: #243247;
++  --op-muted: #94a3b8;
++  --op-soft: #475569;
++  --op-chip: #f1f5f9;
++  --op-accent: #00adfc;
++  --op-accent-soft: #effaff;
++  --op-accent-ink: #008fcf;
++  --op-cold-bg: rgba(248, 250, 252, 0.7);
++  --op-warm-bg: rgba(255, 247, 237, 0.4);
++  --op-hot-bg: rgba(255, 241, 242, 0.4);
++  --op-warm: oklch(0.646 0.222 41.1);
++  --op-warm-ink: oklch(0.553 0.195 38.4);
++  --op-hot: oklch(0.586 0.253 17.6);
++  --op-hot-ink: #ba1a1a;
++  --op-trash-bg: #fff1f2;
++  display: flex;
++  min-height: 0;
++  flex: 1 1 0%;
++  flex-direction: column;
++  overflow: hidden;
++  background: var(--op-bg);
++  padding: 12px;
++  font-family: Inter, 'Be Vietnam Pro', system-ui, sans-serif;
++}
++[data-theme='dark'] .omni-pipe {
++  --op-bg: var(--surface-gray-1, #171717);
++  --op-frame: var(--surface-white, #0f0f0f);
++  --op-card: var(--surface-gray-2, #232323);
++  --op-line: var(--outline-gray-2, #343434);
++  --op-rule: var(--outline-gray-1, #2b2b2b);
++  --op-ink: var(--ink-gray-9, #f8f8f8);
++  --op-ink-2: var(--ink-gray-8, #e2e2e2);
++  --op-muted: var(--ink-gray-5, #999999);
++  --op-soft: var(--ink-gray-6, #c7c7c7);
++  --op-chip: var(--surface-gray-3, #2b2b2b);
++  --op-accent-soft: rgba(0, 173, 252, 0.15);
++  --op-accent-ink: #5ccbff;
++  --op-cold-bg: rgba(148, 163, 184, 0.06);
++  --op-warm-bg: rgba(245, 73, 0, 0.07);
++  --op-hot-bg: rgba(236, 0, 63, 0.07);
++  --op-warm-ink: #ff8a50;
++  --op-hot-ink: #ff6b81;
++  --op-trash-bg: rgba(236, 0, 63, 0.15);
++}
++.omni-pipe .op-frame {
++  display: flex;
++  min-height: 0;
++  flex: 1 1 0%;
++  flex-direction: column;
++  border-radius: 16px;
++  background: var(--op-frame);
++  padding: 12px;
++}
++.omni-pipe .op-tab {
++  display: inline-flex;
++  align-items: center;
++  gap: 6px;
++  border-radius: 12px;
++  padding: 7px 12px;
++  font-size: 12px;
++  font-weight: 600;
++  color: var(--op-soft);
++}
++.omni-pipe .op-tab:hover { background: var(--op-chip); }
++.omni-pipe .op-tab-on,
++.omni-pipe .op-tab-on:hover { background: var(--op-accent); color: #fff; }
++.op-channel-btn {
++  display: inline-flex;
++  align-items: center;
++  gap: 6px;
++  border: 1px solid var(--op-line, #e2e8f0);
++  border-radius: 8px;
++  background: var(--op-frame, #fff);
++  padding: 6px 10px;
++  font-size: 10px;
++  font-weight: 800;
++  color: var(--op-ink, #152033);
++}
++.op-channel-pop {
++  margin-top: 6px;
++  width: 260px;
++  border: 1px solid var(--outline-gray-2, #e2e8f0);
++  border-radius: 12px;
++  background: var(--surface-modal, #fff);
++  padding: 12px;
++  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12);
++}
++.op-select {
++  width: 100%;
++  border: 1px solid var(--outline-gray-2, #e2e8f0);
++  border-radius: 8px;
++  background: var(--surface-white, #fff);
++  padding: 5px 28px 5px 8px;
++  font-size: 12px;
++  color: var(--ink-gray-8, #243247);
++}
++.omni-pipe .op-search {
++  display: flex;
++  align-items: center;
++  gap: 8px;
++  border: 1px solid var(--op-line);
++  border-radius: 12px;
++  background: var(--op-frame);
++  padding: 0 10px;
++  color: var(--op-muted);
++}
++.omni-pipe .op-search input {
++  width: 100%;
++  border: 0;
++  background: transparent;
++  padding: 7px 0;
++  font-size: 12px;
++  color: var(--op-ink);
++  box-shadow: none;
++  outline: none;
++}
++.omni-pipe .op-search input::placeholder { color: var(--op-muted); }
++.omni-pipe .op-action {
++  display: inline-flex;
++  align-items: center;
++  gap: 6px;
++  border-radius: 12px;
++  padding: 8px 12px;
++  font-size: 12px;
++  font-weight: 700;
++  white-space: nowrap;
++}
++.omni-pipe .op-action-solid { background: var(--op-accent); color: #fff; }
++.omni-pipe .op-action-soft { background: var(--op-accent-soft); color: var(--op-accent-ink); }
++.omni-pipe .op-columns {
++  display: grid;
++  min-height: 0;
++  flex: 1 1 0%;
++  grid-template-columns: repeat(3, minmax(0, 1fr));
++  gap: 12px;
++}
++.omni-pipe .op-col {
++  display: flex;
++  min-height: 0;
++  flex-direction: column;
++  border: 2px solid var(--op-rule);
++  border-radius: 16px;
++  padding: 12px 10px 4px;
++}
++.omni-pipe .op-col-cold { background: var(--op-cold-bg); }
++.omni-pipe .op-col-warm { background: var(--op-warm-bg); }
++.omni-pipe .op-col-hot { background: var(--op-hot-bg); }
++.omni-pipe .op-col-over { border-color: var(--op-accent); }
++.omni-pipe .op-col-title { font-size: 14px; font-weight: 500; color: var(--op-ink-2); }
++.omni-pipe .op-col-hint { font-size: 12px; color: #64748b; }
++.omni-pipe .op-col-warm .op-col-title { color: var(--op-warm-ink); }
++.omni-pipe .op-col-warm .op-col-hint { color: var(--op-warm); }
++.omni-pipe .op-col-hot .op-col-title { color: var(--op-hot-ink); }
++.omni-pipe .op-col-hot .op-col-hint { color: var(--op-hot-ink); }
++.omni-pipe .op-dot { height: 6px; width: 6px; border-radius: 9999px; background: #22c55e; }
++.omni-pipe .op-count {
++  display: inline-flex;
++  height: 22px;
++  min-width: 22px;
++  align-items: center;
++  justify-content: center;
++  border-radius: 9999px;
++  background: var(--op-chip);
++  padding: 0 6px;
++  font-size: 11px;
++  font-weight: 700;
++  color: var(--op-soft);
++}
++.omni-pipe .op-col-warm .op-count { background: rgba(245, 73, 0, 0.12); color: var(--op-warm-ink); }
++.omni-pipe .op-col-hot .op-count { background: rgba(236, 0, 63, 0.12); color: var(--op-hot-ink); }
++.omni-pipe .op-col-body {
++  display: flex;
++  min-height: 0;
++  flex: 1 1 0%;
++  flex-direction: column;
++  gap: 12px;
++  overflow-y: auto;
++  padding: 0 2px 8px;
++}
++.omni-pipe .op-card {
++  cursor: pointer;
++  border: 1px solid var(--op-line);
++  border-radius: 16px;
++  background: var(--op-card);
++  padding: 12px;
++}
++.omni-pipe .op-card:hover { box-shadow: 0 4px 14px rgba(15, 23, 42, 0.07); }
++.omni-pipe .op-avatar {
++  display: flex;
++  height: 32px;
++  width: 32px;
++  flex: none;
++  align-items: center;
++  justify-content: center;
++  border-radius: 9999px;
++  background: var(--op-accent-soft);
++  font-size: 11px;
++  font-weight: 800;
++  color: var(--op-accent-ink);
++}
++.omni-pipe .op-name { font-size: 12px; font-weight: 800; color: var(--op-ink); }
++.omni-pipe .op-source { font-size: 10px; color: var(--op-muted); }
++.omni-pipe .op-muted { color: var(--op-muted); }
++.omni-pipe .op-rule { margin: 10px 0; height: 1px; background: var(--op-rule); }
++.omni-pipe .op-label { margin-bottom: 3px; font-size: 8.5px; font-weight: 700; color: var(--op-muted); }
++.omni-pipe .op-chip {
++  display: inline-block;
++  border: 1px solid var(--op-line);
++  border-radius: 6px;
++  background: var(--op-chip);
++  padding: 2px 6px;
++  font-size: 8px;
++  font-weight: 700;
++  color: var(--op-soft);
++}
++.omni-pipe .op-value { font-size: 12px; font-weight: 600; color: var(--op-accent); }
++.omni-pipe .op-trash {
++  display: inline-flex;
++  height: 22px;
++  width: 22px;
++  flex: none;
++  align-items: center;
++  justify-content: center;
++  border-radius: 6px;
++  background: var(--op-trash-bg);
++  color: #dc2626;
++}
++.omni-pipe .op-btn {
++  display: inline-flex;
++  height: 28px;
++  flex: 1 1 0%;
++  align-items: center;
++  justify-content: center;
++  gap: 4px;
++  border-radius: 12px;
++  font-size: 9.5px;
++  font-weight: 700;
++  white-space: nowrap;
++  color: #fff;
++}
++.omni-pipe .op-btn-chat { border: 1px solid var(--op-line); background: var(--op-chip); color: var(--op-ink-2); }
++.omni-pipe .op-btn-warm { background: var(--op-warm); }
++.omni-pipe .op-btn-hot { background: var(--op-hot); }
++.omni-pipe .op-btn-back { background: #475569; }
++.omni-pipe .op-inbox {
++  display: flex;
++  min-height: 0;
++  flex: 1 1 0%;
++  overflow: hidden;
++  border: 1px solid var(--op-line);
++  border-radius: 16px;
++}
++.omni-pipe .op-inbox-list {
++  display: flex;
++  min-height: 0;
++  width: 260px;
++  flex: none;
++  flex-direction: column;
++  gap: 8px;
++  border-right: 1px solid var(--op-line);
++  background: var(--op-cold-bg);
++  padding: 10px;
++}
++.omni-pipe .op-inbox-main { display: flex; min-width: 0; flex: 1 1 0%; flex-direction: column; background: var(--op-frame); }
++.omni-pipe .op-inbox-head {
++  display: flex;
++  align-items: center;
++  gap: 10px;
++  border-bottom: 1px solid var(--op-line);
++  padding: 10px 14px;
++}
++.omni-pipe .op-pills {
++  display: flex;
++  flex: none;
++  gap: 4px;
++  overflow-x: auto;
++  border-radius: 10px;
++  background: var(--op-chip);
++  padding: 3px;
++}
++.omni-pipe .op-pill {
++  display: inline-flex;
++  flex: none;
++  align-items: center;
++  gap: 4px;
++  border-radius: 8px;
++  padding: 4px 8px;
++  font-size: 10px;
++  font-weight: 700;
++  color: var(--op-soft);
++}
++.omni-pipe .op-pill-on { background: var(--op-card); color: var(--op-ink); box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12); }
++.omni-pipe .op-pill-n {
++  display: inline-flex;
++  height: 15px;
++  min-width: 15px;
++  align-items: center;
++  justify-content: center;
++  border-radius: 9999px;
++  background: var(--op-line);
++  padding: 0 4px;
++  font-size: 9px;
++  color: var(--op-soft);
++}
++.omni-pipe .op-pill-n-on { background: var(--op-accent); color: #fff; }
++.omni-pipe .op-conv {
++  display: flex;
++  width: 100%;
++  align-items: center;
++  gap: 8px;
++  border-radius: 12px;
++  padding: 8px;
++}
++.omni-pipe .op-conv:hover { background: var(--op-chip); }
++.omni-pipe .op-conv-on,
++.omni-pipe .op-conv-on:hover { background: var(--op-accent-soft); }
++.omni-pipe .op-conv-ch {
++  position: absolute;
++  bottom: -2px;
++  right: -2px;
++  display: flex;
++  height: 14px;
++  width: 14px;
++  align-items: center;
++  justify-content: center;
++  border: 1px solid var(--op-frame);
++  border-radius: 9999px;
++  background: #64748b;
++  color: #fff;
++}
++.omni-pipe .op-ch-facebook { background: #1877f2; }
++.omni-pipe .op-ch-zalo { background: #0068ff; }
++.omni-pipe .op-ch-email { background: #ea580c; }
++.omni-pipe .op-ch-website { background: #0d9488; }
++.omni-pipe .op-unread { height: 7px; width: 7px; flex: none; border-radius: 9999px; background: var(--op-accent); }
++.omni-pipe .op-empty-icon {
++  display: flex;
++  height: 56px;
++  width: 56px;
++  align-items: center;
++  justify-content: center;
++  border-radius: 16px;
++  background: var(--op-accent-soft);
++  color: var(--op-accent);
++}
++.omni-pipe .op-temp {
++  flex: none;
++  border: 0;
++  border-radius: 9999px;
++  padding: 3px 24px 3px 10px;
++  font-size: 10px;
++  font-weight: 800;
++}
++.omni-pipe .op-temp-cold { background-color: var(--op-chip); color: var(--op-soft); }
++.omni-pipe .op-temp-warm { background-color: rgba(245, 73, 0, 0.12); color: var(--op-warm-ink); }
++.omni-pipe .op-temp-hot { background-color: rgba(236, 0, 63, 0.12); color: var(--op-hot-ink); }
++.omni-pipe .op-bubble { max-width: 75%; border-radius: 14px; padding: 7px 11px; font-size: 12px; }
++.omni-pipe .op-bubble-in { background: var(--op-chip); color: var(--op-ink); }
++.omni-pipe .op-bubble-out { background: var(--op-accent); color: #fff; }
++@media (max-width: 1023px) {
++  .omni-pipe .op-columns { grid-template-columns: repeat(3, minmax(320px, 1fr)); overflow-x: auto; }
++  .omni-pipe .op-inbox-list { width: 190px; }
++}
++</style>
+diff --git a/frontend/src/router.js b/frontend/src/router.js
+index e87f56c..03f8597 100644
+--- a/frontend/src/router.js
++++ b/frontend/src/router.js
+@@ -229,7 +229,7 @@ router.beforeEach(async (to, from, next) => {
+     await views.promise
+ 
+     const viewType = to.params?.viewType ?? ''
+-    const standardViewTypes = ['list', 'kanban', 'group_by']
++    const standardViewTypes = ['list', 'kanban', 'group_by', 'pipeline']
+ 
+     if (!viewType) {
+       const doctypeMap = {
+@@ -243,7 +243,8 @@ router.beforeEach(async (to, from, next) => {
+       }
+ 
+       const doctype = doctypeMap[to.name]
+-      let defaultViewType = 'list'
++      // trang Leads mở view "Phễu" (omni_crm, ADR 0037) trừ khi người dùng đã chọn view mặc định khác
++      let defaultViewType = to.name === 'Leads' ? 'pipeline' : 'list'
+ 
+       let globalDefault = getDefaultView()
+       if (globalDefault && globalDefault.route_name === to.name) {
+diff --git a/frontend/src/utils/pipeline.js b/frontend/src/utils/pipeline.js
+new file mode 100644
+index 0000000..4fd6a06
+--- /dev/null
++++ b/frontend/src/utils/pipeline.js
+@@ -0,0 +1,158 @@
++// View "Phễu" của trang Leads (omni_crm, ADR 0037): hằng số và hàm thuần, có test ở tests/unit/pipeline.test.js
++
++export const COLD = 'Lạnh'
++export const WARM = 'Ấm'
++export const HOT = 'Nóng'
++
++export const COLUMNS = [
++  {
++    key: COLD,
++    tone: 'cold',
++    title: 'Khách lạnh',
++    hint: 'Chưa xác định rõ nhu cầu',
++    moves: [{ to: WARM, label: 'Chuyển Ấm →', tone: 'warm' }],
++  },
++  {
++    key: WARM,
++    tone: 'warm',
++    title: 'Khách ấm (tiềm năng)',
++    hint: 'Đã tương tác hoặc nhận báo giá',
++    moves: [
++      { to: COLD, label: '← Lạnh', tone: 'back' },
++      { to: HOT, label: 'Nóng →', tone: 'hot' },
++    ],
++  },
++  {
++    key: HOT,
++    tone: 'hot',
++    title: 'Khách nóng (sắp chốt)',
++    hint: 'Chuẩn bị ký kết & chốt hợp đồng',
++    moves: [{ to: WARM, label: '← Chuyển Ấm', tone: 'back' }],
++  },
++]
++
++const STATUS_LABELS = {
++  New: 'Mới tiếp cận',
++  Contacted: 'Đã liên hệ',
++  Nurture: 'Đang chăm sóc',
++  Qualified: 'Đủ điều kiện',
++}
++
++export function statusLabel(status) {
++  return STATUS_LABELS[status] || status || 'Mới tiếp cận'
++}
++
++// nhóm kênh: pill của hộp thư và nhóm trong bộ lọc "Tất cả kênh"
++export const GROUPS = [
++  { key: 'facebook', label: 'Facebook', filterLabel: 'Facebook Page' },
++  { key: 'zalo', label: 'Zalo', filterLabel: 'Zalo OA' },
++  { key: 'email', label: 'Email', filterLabel: 'Email' },
++  { key: 'website', label: 'Website', filterLabel: 'Website/Form' },
++  { key: 'telephony', label: 'Tổng đài', filterLabel: 'Tổng đài' },
++]
++
++const SOURCE_NAMES = {
++  'Meta Messenger': 'Facebook',
++  'Meta Lead Ads': 'Facebook',
++  'Zalo OA': 'Zalo',
++  Email: 'Email',
++  'Web Form': 'Website',
++  'Google Lead Form': 'Google',
++  Telephony: 'Tổng đài',
++}
++
++export function sourceLine(firstChannel) {
++  if (!firstChannel) return 'Liên hệ cá nhân mới'
++  return 'Khách hàng từ ' + (SOURCE_NAMES[firstChannel] || firstChannel)
++}
++
++export function channelLabel(channelType) {
++  return SOURCE_NAMES[channelType] || channelType || ''
++}
++
++// "Lee Trang" -> "LT"; một từ -> chữ đầu; không có tên -> "KH"
++export function initials(name) {
++  const words = String(name || '')
++    .trim()
++    .split(/\s+/)
++    .filter(Boolean)
++  if (!words.length) return 'KH'
++  const first = Array.from(words[0])[0]
++  if (words.length === 1) return first.toUpperCase()
++  return (first + Array.from(words[words.length - 1])[0]).toUpperCase()
++}
++
++export function formatVnd(value) {
++  const n = Number(value) || 0
++  if (n <= 0) return 'Chưa xác định'
++  return n.toLocaleString('vi-VN') + ' ₫'
++}
++
++const pad = (n) => String(n).padStart(2, '0')
++
++function parse(value) {
++  if (!value) return null
++  const d = value instanceof Date ? value : new Date(String(value).replace(' ', 'T'))
++  return isNaN(d.getTime()) ? null : d
++}
++
++// "dd/MM HH:mm – tiêu đề"; việc không có hạn chỉ hiện tiêu đề; không có việc -> "Chưa rõ"
++export function taskLine(task) {
++  if (!task) return 'Chưa rõ'
++  const d = parse(task.due)
++  const title = task.title || 'Việc chăm sóc'
++  if (!d) return title
++  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())} – ${title}`
++}
++
++export function relativeTime(value, now = new Date()) {
++  const d = parse(value)
++  if (!d) return ''
++  const mins = Math.floor((now - d) / 60000)
++  if (mins < 1) return 'vừa xong'
++  if (mins < 60) return `${mins} phút`
++  const hours = Math.floor(mins / 60)
++  if (hours < 24) return `${hours} giờ`
++  const days = Math.floor(hours / 24)
++  if (days < 7) return `${days} ngày`
++  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}`
++}
++
++// chuyển thẻ giữa các cột ngay trên máy khách; trả hàm hoàn tác (dùng khi máy chủ báo lỗi)
++export function moveCard(columns, name, to) {
++  const from = columns.find((c) => c.rows.some((r) => r.name === name))
++  const target = columns.find((c) => c.temperature === to)
++  if (!from || !target || from === target) return () => {}
++  const index = from.rows.findIndex((r) => r.name === name)
++  const [card] = from.rows.splice(index, 1)
++  const previous = card.temperature
++  card.temperature = to
++  target.rows.unshift(card)
++  from.total -= 1
++  target.total += 1
++  return () => {
++    const i = target.rows.indexOf(card)
++    if (i >= 0) target.rows.splice(i, 1)
++    card.temperature = previous
++    from.rows.splice(Math.min(index, from.rows.length), 0, card)
++    from.total += 1
++    target.total -= 1
++  }
++}
++
++export function removeCard(columns, name) {
++  const col = columns.find((c) => c.rows.some((r) => r.name === name))
++  if (!col) return () => {}
++  const index = col.rows.findIndex((r) => r.name === name)
++  const [card] = col.rows.splice(index, 1)
++  col.total -= 1
++  return () => {
++    col.rows.splice(Math.min(index, col.rows.length), 0, card)
++    col.total += 1
++  }
++}
++
++export function errorText(e) {
++  const m = e?.messages?.[0] || e?.message || e?.exc_type || ''
++  return String(m).replace(/<[^>]*>/g, '') || 'Có lỗi xảy ra, vui lòng thử lại'
++}
+diff --git a/frontend/tests/unit/pipeline.test.js b/frontend/tests/unit/pipeline.test.js
+new file mode 100644
+index 0000000..ab7900e
+--- /dev/null
++++ b/frontend/tests/unit/pipeline.test.js
+@@ -0,0 +1,76 @@
++import { describe, expect, it } from 'vitest'
++import {
++  COLD,
++  HOT,
++  WARM,
++  formatVnd,
++  initials,
++  moveCard,
++  relativeTime,
++  removeCard,
++  sourceLine,
++  statusLabel,
++  taskLine,
++} from '@/utils/pipeline'
++
++const board = () => [
++  { temperature: COLD, total: 2, rows: [{ name: 'A', temperature: COLD }, { name: 'B', temperature: COLD }] },
++  { temperature: WARM, total: 0, rows: [] },
++  { temperature: HOT, total: 0, rows: [] },
++]
++
++describe('pipeline utils', () => {
++  it('initials', () => {
++    expect(initials('Lee Trang')).toBe('LT')
++    expect(initials('  nguyễn văn an ')).toBe('NA')
++    expect(initials('Đức')).toBe('Đ')
++    expect(initials('')).toBe('KH')
++    expect(initials(null)).toBe('KH')
++  })
++
++  it('labels', () => {
++    expect(statusLabel('Nurture')).toBe('Đang chăm sóc')
++    expect(statusLabel('Tùy biến')).toBe('Tùy biến')
++    expect(sourceLine('Meta Messenger')).toBe('Khách hàng từ Facebook')
++    expect(sourceLine('Web Form')).toBe('Khách hàng từ Website')
++    expect(sourceLine('')).toBe('Liên hệ cá nhân mới')
++    expect(formatVnd(0)).toBe('Chưa xác định')
++    expect(formatVnd(1500000)).toMatch(/^1[.,\s]500[.,\s]000 ₫$/)
++  })
++
++  it('taskLine', () => {
++    expect(taskLine(null)).toBe('Chưa rõ')
++    expect(taskLine({ title: 'Gọi lại', due: '2026-12-09 14:05:00' })).toBe('09/12 14:05 – Gọi lại')
++    expect(taskLine({ title: 'Gọi lại', due: null })).toBe('Gọi lại')
++  })
++
++  it('relativeTime', () => {
++    const now = new Date('2026-12-09T12:00:00')
++    expect(relativeTime('2026-12-09 11:59:40', now)).toBe('vừa xong')
++    expect(relativeTime('2026-12-09 11:30:00', now)).toBe('30 phút')
++    expect(relativeTime('2026-12-09 09:00:00', now)).toBe('3 giờ')
++    expect(relativeTime('2026-12-07 09:00:00', now)).toBe('2 ngày')
++    expect(relativeTime('2026-11-01 09:00:00', now)).toBe('01/11')
++  })
++
++  it('moveCard moves optimistically and undoes', () => {
++    const cols = board()
++    const undo = moveCard(cols, 'A', WARM)
++    expect(cols[0].rows.map((r) => r.name)).toEqual(['B'])
++    expect(cols[1].rows[0]).toMatchObject({ name: 'A', temperature: WARM })
++    expect([cols[0].total, cols[1].total]).toEqual([1, 1])
++    undo()
++    expect(cols[0].rows.map((r) => r.name)).toEqual(['A', 'B'])
++    expect(cols[0].rows[0].temperature).toBe(COLD)
++    expect([cols[0].total, cols[1].total]).toEqual([2, 0])
++  })
++
++  it('removeCard removes and undoes', () => {
++    const cols = board()
++    const undo = removeCard(cols, 'B')
++    expect(cols[0].rows.map((r) => r.name)).toEqual(['A'])
++    expect(cols[0].total).toBe(1)
++    undo()
++    expect(cols[0].rows.map((r) => r.name)).toEqual(['A', 'B'])
++  })
++})
