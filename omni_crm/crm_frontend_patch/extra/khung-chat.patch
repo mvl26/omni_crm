@@ -1,0 +1,167 @@
+diff --git a/frontend/src/components/Activities/MessengerTab.vue b/frontend/src/components/Activities/MessengerTab.vue
+index 66801df..f4314ad 100644
+--- a/frontend/src/components/Activities/MessengerTab.vue
++++ b/frontend/src/components/Activities/MessengerTab.vue
+@@ -28,7 +28,7 @@
+     </div>
+     <div
+       ref="scroller"
+-      class="min-h-0 flex-1 overflow-y-auto px-3 pb-3 sm:px-10"
++      class="omni-chat-area min-h-0 flex-1 overflow-y-auto px-3 pb-3 sm:px-10"
+     >
+       <div
+         v-if="conversation.loading && !conversation.data"
+@@ -57,7 +57,7 @@
+           {{ __('Chỉ hiện các tin gần nhất. Xem đầy đủ trong Hộp thư Omni.') }}
+         </div>
+         <div v-for="group in groups" :key="group.day">
+-          <div class="py-2 text-center text-xs text-ink-gray-5">
++          <div class="omni-chat-day py-2 text-center text-xs text-ink-gray-5">
+             {{ dayLabel(group.day) }}
+           </div>
+           <!-- Hàng tin: bong bóng (kèm chip cảm xúc) và nút ⋯ thao tác (ADR 0027), nút hiện khi rê chuột, luôn hiện trên màn cảm ứng -->
+@@ -76,8 +76,8 @@
+                 :class="[
+                   'max-w-full rounded-lg px-3 py-1.5 text-base text-ink-gray-9 shadow-sm',
+                   bubbleSide(msg) === 'right'
+-                    ? 'bg-surface-blue-1'
+-                    : 'bg-surface-gray-2',
++                    ? 'omni-bubble-out'
++                    : 'omni-bubble-in',
+                   msg.status === 'Failed' || msg.status === 'Blocked'
+                     ? 'border border-outline-red-3'
+                     : '',
+diff --git a/frontend/src/components/Activities/ZaloTab.vue b/frontend/src/components/Activities/ZaloTab.vue
+index b113d1d..7eaabd6 100644
+--- a/frontend/src/components/Activities/ZaloTab.vue
++++ b/frontend/src/components/Activities/ZaloTab.vue
+@@ -28,7 +28,7 @@
+     </div>
+     <div
+       ref="scroller"
+-      class="min-h-0 flex-1 overflow-y-auto px-3 pb-3 sm:px-10"
++      class="omni-chat-area min-h-0 flex-1 overflow-y-auto px-3 pb-3 sm:px-10"
+     >
+       <div
+         v-if="conversation.loading && !conversation.data"
+@@ -57,7 +57,7 @@
+           {{ __('Chỉ hiện các tin gần nhất. Xem đầy đủ trong Hộp thư Omni.') }}
+         </div>
+         <div v-for="group in groups" :key="group.day">
+-          <div class="py-2 text-center text-xs text-ink-gray-5">
++          <div class="omni-chat-day py-2 text-center text-xs text-ink-gray-5">
+             {{ dayLabel(group.day) }}
+           </div>
+           <div
+@@ -72,8 +72,8 @@
+               :class="[
+                 'max-w-[85%] rounded-lg px-3 py-1.5 text-base text-ink-gray-9 shadow-sm',
+                 bubbleSide(msg) === 'right'
+-                  ? 'bg-surface-blue-1'
+-                  : 'bg-surface-gray-2',
++                  ? 'omni-bubble-out'
++                  : 'omni-bubble-in',
+                 msg.status === 'Failed' || msg.status === 'Blocked'
+                   ? 'border border-outline-red-3'
+                   : '',
+diff --git a/frontend/src/components/Pipeline/PipelineInbox.vue b/frontend/src/components/Pipeline/PipelineInbox.vue
+index 4ae7418..fd1b65d 100644
+--- a/frontend/src/components/Pipeline/PipelineInbox.vue
++++ b/frontend/src/components/Pipeline/PipelineInbox.vue
+@@ -121,7 +121,7 @@
+             :docname="active.lead"
+           />
+           <div v-else class="flex h-full flex-col">
+-            <div class="pp-scroll flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto bg-surface-gray-1 px-6 py-5">
++            <div class="pp-scroll omni-chat-area flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto px-6 py-5">
+               <p v-if="thread.loading" class="py-6 text-center text-sm text-ink-gray-5">Đang tải...</p>
+               <p v-else-if="!items.length" class="py-6 text-center text-base text-ink-gray-5">
+                 Chưa có tin nhắn nào trên kênh này.
+@@ -135,7 +135,7 @@
+                 <span v-if="m.source === 'Bot'" class="mb-1 text-xs text-ink-gray-5">Bot</span>
+                 <div
+                   class="max-w-[75%] rounded-[10px] px-3 py-2 text-base text-ink-gray-8"
+-                  :class="m.direction === 'out' ? 'bg-surface-cyan-1' : 'border bg-surface-white'"
++                  :class="m.direction === 'out' ? 'omni-bubble-out' : 'omni-bubble-in'"
+                 >
+                   <div class="whitespace-pre-wrap break-words">{{ m.text || '[Tệp đính kèm]' }}</div>
+                   <div class="mt-1 text-right text-xs text-ink-gray-5">{{ relativeTime(m.at) }}</div>
+diff --git a/frontend/src/omni-chat.css b/frontend/src/omni-chat.css
+new file mode 100644
+index 0000000..7ae504d
+--- /dev/null
++++ b/frontend/src/omni-chat.css
+@@ -0,0 +1,61 @@
++/*
++ * Khung chat kiểu ứng dụng nhắn tin (Zalo, Messenger, Hộp thư hội thoại của Phễu) theo bộ nhận diện Miyano:
++ * nền vùng tin xanh ngọc nhạt có chấm mờ, tin của khách bong bóng trắng bên trái, tin của Miyano (nhân viên, bot)
++ * bong bóng cyan nhạt bên phải. Màu lấy từ bộ nhận diện: miyano-cyan #0EB3D7, navy #003366, bg-tint #E7F6FB.
++ * Nạp từ omni-theme.css. Lớp gắn trong ZaloTab.vue, MessengerTab.vue, Pipeline/PipelineInbox.vue:
++ *   .omni-chat-area (vùng cuộn tin), .omni-bubble-in / .omni-bubble-out (bong bóng), .omni-chat-day (nhãn ngày).
++ * Viền bong bóng vẽ bằng box-shadow để lớp viền đỏ của tin lỗi (border-outline-red-3) vẫn hiện.
++ * Gỡ: xóa dòng @import tệp này trong omni-theme.css (các lớp không còn kiểu, bong bóng về nền trong suốt).
++ */
++:root:not([data-theme='dark']) {
++  --omni-chat-bg: #e7f6fb;
++  --omni-chat-dot: rgba(14, 179, 215, 0.14);
++  --omni-chat-in-bg: #ffffff;
++  --omni-chat-in-line: #d5e0e8;
++  --omni-chat-out-bg: #c9eef8;
++  --omni-chat-out-line: #8fd6ea;
++  --omni-chat-text: #0f2338;
++  --omni-chat-day-bg: rgba(255, 255, 255, 0.85);
++  --omni-chat-day-text: #4b5d70;
++}
++:root[data-theme='dark'] {
++  --omni-chat-bg: #0b1b2b;
++  --omni-chat-dot: rgba(92, 200, 234, 0.1);
++  --omni-chat-in-bg: #11263a;
++  --omni-chat-in-line: #24405a;
++  --omni-chat-out-bg: #0e4a60;
++  --omni-chat-out-line: #1b6f8a;
++  --omni-chat-text: #e8f0f6;
++  --omni-chat-day-bg: rgba(17, 38, 58, 0.9);
++  --omni-chat-day-text: #a3b6c8;
++}
++
++.omni-chat-area {
++  background-color: var(--omni-chat-bg);
++  background-image: radial-gradient(var(--omni-chat-dot) 1px, transparent 1px);
++  background-size: 18px 18px;
++}
++.omni-chat-area .omni-bubble-in,
++.omni-chat-area .omni-bubble-out {
++  color: var(--omni-chat-text);
++  border-radius: 14px;
++}
++.omni-chat-area .omni-bubble-in {
++  background-color: var(--omni-chat-in-bg);
++  box-shadow: 0 0 0 1px var(--omni-chat-in-line), 0 1px 2px rgba(15, 35, 56, 0.06);
++  border-bottom-left-radius: 4px;
++}
++.omni-chat-area .omni-bubble-out {
++  background-color: var(--omni-chat-out-bg);
++  box-shadow: 0 0 0 1px var(--omni-chat-out-line), 0 1px 2px rgba(15, 35, 56, 0.06);
++  border-bottom-right-radius: 4px;
++}
++.omni-chat-area .omni-chat-day {
++  display: block;
++  width: fit-content;
++  margin: 0.5rem auto;
++  padding: 0.125rem 0.625rem;
++  border-radius: 9999px;
++  background-color: var(--omni-chat-day-bg);
++  color: var(--omni-chat-day-text);
++}
+diff --git a/frontend/src/omni-theme.css b/frontend/src/omni-theme.css
+index fc3eefe..7253acf 100644
+--- a/frontend/src/omni-theme.css
++++ b/frontend/src/omni-theme.css
+@@ -15,6 +15,7 @@
+  */
+ 
+ @import './omni-ui.css';
++@import './omni-chat.css';
+ 
+ /* 1. Chữ ------------------------------------------------------------------------------------------------ */
+ /* Noto Sans, bản biến thiên trục wght 100–900. Nguồn: @fontsource-variable/noto-sans 5.3.0, giấy phép OFL-1.1

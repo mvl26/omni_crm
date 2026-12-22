@@ -1,0 +1,176 @@
+diff --git a/frontend/src/components/Pipeline/PipelineBoard.vue b/frontend/src/components/Pipeline/PipelineBoard.vue
+index 4ecf265..da8496b 100644
+--- a/frontend/src/components/Pipeline/PipelineBoard.vue
++++ b/frontend/src/components/Pipeline/PipelineBoard.vue
+@@ -27,6 +27,7 @@
+         <span class="max-xl:hidden">Thêm cơ hội mới</span>
+       </Button>
+     </div>
++    <PipelineLeadFilters class="px-3 pt-2.5 sm:px-5" />
+ 
+     <section
+       v-if="!failed"
+@@ -211,7 +212,8 @@ import LucideCircleAlert from '~icons/lucide/circle-alert'
+ import IndicatorIcon from '@/components/Icons/IndicatorIcon.vue'
+ import PipelineCard from '@/components/Pipeline/PipelineCard.vue'
+ import PipelineBulkOffer from '@/components/Pipeline/PipelineBulkOffer.vue'
+-import { api, selectedChannel } from '@/composables/pipeline'
++import PipelineLeadFilters from '@/components/Pipeline/PipelineLeadFilters.vue'
++import { api, leadFilterParams, selectedChannel } from '@/composables/pipeline'
+ import {
+   COLUMNS,
+   FILTERS,
+@@ -249,6 +251,7 @@ const filter = ref('') // bộ lọc nhanh của dải tổng quan: '' | 'overdu
+ const filters = () => ({
+   search: search.value.trim() || null,
+   channel: selectedChannel.value || null,
++  ...leadFilterParams.value,
+   ...(filter.value ? { task_filter: filter.value } : {}),
+ })
+ 
+@@ -405,6 +408,7 @@ const alerts = computed(() => [
+ watch(search, useDebounceFn(load, 300))
+ watch(selectedChannel, load)
+ watch(filter, load)
++watch(leadFilterParams, load)
+ onMounted(load)
+ defineExpose({ reload: load })
+ </script>
+diff --git a/frontend/src/components/Pipeline/PipelineLeadFilters.vue b/frontend/src/components/Pipeline/PipelineLeadFilters.vue
+new file mode 100644
+index 0000000..560a02c
+--- /dev/null
++++ b/frontend/src/components/Pipeline/PipelineLeadFilters.vue
+@@ -0,0 +1,79 @@
++<template>
++  <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Lọc khách trong phễu">
++    <LucideListFilter class="h-4 w-4 shrink-0 text-ink-gray-5" aria-hidden="true" />
++    <select
++      class="form-select h-8 py-0 w-auto max-w-[13rem] text-base"
++      aria-label="Lọc theo nguồn"
++      :class="leadFilters.source && 'pp-filter-on'"
++      :value="leadFilters.source"
++      @change="set('source', $event.target.value)"
++    >
++      <option value="">Mọi nguồn</option>
++      <option :value="SOURCE_NONE">Chưa ghi nguồn</option>
++      <option v-for="s in sources" :key="s" :value="s">{{ s }}</option>
++    </select>
++    <select
++      class="form-select h-8 py-0 w-auto max-w-[14rem] text-base"
++      aria-label="Lọc theo người được giao"
++      :class="leadFilters.assigned && 'pp-filter-on'"
++      :value="leadFilters.assigned"
++      @change="set('assigned', $event.target.value)"
++    >
++      <option value="">Mọi người được giao</option>
++      <option :value="ASSIGNED_ME">Giao cho tôi</option>
++      <option :value="ASSIGNED_NONE">Chưa giao cho ai</option>
++      <option v-for="u in users" :key="u.name" :value="u.name">{{ u.full_name }}</option>
++    </select>
++    <select
++      class="form-select h-8 py-0 w-auto text-base"
++      aria-label="Lọc theo ngày tạo"
++      :class="leadFilters.created && 'pp-filter-on'"
++      :value="leadFilters.created"
++      @change="set('created', $event.target.value)"
++    >
++      <option v-for="o in CREATED" :key="o.value" :value="o.value">{{ o.label }}</option>
++    </select>
++    <Button v-if="active" variant="ghost" size="sm" label="Xóa lọc" @click="setLeadFilters({})">
++      <template #prefix><LucideX class="h-3.5 w-3.5" /></template>
++    </Button>
++  </div>
++</template>
++
++<script setup>
++// Bộ lọc Nguồn / Người được giao / Ngày tạo của view Phễu (omni_crm, ADR 0042). Máy chủ lọc: pipeline.board/column.
++import LucideListFilter from '~icons/lucide/list-filter'
++import LucideX from '~icons/lucide/x'
++import { Button } from 'frappe-ui'
++import { computed, onMounted } from 'vue'
++import { filterOptions, leadFilters, setLeadFilters } from '@/composables/pipeline'
++
++const SOURCE_NONE = '__none__'
++const ASSIGNED_ME = '__me__'
++const ASSIGNED_NONE = '__none__'
++const CREATED = [
++  { value: '', label: 'Mọi ngày tạo' },
++  { value: 'today', label: 'Tạo hôm nay' },
++  { value: '7d', label: 'Tạo 7 ngày qua' },
++  { value: '30d', label: 'Tạo 30 ngày qua' },
++  { value: 'month', label: 'Tạo tháng này' },
++]
++
++const sources = computed(() => filterOptions.data?.sources || [])
++const users = computed(() => filterOptions.data?.users || [])
++const active = computed(() => Object.values(leadFilters.value).some(Boolean))
++
++function set(key, value) {
++  setLeadFilters({ ...leadFilters.value, [key]: value })
++}
++
++onMounted(() => {
++  if (!filterOptions.data && !filterOptions.loading) filterOptions.fetch()
++})
++</script>
++
++<style scoped>
++.pp-filter-on {
++  border-color: #0eb3d7;
++  box-shadow: 0 0 0 1px #0eb3d7;
++}
++</style>
+diff --git a/frontend/src/composables/pipeline.js b/frontend/src/composables/pipeline.js
+index 60d3600..9732082 100644
+--- a/frontend/src/composables/pipeline.js
++++ b/frontend/src/composables/pipeline.js
+@@ -54,3 +54,48 @@ export const channels = computed(() => channelList.data?.channels || [])
+ export const currentChannel = computed(
+   () => channels.value.find((c) => c.name === selectedChannel.value) || null,
+ )
++
++// Bộ lọc Nguồn / Người được giao / Ngày tạo của phễu (máy chủ lọc cả phễu), nhớ theo người dùng
++const EMPTY_FILTERS = { source: '', assigned: '', created: '' }
++
++function filtersKey() {
++  try {
++    return 'omni_pipeline_filters:' + (sessionStore().user || '')
++  } catch {
++    return 'omni_pipeline_filters:'
++  }
++}
++
++function readFilters() {
++  try {
++    const saved = JSON.parse(localStorage.getItem(filtersKey()) || '{}')
++    return Object.fromEntries(Object.keys(EMPTY_FILTERS).map((k) => [k, typeof saved[k] === 'string' ? saved[k] : '']))
++  } catch {
++    return { ...EMPTY_FILTERS }
++  }
++}
++
++export const leadFilters = ref(readFilters())
++
++export function setLeadFilters(value) {
++  leadFilters.value = { ...EMPTY_FILTERS, ...value }
++  try {
++    if (Object.values(leadFilters.value).some(Boolean)) {
++      localStorage.setItem(filtersKey(), JSON.stringify(leadFilters.value))
++    } else {
++      localStorage.removeItem(filtersKey())
++    }
++  } catch {
++    // trình duyệt chặn localStorage: bộ lọc vẫn chạy trong phiên này
++  }
++}
++
++// tham số gửi máy chủ: bỏ ô trống
++export const leadFilterParams = computed(() =>
++  Object.fromEntries(Object.entries(leadFilters.value).filter(([, v]) => v)),
++)
++
++export const filterOptions = createResource({
++  url: API + 'filter_options',
++  cache: 'Omni Pipeline Filter Options',
++})

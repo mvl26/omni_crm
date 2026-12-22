@@ -165,6 +165,19 @@ EXPECTED_WHITELISTED = {
 	},  # V3-06: tạo/cập nhật Liên hệ từ 1 Lead, không gửi tin
 	# V3-05: trợ lý nội bộ, chỉ thao tác CRM theo quyền người dùng, không gửi tin cho khách
 	"assistant/api.py": {"tab_state", "start_session", "chat", "approve", "reject", "close_session"},
+	"api/pipeline.py": {  # ADR 0042 (view Phễu): đọc Lead qua frappe.get_list (quyền đọc); thao tác ghi nhận MỘT Lead, POST
+		"channels",
+		"board",
+		"column",
+		"filter_options",  # danh sách nguồn và người dùng cho bộ lọc, không có dữ liệu khách
+		"move",
+		"discard",
+		"restore",
+		"conversations",
+		"mark_read",
+		"open_conversation",
+		"thread",
+	},
 }
 BULK_NAME = re.compile(r"bulk|broadcast|mass|blast|newsletter|campaign_send|send_all|send_many", re.I)
 # Tệp được phép TẠO Omni Outbound Message (mỗi tin gắn với đúng một Lead/khách).
