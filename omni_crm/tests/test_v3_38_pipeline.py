@@ -1,4 +1,4 @@
-"""View "Phễu" của trang Leads (ADR 0042): cột Lạnh/Ấm/Nóng, loại khỏi phễu, lọc kênh, hộp thư, gửi hàng loạt."""
+"""View "Phễu" của trang Leads (ADR 0042): cột Lạnh/Ấm/Nóng, loại khỏi phễu, lọc kênh, bộ lọc, hộp thư."""
 
 from __future__ import annotations
 
@@ -329,42 +329,3 @@ class TestConversations(InboxTestCase):
 		data = pipeline.thread(self.lead1, "Email")
 		self.assertEqual([i["text"] for i in data["items"]], ["thư báo giá"])
 		self.assertFalse(data["can_reply"])
-
-
-class TestBulkOffer(InboxTestCase):
-	def _patches(self):
-		return (
-			mock.patch.object(pipeline, "_template_type", return_value=""),
-			mock.patch.object(pipeline, "_filled", return_value="Ưu đãi tháng 12"),
-		)
-
-	def test_preview_counts_by_channel_and_skips_no_chat(self):
-		lead3 = self.make_lead("TD338 Khong Kenh", SALE1)
-		self.as_user(SALE1)
-		p1, p2 = self._patches()
-		with p1, p2:
-			data = pipeline.bulk_offer_preview(["Lạnh"], "mau-1")
-		self.assertEqual(data["by_channel"], {"Zalo OA": 1})
-		self.assertGreaterEqual(data["no_channel"], 1)
-		self.assertNotIn("targets", data)
-		self.assertTrue(frappe.db.exists(LEAD, lead3))
-
-	def test_send_uses_inbox_send_and_never_confirms_paid(self):
-		self.as_user(SALE1)
-		p1, p2 = self._patches()
-		with (
-			p1,
-			p2,
-			mock.patch.object(
-				pipeline.inbox, "send_zalo", return_value={"status": "confirm_required"}
-			) as send,
-		):
-			res = pipeline.bulk_offer_send(["Lạnh"], "mau-1")
-		send.assert_called_once_with(self.lead1, "Ưu đãi tháng 12")
-		self.assertEqual((res["queued"], res["needs_paid"]), (0, 1))
-
-	def test_needs_a_column(self):
-		self.as_user(SALE1)
-		p1, p2 = self._patches()
-		with p1, p2, self.assertRaises(frappe.ValidationError):
-			pipeline.bulk_offer_preview([], "mau-1")

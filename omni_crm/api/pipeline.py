@@ -1,7 +1,7 @@
 """API cho view "Phễu" của trang Leads trong Frappe CRM (ADR 0042): phễu Lạnh/Ấm/Nóng, hộp thư hội thoại, lọc theo kênh.
 
 Mọi truy vấn Lead đi qua `frappe.get_list` (quyền của người đang đăng nhập); ghi Lead đi qua `doc.save()`.
-Gửi tin dùng lại `omni_crm.api.inbox` (cùng các chặn: quyền ghi, từ chối liên hệ, khung giờ và quỹ tin Zalo).
+Không có API gửi hàng loạt (luật V2-02): nút "Gửi ưu đãi hàng loạt" đã gỡ, xem docs/12 V3-38-6.
 """
 
 from __future__ import annotations
@@ -22,7 +22,6 @@ CHANNEL = "Omni Channel"
 INBOUND = "Omni Inbound Message"
 OUTBOUND = "Omni Outbound Message"
 IDENTITY = "Omni Identity"
-TEMPLATE = "Omni Chat Template"
 
 COLD, WARM, HOT = "Lạnh", "Ấm", "Nóng"
 TEMPERATURES = (COLD, WARM, HOT)
@@ -67,7 +66,6 @@ SNIPPET_LEN = 120
 THREAD_LIMIT = 200
 READ_KEY = "omni_inbox_read"
 READ_MAX = 1000
-BULK_MAX = 200  # một lần "Gửi ưu đãi hàng loạt" gửi tối đa chừng này khách
 
 
 def _require_crm() -> None:
@@ -728,146 +726,3 @@ def thread(lead: str, channel_type: str) -> dict:
 			)
 	items.sort(key=lambda i: i["at"])
 	return {"items": items[-THREAD_LIMIT:], "can_reply": channel_type in CHAT_TYPES}
-
-
-# --- gửi ưu đãi hàng loạt ----------------------------------------------------------------------------
-
-
-def _templates_available() -> bool:
-	return bool(frappe.db.exists("DocType", TEMPLATE))
-
-
-@frappe.whitelist()
-def templates() -> dict:
-	"""Mẫu tin đang bật để chọn trong "Gửi ưu đãi hàng loạt" (nội dung thô, chưa điền tên khách)."""
-	_require_crm()
-	if not _templates_available():
-		return {"templates": []}
-	rows = frappe.get_all(
-		TEMPLATE,
-		filters={"enabled": 1},
-		fields=["name", "template_name", "channel_type", "content"],
-		order_by="sort_order asc, template_name asc",
-	)
-	return {
-		"templates": [
-			{
-				"name": r.name,
-				"template_name": r.template_name or r.name,
-				"channel_type": r.channel_type or "",
-				"content": r.content or "",
-			}
-			for r in rows
-		]
-	}
-
-
-def _parse_list(value: Any) -> list:
-	if isinstance(value, str):
-		try:
-			value = json.loads(value)
-		except ValueError:
-			value = [value]
-	return list(value) if isinstance(value, list | tuple) else []
-
-
-def _template_type(template: str) -> str:
-	"""Loại kênh của mẫu tin đang bật (rỗng = dùng cho mọi kênh chat); ném lỗi nếu mẫu không có hoặc đã tắt."""
-	if not _templates_available() or not frappe.db.exists(TEMPLATE, {"name": template, "enabled": 1}):
-		frappe.throw(_("Hãy chọn một mẫu tin đang bật"))
-	return frappe.db.get_value(TEMPLATE, template, "channel_type") or ""
-
-
-def _bulk_targets(temperatures: Any, template: str, search: str | None, channel: str | None) -> dict:
-	"""Khách sẽ nhận ưu đãi: Lead trong các cột đã chọn, có tài khoản chat (Zalo OA / Messenger) hợp với mẫu tin."""
-	temps = [_temperature(t) for t in _parse_list(temperatures)]
-	if not temps:
-		frappe.throw(_("Hãy chọn ít nhất một cột"))
-	tpl_type = _template_type(template)
-	allowed = [tpl_type] if tpl_type else list(CHAT_TYPES)
-	only_type = _channel_type(channel) if channel else None
-	scope = _scope(search, channel)
-	names: list[str] = []
-	for t in temps:
-		names += _column_names(t, scope)
-	names = [n for n in names if frappe.has_permission(LEAD, "write", doc=n)]
-	by_lead: dict[str, str] = {}
-	if names:
-		for r in frappe.get_all(
-			IDENTITY,
-			filters={"lead": ["in", names], "channel_type": ["in", allowed]},
-			fields=["lead", "channel_type"],
-			order_by="last_inbound_at desc, creation desc",
-		):
-			if only_type and r.channel_type != only_type:
-				continue
-			by_lead.setdefault(r.lead, r.channel_type)
-	targets = [(n, by_lead[n]) for n in names if n in by_lead]
-	counts: dict[str, int] = {}
-	for _lead, ctype in targets:
-		counts[ctype] = counts.get(ctype, 0) + 1
-	return {
-		"targets": targets,
-		"by_channel": counts,
-		"total": len(targets),
-		"no_channel": len(names) - len(targets),
-		"limit": BULK_MAX,
-		"over_limit": len(targets) > BULK_MAX,
-	}
-
-
-@frappe.whitelist()
-def bulk_offer_preview(
-	temperatures: Any, template: str, search: str | None = None, channel: str | None = None
-) -> dict:
-	"""Số khách sẽ nhận theo từng kênh và số khách bị bỏ qua vì không có kênh nhắn được. Không gửi gì."""
-	_require_crm()
-	data = _bulk_targets(temperatures, template, search, channel)
-	data.pop("targets")
-	return data
-
-
-def _filled(lead: str, channel_type: str, template: str) -> str:
-	from omni_crm.crm_bridge import chat_templates
-
-	for t in chat_templates.for_lead(lead, channel_type):
-		if t.get("name") == template:
-			return (t.get("text") or t.get("content") or "").strip()
-	return ""
-
-
-@frappe.whitelist(methods=["POST"])
-def bulk_offer_send(
-	temperatures: Any, template: str, search: str | None = None, channel: str | None = None
-) -> dict:
-	"""Gửi mẫu tin tới các khách của `bulk_offer_preview` qua hàm gửi tin của Hộp thư (tạo Omni Outbound Message).
-
-	Tin Zalo ngoài khung miễn phí KHÔNG được gửi (không tự tiêu quỹ tin trả phí); khách từ chối liên hệ bị bỏ qua.
-	"""
-	_require_crm()
-	data = _bulk_targets(temperatures, template, search, channel)
-	if data["over_limit"]:
-		frappe.throw(
-			_("Mỗi lần gửi tối đa {0} khách; hãy thu hẹp bằng ô tìm kiếm hoặc bộ lọc kênh").format(BULK_MAX)
-		)
-	result = {"queued": 0, "blocked": 0, "needs_paid": 0, "failed": 0, "no_channel": data["no_channel"]}
-	for lead, ctype in data["targets"]:
-		try:
-			text = _filled(lead, ctype, template)
-			if not text:
-				result["failed"] += 1
-				continue
-			res = inbox.send_zalo(lead, text) if ctype == "Zalo OA" else inbox.send_messenger(lead, text)
-			status = (res or {}).get("status")
-			if status == "Queued":
-				result["queued"] += 1
-			elif status == "confirm_required":
-				result["needs_paid"] += 1
-			else:
-				result["blocked"] += 1
-			frappe.db.commit()  # nosemgrep: mỗi khách là một đơn vị việc, lỗi khách sau không hủy tin đã xếp hàng
-		except Exception:
-			frappe.db.rollback()
-			result["failed"] += 1
-	result["by_channel"] = data["by_channel"]
-	return result

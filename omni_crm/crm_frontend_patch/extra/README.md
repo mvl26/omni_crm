@@ -134,3 +134,13 @@ duyệt. Phần máy chủ cùng nhánh: `pipeline.board`/`column` nhận `sourc
 - Lề vùng tin, dải hộp thư Meta và ô soạn của `ZaloTab.vue` / `MessengerTab.vue`: `sm:px-10` -> `sm:px-5`.
 - `ActivityHeader.vue`: tab Zalo và Messenger dùng tiêu đề thấp (`sm:mt-3 sm:mb-1`).
 - Áp tay tại `apps/crm`: `git apply <đường dẫn>/khung-chat-rong.patch`, rồi `build.sh`. Gỡ: `git apply -R`, rồi build lại.
+
+## `pipeline-bo-gui-hang-loat.patch` (gỡ nút "Gửi ưu đãi hàng loạt"; áp SAU `khung-chat-rong.patch`)
+
+Luật V2-02 không cho có API gửi hàng loạt (`tests/test_v2_02_checks.TestNoBulkSend`), và docs/12 V3-38-6 ghi rủi ro của
+nút này (chưa có công tắc tắt, tin khuyến mãi hàng loạt có thể khiến Meta hạn chế nhắn tin của Trang). Người phụ trách
+chọn gỡ (22/12/2026): nhánh này bỏ `bulk_offer_preview`, `bulk_offer_send`, `templates` ở máy chủ; bản vá này bỏ
+`PipelineBulkOffer.vue` (do `pipeline.patch` tạo) và nút trên thanh công cụ của `PipelineBoard.vue`.
+
+- Áp tay tại `apps/crm`: `git apply <đường dẫn>/pipeline-bo-gui-hang-loat.patch`, rồi `build.sh`.
+- ERP đang chạy bản a0eed6f có nút này; khi đưa bản này lên ERP thì nút mất theo.

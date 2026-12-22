@@ -1,0 +1,199 @@
+diff --git a/frontend/src/components/Pipeline/PipelineBoard.vue b/frontend/src/components/Pipeline/PipelineBoard.vue
+index da8496b..3b36f92 100644
+--- a/frontend/src/components/Pipeline/PipelineBoard.vue
++++ b/frontend/src/components/Pipeline/PipelineBoard.vue
+@@ -16,11 +16,6 @@
+       <Button class="sm:ml-auto" tooltip="Tải lại" label="Tải lại" :loading="loading" @click="load()">
+         <template #icon><LucideRefreshCw class="h-4 w-4" /></template>
+       </Button>
+-      <Button @click="showBulk = true">
+-        <template #prefix><LucideGift class="h-4 w-4" /></template>
+-        <span class="xl:hidden">Gửi ưu đãi</span>
+-        <span class="max-xl:hidden">Gửi ưu đãi hàng loạt</span>
+-      </Button>
+       <Button @click="$emit('create')">
+         <template #prefix><LucidePlus class="h-4 w-4" /></template>
+         <span class="xl:hidden">Thêm cơ hội</span>
+@@ -198,20 +193,17 @@
+       </template>
+     </Dialog>
+ 
+-    <PipelineBulkOffer v-if="showBulk" v-model="showBulk" :search="search" />
+   </div>
+ </template>
+ 
+ <script setup>
+ import LucideSearch from '~icons/lucide/search'
+-import LucideGift from '~icons/lucide/gift'
+ import LucidePlus from '~icons/lucide/plus'
+ import LucideX from '~icons/lucide/x'
+ import LucideRefreshCw from '~icons/lucide/refresh-cw'
+ import LucideCircleAlert from '~icons/lucide/circle-alert'
+ import IndicatorIcon from '@/components/Icons/IndicatorIcon.vue'
+ import PipelineCard from '@/components/Pipeline/PipelineCard.vue'
+-import PipelineBulkOffer from '@/components/Pipeline/PipelineBulkOffer.vue'
+ import PipelineLeadFilters from '@/components/Pipeline/PipelineLeadFilters.vue'
+ import { api, leadFilterParams, selectedChannel } from '@/composables/pipeline'
+ import {
+@@ -385,7 +377,6 @@ function openLead(card) {
+   router.push({ name: 'Lead', params: { leadId: card.name } })
+ }
+ 
+-const showBulk = ref(false)
+ 
+ // dải tổng quan và bộ lọc nhanh: máy chủ đếm và lọc trên cả phễu; số đếm và tổng tiền của cột theo bộ lọc đang chọn
+ const mobileCol = ref(COLUMNS[0].key)
+diff --git a/frontend/src/components/Pipeline/PipelineBulkOffer.vue b/frontend/src/components/Pipeline/PipelineBulkOffer.vue
+deleted file mode 100644
+index ba299d8..0000000
+--- a/frontend/src/components/Pipeline/PipelineBulkOffer.vue
++++ /dev/null
+@@ -1,148 +0,0 @@
+-<template>
+-  <Dialog v-model="show" :options="{ title: 'Gửi ưu đãi hàng loạt', size: 'lg' }">
+-    <template #body-content>
+-      <div v-if="result" class="space-y-2 text-p-base text-ink-gray-8">
+-        <p>
+-          Đã xếp hàng gửi <b>{{ result.queued }}</b> tin.
+-        </p>
+-        <ul class="list-disc space-y-1 pl-5 text-ink-gray-7">
+-          <li v-if="result.needs_paid">
+-            {{ result.needs_paid }} khách Zalo ngoài khung gửi miễn phí: không gửi (không tự tiêu quỹ
+-            tin trả phí).
+-          </li>
+-          <li v-if="result.blocked">{{ result.blocked }} khách bị chặn gửi (khung giờ, hạn mức hoặc đã từ chối liên hệ).</li>
+-          <li v-if="result.no_channel">{{ result.no_channel }} khách không có kênh nhắn được: bỏ qua.</li>
+-          <li v-if="result.failed">{{ result.failed }} khách gửi lỗi.</li>
+-        </ul>
+-      </div>
+-      <div v-else class="space-y-4">
+-        <div>
+-          <div class="mb-1.5 text-sm font-medium text-ink-gray-7">Gửi cho khách ở cột</div>
+-          <div class="flex flex-wrap gap-2">
+-            <label
+-              v-for="c in COLUMNS"
+-              :key="c.key"
+-              class="flex h-8 cursor-pointer items-center gap-2 rounded-lg border border-outline-gray-2 px-2.5 text-base text-ink-gray-8 hover:border-outline-gray-3"
+-            >
+-              <input v-model="temps" type="checkbox" :value="c.key" class="form-checkbox" />
+-              {{ c.title }}
+-            </label>
+-          </div>
+-        </div>
+-        <div>
+-          <label for="pp-bulk-tpl" class="mb-1.5 block text-sm font-medium text-ink-gray-7">Mẫu tin</label>
+-          <div v-if="tpl.loading" class="text-sm text-ink-gray-5">Đang tải mẫu tin...</div>
+-          <div v-else-if="!templates.length" class="text-sm text-ink-gray-5">
+-            Chưa có mẫu tin nào đang bật (Omni Chat Template). Hãy tạo mẫu tin trước khi gửi hàng loạt.
+-          </div>
+-          <select v-else id="pp-bulk-tpl" v-model="template" class="form-select w-full">
+-            <option value="">Chọn mẫu tin</option>
+-            <option v-for="t in templates" :key="t.name" :value="t.name">
+-              {{ t.template_name }}{{ t.channel_type ? ' (' + channelLabel(t.channel_type) + ')' : '' }}
+-            </option>
+-          </select>
+-          <pre
+-            v-if="picked"
+-            class="mt-2 max-h-40 overflow-y-auto whitespace-pre-wrap rounded-lg bg-surface-gray-2 p-2.5 font-sans text-sm text-ink-gray-7"
+-            >{{ picked.content }}</pre
+-          >
+-        </div>
+-        <div
+-          v-if="currentChannel || search"
+-          class="text-sm text-ink-gray-6"
+-        >
+-          Đang áp dụng
+-          <span v-if="currentChannel">kênh <b>{{ currentChannel.channel_name }}</b></span>
+-          <span v-if="currentChannel && search"> và </span>
+-          <span v-if="search">ô tìm kiếm "<b>{{ search }}</b>"</span>.
+-        </div>
+-        <div v-if="previewError" class="text-sm text-ink-red-3">{{ previewError }}</div>
+-        <div v-else-if="preview" class="rounded-lg border p-3 text-p-base text-ink-gray-8">
+-          <div>
+-            Sẽ gửi tới <b>{{ preview.total }}</b> khách<span v-if="preview.total">:</span>
+-            <span v-for="(n, type, i) in preview.by_channel" :key="type">
+-              {{ i ? ', ' : ' ' }}{{ channelLabel(type) }} {{ n }}
+-            </span>
+-          </div>
+-          <div v-if="preview.no_channel" class="mt-1 text-sm text-ink-gray-6">
+-            {{ preview.no_channel }} khách không có kênh nhắn được (Zalo OA / Messenger) sẽ bị bỏ qua.
+-          </div>
+-          <div v-if="preview.over_limit" class="mt-1 text-sm text-ink-red-3">
+-            Mỗi lần gửi tối đa {{ preview.limit }} khách. Hãy thu hẹp bằng ô tìm kiếm hoặc bộ lọc kênh.
+-          </div>
+-        </div>
+-      </div>
+-    </template>
+-    <template #actions>
+-      <div class="flex justify-end gap-2">
+-        <Button :label="result ? 'Đóng' : 'Hủy'" @click="show = false" />
+-        <Button
+-          v-if="!result"
+-          variant="solid"
+-          :label="preview?.total ? `Gửi tới ${preview.total} khách` : 'Gửi'"
+-          :disabled="!canSend"
+-          :loading="sending"
+-          @click="send"
+-        />
+-      </div>
+-    </template>
+-  </Dialog>
+-</template>
+-
+-<script setup>
+-import { api, currentChannel, selectedChannel } from '@/composables/pipeline'
+-import { COLUMNS, channelLabel, errorText } from '@/utils/pipeline'
+-import { Button, Dialog, createResource, toast } from 'frappe-ui'
+-import { computed, ref, watch } from 'vue'
+-
+-const props = defineProps({ search: { type: String, default: '' } })
+-const show = defineModel({ type: Boolean })
+-
+-const temps = ref([])
+-const template = ref('')
+-const preview = ref(null)
+-const previewError = ref('')
+-const sending = ref(false)
+-const result = ref(null)
+-
+-const tpl = createResource({ url: 'omni_crm.api.pipeline.templates', auto: true })
+-const templates = computed(() => tpl.data?.templates || [])
+-const picked = computed(() => templates.value.find((t) => t.name === template.value))
+-
+-const params = () => ({
+-  temperatures: temps.value,
+-  template: template.value,
+-  search: props.search.trim() || null,
+-  channel: selectedChannel.value || null,
+-})
+-
+-let requestId = 0
+-watch([temps, template], async () => {
+-  preview.value = null
+-  previewError.value = ''
+-  if (!temps.value.length || !template.value) return
+-  const id = ++requestId
+-  try {
+-    const data = await api('bulk_offer_preview', params())
+-    if (id === requestId) preview.value = data
+-  } catch (e) {
+-    if (id === requestId) previewError.value = errorText(e)
+-  }
+-}, { deep: true })
+-
+-const canSend = computed(
+-  () => preview.value && preview.value.total > 0 && !preview.value.over_limit && !sending.value,
+-)
+-
+-async function send() {
+-  if (!canSend.value) return
+-  sending.value = true
+-  try {
+-    result.value = await api('bulk_offer_send', params())
+-  } catch (e) {
+-    toast.error(errorText(e))
+-  } finally {
+-    sending.value = false
+-  }
+-}
+-</script>
