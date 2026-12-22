@@ -116,3 +116,21 @@ dạng viên. Có bản tối. Màu theo bộ nhận diện: cyan `#0EB3D7`, nav
 - Gỡ: `git apply -R <đường dẫn>/khung-chat.patch`, rồi build lại.
 - Trên yhct (cách dựng crm_frontend của ADR giao diện) cùng thay đổi này là commit "khung chat kiểu ứng dụng nhắn tin
   theo màu Miyano" của nhánh deploy, tệp giống hệt.
+
+## `pipeline-loc.patch` (lọc Phễu theo nguồn, người được giao, ngày tạo; áp SAU `khung-chat.patch`)
+
+Hàng lọc dưới ô tìm kiếm của view Phễu: Nguồn (kể cả "Chưa ghi nguồn"), Người được giao ("Giao cho tôi", "Chưa giao
+cho ai", từng người), Ngày tạo (hôm nay, 7 ngày, 30 ngày, tháng này), nút "Xóa lọc"; nhớ theo người dùng trên trình
+duyệt. Phần máy chủ cùng nhánh: `pipeline.board`/`column` nhận `source`, `assigned`, `created`; `filter_options`.
+
+- Tệp mới `frontend/src/components/Pipeline/PipelineLeadFilters.vue`; sửa `PipelineBoard.vue`, `composables/pipeline.js`
+  (các tệp của `pipeline.patch`).
+- Áp tay tại `apps/crm`: `git apply <đường dẫn>/pipeline-loc.patch`, rồi `build.sh`. Gỡ: `git apply -R`, rồi build lại.
+
+## `khung-chat-rong.patch` (khung chat Zalo/Messenger rộng và cao hơn; áp SAU `pipeline-loc.patch`)
+
+- Thẻ "Tóm tắt của bot AI" thành `BotSummaryCard.vue` (tệp mới): mặc định thu gọn một dòng, bấm "Xem" để mở, nhớ trên
+  trình duyệt; khi mở cao tối đa 30vh.
+- Lề vùng tin, dải hộp thư Meta và ô soạn của `ZaloTab.vue` / `MessengerTab.vue`: `sm:px-10` -> `sm:px-5`.
+- `ActivityHeader.vue`: tab Zalo và Messenger dùng tiêu đề thấp (`sm:mt-3 sm:mb-1`).
+- Áp tay tại `apps/crm`: `git apply <đường dẫn>/khung-chat-rong.patch`, rồi `build.sh`. Gỡ: `git apply -R`, rồi build lại.

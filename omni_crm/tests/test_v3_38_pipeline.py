@@ -176,6 +176,64 @@ class TestBoardSummary(InboxTestCase):
 		self.assertIn(doc.name, _names(_col(pipeline.board(), "Nóng")))
 
 
+class TestLeadFilters(InboxTestCase):
+	"""Bộ lọc Nguồn / Người được giao / Ngày tạo của Phễu: máy chủ lọc cả phễu, số liệu tổng quan theo bộ lọc."""
+
+	def setUp(self):
+		super().setUp()
+		if not frappe.db.exists("CRM Lead Source", "TD338 Nguon"):
+			frappe.get_doc({"doctype": "CRM Lead Source", "source_name": "TD338 Nguon"}).insert(ignore_permissions=True)
+		self.lead3 = self.make_lead("TD338 Hoa", SALE1)
+		frappe.db.set_value(LEAD, self.lead1, {"source": "TD338 Nguon", "_assign": frappe.as_json([SALE1])})
+		frappe.db.set_value(LEAD, self.lead3, {"source": None, "_assign": "[]"})
+
+	def _all(self, **kw) -> list[str]:
+		return [r["name"] for c in pipeline.board(page_length=100, **kw)["columns"] for r in c["rows"]]
+
+	def test_source_filter_and_unset_source(self):
+		self.as_user(SALE1)
+		self.assertEqual(self._all(source="TD338 Nguon"), [self.lead1])
+		none = self._all(source=pipeline.SOURCE_NONE)
+		self.assertIn(self.lead3, none)
+		self.assertNotIn(self.lead1, none)
+		self.assertEqual(pipeline.board(source="TD338 Nguon")["summary"]["total"], 1)
+		page = pipeline.column("Lạnh", source="TD338 Nguon", page_length=1)
+		self.assertEqual([r["name"] for r in page["rows"]], [self.lead1])
+
+	def test_assigned_me_user_and_nobody(self):
+		self.as_user(SALE1)
+		self.assertIn(self.lead1, self._all(assigned=pipeline.ASSIGNED_ME))
+		self.assertNotIn(self.lead3, self._all(assigned=pipeline.ASSIGNED_ME))
+		self.assertEqual(self._all(assigned=SALE1), self._all(assigned=pipeline.ASSIGNED_ME))
+		nobody = self._all(assigned=pipeline.ASSIGNED_NONE)
+		self.assertIn(self.lead3, nobody)
+		self.assertNotIn(self.lead1, nobody)
+
+	def test_created_filter(self):
+		self.as_user(SALE1)
+		frappe.db.set_value(LEAD, self.lead3, "creation", frappe.utils.add_days(frappe.utils.now_datetime(), -40))
+		recent = self._all(created="7d")
+		self.assertIn(self.lead1, recent)
+		self.assertNotIn(self.lead3, recent)
+		self.assertIn(self.lead3, self._all())
+		self.assertIn(self.lead1, self._all(created="today"))
+		with self.assertRaises(frappe.ValidationError):
+			pipeline.board(created="nam-ngoai")
+
+	def test_filters_combine_with_search(self):
+		self.as_user(SALE1)
+		self.assertEqual(self._all(search="TD338 Hoa", source="TD338 Nguon"), [])
+		self.assertEqual(self._all(search="TD338 Hoa", assigned=pipeline.ASSIGNED_NONE), [self.lead3])
+
+	def test_filter_options_have_no_customer_data(self):
+		self.as_user(SALE1)
+		opts = pipeline.filter_options()
+		self.assertIn("TD338 Nguon", opts["sources"])
+		self.assertIn(SALE1, [u["name"] for u in opts["users"]])
+		self.assertNotIn("Administrator", [u["name"] for u in opts["users"]])
+		self.assertEqual(set(opts), {"sources", "users"})
+
+
 class TestRestore(InboxTestCase):
 	def test_restore_undoes_discard(self):
 		self.as_user(SALE1)

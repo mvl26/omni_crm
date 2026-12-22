@@ -11,7 +11,7 @@ from typing import Any
 
 import frappe
 from frappe import _
-from frappe.utils import cint, flt, get_datetime, now_datetime
+from frappe.utils import add_days, cint, flt, get_datetime, get_first_day, getdate, now_datetime, nowdate
 
 from omni_crm.api import inbox
 from omni_crm.crm_bridge.timeline import TIMELINE_EVENTS
@@ -31,6 +31,10 @@ DISCARD_STATUS = "Junk"
 DISCARD_REASON = "Other"
 DISCARD_NOTE = "Loại khỏi phễu khách hàng"
 TASK_FILTERS = ("overdue", "notask")  # bộ lọc nhanh của dải tổng quan
+# bộ lọc "Ngày tạo": mã -> số ngày lùi lại (kể cả hôm nay); "month" = từ ngày 1 tháng này
+CREATED_FILTERS = {"today": 0, "7d": 6, "30d": 29, "month": None}
+ASSIGNED_ME, ASSIGNED_NONE = "__me__", "__none__"  # bộ lọc "Người được giao": của tôi / chưa giao ai
+SOURCE_NONE = "__none__"  # bộ lọc "Nguồn": Lead chưa ghi nguồn
 TASK_CLOSED = ("Done", "Canceled")
 PAGE_LENGTH = 30
 PAGE_LENGTH_MAX = 100
@@ -156,10 +160,37 @@ def _scope(search: str | None, channel: str | None) -> set[str] | None:
 # --- phễu --------------------------------------------------------------------------------------------
 
 
-def _column_rows(temperature: str, scope: set[str] | None) -> list[Any]:
-	"""Tên và dự toán của mọi Lead một cột (đã áp quyền), mới sửa trước."""
+def _lead_filters(source: Any = None, assigned: Any = None, created: Any = None) -> tuple[list, list]:
+	"""Bộ lọc Nguồn / Người được giao / Ngày tạo của Phễu -> (filters, or_filters) cho `frappe.get_list` của CRM Lead."""
+	filters: list = []
+	or_filters: list = []
+	source = _clean(source, 140)
+	if source == SOURCE_NONE:
+		filters.append(["source", "is", "not set"])
+	elif source:
+		filters.append(["source", "=", source])
+	assigned = _clean(assigned, 140)
+	if assigned == ASSIGNED_NONE:
+		# `_assign` rỗng khi chưa giao; "[]" khi đã gỡ hết người được giao
+		or_filters = [["_assign", "is", "not set"], ["_assign", "=", "[]"]]
+	elif assigned:
+		user = frappe.session.user if assigned == ASSIGNED_ME else assigned
+		filters.append(["_assign", "like", f'%"{user}"%'])
+	created = _clean(created, 10)
+	if created:
+		if created not in CREATED_FILTERS:
+			frappe.throw(_("Bộ lọc ngày tạo không hợp lệ: {0}").format(created))
+		days = CREATED_FILTERS[created]
+		since = get_first_day(nowdate()) if days is None else getdate(add_days(nowdate(), -days))
+		filters.append(["creation", ">=", str(since)])
+	return filters, or_filters
+
+
+def _column_rows(temperature: str, scope: set[str] | None, lead_filters: tuple[list, list] | None = None) -> list[Any]:
+	"""Tên và dự toán của mọi Lead một cột (đã áp quyền, theo bộ lọc Nguồn / Người được giao / Ngày tạo), mới sửa trước."""
 	if scope is not None and not scope:
 		return []
+	extra, or_filters = lead_filters or ([], [])
 	filters: list = [
 		["status", "not in", list(HIDDEN_STATUSES)],
 		["omni_merged_into", "is", "not set"],
@@ -168,9 +199,11 @@ def _column_rows(temperature: str, scope: set[str] | None) -> list[Any]:
 	]
 	if scope is not None:
 		filters.append(["name", "in", sorted(scope)])
+	filters.extend(extra)
 	return frappe.get_list(
 		LEAD,
 		filters=filters,
+		or_filters=or_filters or None,
 		fields=["name", "omni_estimated_value"],
 		order_by="modified desc",
 		limit_page_length=0,
@@ -329,16 +362,22 @@ def board(
 	channel: str | None = None,
 	page_length: int = PAGE_LENGTH,
 	task_filter: str | None = None,
+	source: str | None = None,
+	assigned: str | None = None,
+	created: str | None = None,
 ) -> dict:
 	"""Ba cột của phễu (trang đầu mỗi cột, số thẻ, tổng dự toán) kèm số liệu cả phễu (`summary`).
 
 	`task_filter` ("overdue" / "notask") lọc thẻ của các cột; `summary` vẫn tính trên cả phễu.
+	`source`, `assigned` (tên User, "__me__" hoặc "__none__"), `created` ("today" / "7d" / "30d" / "month") lọc cả phễu,
+	kể cả `summary`.
 	"""
 	_require_crm()
 	_start, page_length = _page(0, page_length)
 	task_filter = _task_filter(task_filter)
 	scope = _scope(search, channel)
-	rows = {t: _column_rows(t, scope) for t in TEMPERATURES}
+	lead_filters = _lead_filters(source, assigned, created)
+	rows = {t: _column_rows(t, scope, lead_filters) for t in TEMPERATURES}
 	states = _task_states([r.name for t in TEMPERATURES for r in rows[t]])
 	return {
 		"columns": [_column(t, _by_task(rows[t], states, task_filter), 0, page_length) for t in TEMPERATURES],
@@ -354,16 +393,37 @@ def column(
 	start: int = 0,
 	page_length: int = PAGE_LENGTH,
 	task_filter: str | None = None,
+	source: str | None = None,
+	assigned: str | None = None,
+	created: str | None = None,
 ) -> dict:
-	"""Một trang thẻ của một cột (cuộn tới cuối thì tải tiếp)."""
+	"""Một trang thẻ của một cột (cuộn tới cuối thì tải tiếp), cùng bộ lọc như `board`."""
 	_require_crm()
 	start, page_length = _page(start, page_length)
 	temperature = _temperature(temperature)
 	task_filter = _task_filter(task_filter)
-	rows = _column_rows(temperature, _scope(search, channel))
+	rows = _column_rows(temperature, _scope(search, channel), _lead_filters(source, assigned, created))
 	if task_filter:
 		rows = _by_task(rows, _task_states([r.name for r in rows]), task_filter)
 	return _column(temperature, rows, start, page_length)
+
+
+@frappe.whitelist()
+def filter_options() -> dict:
+	"""Lựa chọn cho bộ lọc Nguồn và Người được giao của Phễu (không có dữ liệu khách)."""
+	_require_crm()
+	sources = frappe.get_all("CRM Lead Source", pluck="name", order_by="name asc", limit_page_length=500)
+	users = frappe.get_all(
+		"User",
+		filters={"enabled": 1, "user_type": "System User", "name": ["not in", ["Administrator", "Guest"]]},
+		fields=["name", "full_name"],
+		order_by="full_name asc",
+		limit_page_length=500,
+	)
+	return {
+		"sources": sources,
+		"users": [{"name": u.name, "full_name": u.full_name or u.name} for u in users],
+	}
 
 
 def _lead_for_write(lead: str) -> Any:

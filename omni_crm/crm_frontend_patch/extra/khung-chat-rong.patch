@@ -1,0 +1,235 @@
+diff --git a/frontend/src/components/Activities/ActivityHeader.vue b/frontend/src/components/Activities/ActivityHeader.vue
+index ae1bd87..ceb2d0e 100644
+--- a/frontend/src/components/Activities/ActivityHeader.vue
++++ b/frontend/src/components/Activities/ActivityHeader.vue
+@@ -1,7 +1,8 @@
+ <template>
+   <div
+     v-if="title !== 'Data'"
+-    class="mx-4 my-3 flex items-center justify-between text-lg font-medium sm:mx-10 sm:mb-4 sm:mt-8"
++    class="mx-4 my-3 flex items-center justify-between text-lg font-medium sm:mx-10"
++    :class="isChatTab ? 'sm:mb-1 sm:mt-3' : 'sm:mb-4 sm:mt-8'"
+   >
+     <div class="flex h-8 items-center text-xl font-semibold text-ink-gray-8">
+       {{ heading }}
+@@ -98,6 +99,9 @@ const props = defineProps({
+   whatsappBox: { type: Object, default: () => ({}) },
+ })
+ 
++// omni_crm: tab chat (Zalo, Messenger) dùng tiêu đề thấp để vùng tin cao hơn
++const isChatTab = computed(() => ['Zalo', 'Messenger'].includes(props.title))
++
+ const { makeCall } = globalStore()
+ 
+ // Tab của omni_crm: tên tab là mã nội bộ (FacebookComments, Assistant), không có bản dịch nên tiêu đề hiện nguyên mã.
+diff --git a/frontend/src/components/Activities/BotSummaryCard.vue b/frontend/src/components/Activities/BotSummaryCard.vue
+new file mode 100644
+index 0000000..c862690
+--- /dev/null
++++ b/frontend/src/components/Activities/BotSummaryCard.vue
+@@ -0,0 +1,69 @@
++<template>
++  <!-- Thẻ tóm tắt của bot AI ở đầu tab Zalo / Messenger. Mặc định thu gọn còn một dòng để vùng tin rộng; bấm để mở.
++       Lựa chọn mở/thu nhớ theo trình duyệt, dùng chung cho hai tab. -->
++  <div class="mx-3 mt-2 shrink-0 rounded-lg border border-outline-gray-2 bg-surface-gray-1 sm:mx-5">
++    <button
++      type="button"
++      class="flex w-full min-w-0 items-center gap-2 px-3 py-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-outline-gray-3"
++      :aria-expanded="open"
++      @click="toggle"
++    >
++      <LucideSparkles class="h-3.5 w-3.5 shrink-0 text-ink-gray-5" aria-hidden="true" />
++      <span class="shrink-0 text-sm font-semibold text-ink-gray-9">{{ __('Tóm tắt của bot AI') }}</span>
++      <span class="flex min-w-0 flex-1 gap-1 overflow-hidden" :class="open ? 'flex-wrap' : ''">
++        <span
++          v-for="chip in bot.chips"
++          :key="chip.key"
++          class="shrink-0 rounded bg-surface-gray-3 px-1.5 py-0.5 text-xs text-ink-gray-8"
++          >{{ chipLabel(chip) }}</span
++        >
++      </span>
++      <span v-if="open && bot.analyzedAt" class="shrink-0 text-xs text-ink-gray-5 max-sm:hidden">{{
++        __('Phân tích lúc {0}', [bot.analyzedAt])
++      }}</span>
++      <span class="shrink-0 text-xs text-ink-gray-6">{{ open ? __('Thu gọn') : __('Xem') }}</span>
++      <LucideChevronDown
++        class="h-3.5 w-3.5 shrink-0 text-ink-gray-5 transition-transform"
++        :class="open ? 'rotate-180' : ''"
++        aria-hidden="true"
++      />
++    </button>
++    <div
++      v-if="open && bot.summary"
++      class="max-h-[30vh] overflow-y-auto whitespace-pre-wrap break-words px-3 pb-2.5 text-base leading-relaxed text-ink-gray-8"
++    >
++      {{ bot.summary }}
++    </div>
++  </div>
++</template>
++
++<script setup>
++import LucideSparkles from '~icons/lucide/sparkles'
++import LucideChevronDown from '~icons/lucide/chevron-down'
++import { ref } from 'vue'
++
++defineProps({
++  // botCard(...) của utils/zaloThread: { chips, summary, analyzedAt }
++  bot: { type: Object, required: true },
++  chipLabel: { type: Function, required: true },
++})
++
++const KEY = 'omni_bot_summary_open'
++function readOpen() {
++  try {
++    return localStorage.getItem(KEY) === '1'
++  } catch {
++    return false
++  }
++}
++const open = ref(readOpen())
++
++function toggle() {
++  open.value = !open.value
++  try {
++    localStorage.setItem(KEY, open.value ? '1' : '0')
++  } catch {
++    // trình duyệt chặn localStorage: chỉ nhớ trong lượt xem này
++  }
++}
++</script>
+diff --git a/frontend/src/components/Activities/MessengerTab.vue b/frontend/src/components/Activities/MessengerTab.vue
+index f4314ad..fc98116 100644
+--- a/frontend/src/components/Activities/MessengerTab.vue
++++ b/frontend/src/components/Activities/MessengerTab.vue
+@@ -1,34 +1,10 @@
+ <template>
+   <div class="flex h-full min-h-0 flex-col overflow-hidden">
+-    <!-- Thẻ tóm tắt của bot (cùng khối `bot` như tab Zalo): chữ xuống dòng theo nội dung; quá dài thì cuộn trong thẻ -->
+-    <div
+-      v-if="bot"
+-      class="mx-3 mt-3 shrink-0 rounded-lg border border-outline-gray-2 bg-surface-gray-1 px-3 py-2.5 sm:mx-10"
+-    >
+-      <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+-        <span class="text-sm font-semibold text-ink-gray-9">{{
+-          __('Tóm tắt của bot AI')
+-        }}</span>
+-        <span
+-          v-for="chip in bot.chips"
+-          :key="chip.key"
+-          class="rounded bg-surface-gray-3 px-1.5 py-0.5 text-xs text-ink-gray-8"
+-          >{{ chipLabel(chip) }}</span
+-        >
+-        <span v-if="bot.analyzedAt" class="ml-auto text-xs text-ink-gray-5">{{
+-          __('Phân tích lúc {0}', [bot.analyzedAt])
+-        }}</span>
+-      </div>
+-      <div
+-        v-if="bot.summary"
+-        class="mt-1.5 max-h-[40vh] overflow-y-auto whitespace-pre-wrap break-words text-base leading-relaxed text-ink-gray-8"
+-      >
+-        {{ bot.summary }}
+-      </div>
+-    </div>
++    <!-- Thẻ tóm tắt của bot (cùng khối `bot` như tab Zalo): mặc định thu gọn một dòng, bấm để mở (BotSummaryCard) -->
++    <BotSummaryCard v-if="bot" :bot="bot" :chip-label="chipLabel" />
+     <div
+       ref="scroller"
+-      class="omni-chat-area min-h-0 flex-1 overflow-y-auto px-3 pb-3 sm:px-10"
++      class="omni-chat-area min-h-0 flex-1 overflow-y-auto px-3 pb-3 sm:px-5"
+     >
+       <div
+         v-if="conversation.loading && !conversation.data"
+@@ -391,7 +367,7 @@
+     <!-- Nhắn từ hộp thư Meta Business Suite (thay nút "Mở chat Zalo OA" của tab Zalo) -->
+     <div
+       v-if="contact"
+-      class="border-t px-3 py-2 text-sm text-ink-gray-7 sm:px-10"
++      class="border-t px-3 py-2 text-sm text-ink-gray-7 sm:px-5"
+     >
+       <div class="flex flex-wrap items-center gap-2">
+         <Button :label="__('Mở hộp thư Meta')" @click="openInbox" />
+@@ -411,7 +387,7 @@
+       </div>
+     </div>
+ 
+-    <div class="border-t px-3 py-2.5 sm:px-10">
++    <div class="border-t px-3 py-2.5 sm:px-5">
+       <div
+         v-if="!compose.can_send"
+         class="mb-2 rounded bg-surface-gray-2 px-3 py-2 text-sm text-ink-gray-7"
+@@ -1012,6 +988,7 @@
+ </template>
+ 
+ <script setup>
++import BotSummaryCard from '@/components/Activities/BotSummaryCard.vue'
+ import {
+   computed,
+   nextTick,
+diff --git a/frontend/src/components/Activities/ZaloTab.vue b/frontend/src/components/Activities/ZaloTab.vue
+index 7eaabd6..c43ea99 100644
+--- a/frontend/src/components/Activities/ZaloTab.vue
++++ b/frontend/src/components/Activities/ZaloTab.vue
+@@ -1,34 +1,10 @@
+ <template>
+   <div class="flex h-full min-h-0 flex-col overflow-hidden">
+-    <!-- Thẻ tóm tắt của bot: chữ xuống dòng theo nội dung, không cắt; quá dài thì cuộn trong thẻ -->
+-    <div
+-      v-if="bot"
+-      class="mx-3 mt-3 shrink-0 rounded-lg border border-outline-gray-2 bg-surface-gray-1 px-3 py-2.5 sm:mx-10"
+-    >
+-      <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+-        <span class="text-sm font-semibold text-ink-gray-9">{{
+-          __('Tóm tắt của bot AI')
+-        }}</span>
+-        <span
+-          v-for="chip in bot.chips"
+-          :key="chip.key"
+-          class="rounded bg-surface-gray-3 px-1.5 py-0.5 text-xs text-ink-gray-8"
+-          >{{ chipLabel(chip) }}</span
+-        >
+-        <span v-if="bot.analyzedAt" class="ml-auto text-xs text-ink-gray-5">{{
+-          __('Phân tích lúc {0}', [bot.analyzedAt])
+-        }}</span>
+-      </div>
+-      <div
+-        v-if="bot.summary"
+-        class="mt-1.5 max-h-[40vh] overflow-y-auto whitespace-pre-wrap break-words text-base leading-relaxed text-ink-gray-8"
+-      >
+-        {{ bot.summary }}
+-      </div>
+-    </div>
++    <!-- Thẻ tóm tắt của bot: mặc định thu gọn một dòng, bấm để mở (BotSummaryCard) -->
++    <BotSummaryCard v-if="bot" :bot="bot" :chip-label="chipLabel" />
+     <div
+       ref="scroller"
+-      class="omni-chat-area min-h-0 flex-1 overflow-y-auto px-3 pb-3 sm:px-10"
++      class="omni-chat-area min-h-0 flex-1 overflow-y-auto px-3 pb-3 sm:px-5"
+     >
+       <div
+         v-if="conversation.loading && !conversation.data"
+@@ -139,7 +115,7 @@
+ 
+     <div
+       v-if="contact"
+-      class="border-t px-3 py-2 text-sm text-ink-gray-7 sm:px-10"
++      class="border-t px-3 py-2 text-sm text-ink-gray-7 sm:px-5"
+     >
+       <div class="flex flex-wrap items-center gap-2">
+         <Button :label="__('Mở chat Zalo OA')" @click="openChat" />
+@@ -177,7 +153,7 @@
+       </div>
+     </div>
+ 
+-    <div class="border-t px-3 py-2.5 sm:px-10">
++    <div class="border-t px-3 py-2.5 sm:px-5">
+       <div
+         v-if="!compose.can_send"
+         class="mb-2 rounded bg-surface-gray-2 px-3 py-2 text-sm text-ink-gray-7"
+@@ -291,6 +267,7 @@
+ </template>
+ 
+ <script setup>
++import BotSummaryCard from '@/components/Activities/BotSummaryCard.vue'
+ import {
+   computed,
+   nextTick,
