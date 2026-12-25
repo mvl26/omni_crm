@@ -33,6 +33,8 @@ META_KEYS = {
 	"utm_content",
 	"utm_term",
 	"gclid",
+	"gbraid",
+	"wbraid",
 	"fbclid",
 	"landing_page",
 	"referrer",
@@ -42,6 +44,10 @@ META_KEYS = {
 	*HONEYPOT_FIELDS,
 }
 _SUBMISSION_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
+# Mã click theo thứ tự ưu tiên và tiền tố ghi vào omni_click_id (docs 44 giai đoạn 3). gclid/fbclid giữ nguyên như cũ;
+# gbraid/wbraid (Google thay gclid cho một phần lượt bấm trên iOS) có tiền tố để giai đoạn 5 biết gửi vào ô nào.
+CLICK_KEYS = (("gclid", ""), ("gbraid", "gbraid:"), ("wbraid", "wbraid:"), ("fbclid", ""))
+CLICK_MAX = 200
 
 
 def load_body(raw_body: bytes, content_type: str = "") -> dict[str, Any]:
@@ -55,6 +61,15 @@ def load_body(raw_body: bytes, content_type: str = "") -> dict[str, Any]:
 			raise ValueError("body")
 		return data
 	return {k: v[0] if len(v) == 1 else v for k, v in parse_qs(text, keep_blank_values=True).items()}
+
+
+def click_id(data: dict) -> str:
+	"""Mã click của lượt gửi form: gclid > gbraid > wbraid > fbclid; gbraid/wbraid kèm tiền tố loại. Rỗng nếu không có."""
+	for key, prefix in CLICK_KEYS:
+		value = form_common.clean(data.get(key), CLICK_MAX)
+		if value:
+			return prefix + value
+	return ""
 
 
 def is_honeypot(data: dict) -> bool:
@@ -115,7 +130,7 @@ class WebFormAdapter:
 			form_id=form_id,
 			extra={
 				"utm": {k: v for k, v in utm.items() if v},
-				"click_id": form_common.clean(data.get("gclid") or data.get("fbclid"), 200),
+				"click_id": click_id(data),
 				"landing_page": form_common.clean(data.get("landing_page"), 500),
 				"referrer": form_common.clean(data.get("referrer"), 500),
 			},

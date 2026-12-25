@@ -135,6 +135,21 @@ class TestMapper(unittest.TestCase):
 		self.assertEqual((b["utm_source"], b["gclid"]), ("google", "G1"))
 		self.assertNotIn("utm_campaign", b)  # giá trị null bị bỏ
 
+	def test_form_landing_chuyen_gbraid_wbraid(self):
+		e = env(
+			event_key="web:spd:braid",
+			channel="web_form",
+			kind="lead_form",
+			sender={"type": "phone", "value": "0912345678", "display_name": "Lê Khách"},
+			identifiers={"phone": "+84912345678", "email": None, "tax_id": None},
+			campaign={"utm_source": "google", "gbraid": "GB1", "wbraid": "WB1", "gclid": None},
+			raw={"fields": {"message": "Cần báo giá"}},
+			source={"account": "spd", "signature_verified": False},
+		)
+		b = mapper.map_envelope(e).body
+		self.assertEqual((b["gbraid"], b["wbraid"]), ("GB1", "WB1"))
+		self.assertNotIn("gclid", b)
+
 	def test_dat_lich(self):
 		e = env(
 			event_key="booking:r:2026-11-10T09:00",

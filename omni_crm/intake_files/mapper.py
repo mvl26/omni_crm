@@ -101,7 +101,17 @@ def webform_body(env: dict) -> dict:
 		"landing_page": (raw.get("tracking") or {}).get("page_url") or f.get("page_url"),
 		"referrer": f.get("referrer"),
 	}
-	for key in ("utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "gclid", "fbclid"):
+	for key in (
+		"utm_source",
+		"utm_medium",
+		"utm_campaign",
+		"utm_content",
+		"utm_term",
+		"gclid",
+		"gbraid",
+		"wbraid",
+		"fbclid",
+	):
 		if camp.get(key):
 			out[key] = camp[key]
 	return {k: v for k, v in out.items() if v not in (None, "")}

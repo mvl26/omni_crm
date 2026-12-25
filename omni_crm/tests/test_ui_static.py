@@ -36,12 +36,31 @@ class TestUiStatic(FrappeTestCase):
 class TestOmniUtmScript(FrappeTestCase):
 	"""V2-05: kiểm tĩnh `omni_utm.js` (CHƯA thử trên trình duyệt)."""
 
-	def test_script_only_uses_session_storage_and_has_no_network_or_cookie(self):
+	def test_script_has_no_network_or_cookie_and_long_storage_needs_consent(self):
 		js = (APP / "public/js/omni_utm.js").read_text(encoding="utf-8")
 		code = re.sub(r"/\*.*?\*/", "", js, flags=re.S)
 		self.assertIn("sessionStorage", code)
-		for banned in ("document.cookie", "fetch(", "XMLHttpRequest", "localStorage", "eval(", "innerHTML"):
+		for banned in ("document.cookie", "fetch(", "XMLHttpRequest", "eval(", "innerHTML"):
 			self.assertNotIn(banned, code)
+		# docs 44 giai đoạn 3: localStorage chỉ cho bản 90 ngày, ghi sau khi kiểm đồng ý
+		for key in ("gbraid", "wbraid", "mvl-consent", "omni_utm_90d"):
+			self.assertIn(key, code)
+		capture = code[code.index("function capture()") : code.index("function payload()")]
+		self.assertLess(capture.index("if (!consented())"), capture.index('setJson("localStorage"'))
+
+	def test_script_behaviour_in_node(self):
+		"""Chạy omni_crm/tests/js/omni_utm_test.js (window giả lập) nếu máy có node."""
+		import shutil
+		import subprocess
+
+		node = shutil.which("node")
+		if not node:
+			self.skipTest("không có node")
+		out = subprocess.run(
+			[node, str(APP / "tests/js/omni_utm_test.js")], capture_output=True, text=True, timeout=60
+		)
+		self.assertEqual(out.returncode, 0, out.stderr[-2000:])
+		self.assertTrue(out.stdout.startswith("OK "), out.stdout)
 
 	def test_website_guide_exists_and_has_no_secret(self):
 		guide = (APP.parent / "docs/huong-dan/gan-form-website.md").read_text(encoding="utf-8")

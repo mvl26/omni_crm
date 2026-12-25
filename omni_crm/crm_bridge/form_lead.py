@@ -42,6 +42,7 @@ DATA_SOURCE = "Biểu mẫu quảng cáo"
 CONSENT_METHOD = "Biểu mẫu {0} «{1}»"
 PROSPECT_STATUS = "Tiềm năng"
 DATA_LEN = 140
+CLICK_ID_LEN = 255  # omni_click_id là Data length 255: gbraid/wbraid kèm tiền tố có thể dài hơn 140 (docs 44 giai đoạn 3)
 
 
 # --- tra cứu ------------------------------------------------------------------------------------------------------
@@ -218,9 +219,9 @@ def resolve_campaign(form: dict, form_doc) -> str | None:
 	return form_doc.campaign if form_doc and form_doc.campaign else None
 
 
-def _data(value: Any) -> str | None:
+def _data(value: Any, limit: int = DATA_LEN) -> str | None:
 	"""Giá trị cho trường Data (varchar 140) của Lead: cắt 140 ký tự, vì UTM/click id từ người lạ có thể dài hơn (lỗi "Data too long" làm hỏng cả lô)."""
-	return (str(value or "").strip()[:DATA_LEN]) or None
+	return (str(value or "").strip()[:limit]) or None
 
 
 def _plain_name(value: Any) -> str:
@@ -242,7 +243,7 @@ def _attribution_values(form: dict, campaign: str | None, row: Any, created: boo
 			omni_ad_id=_data(form.get("ad_id")),
 			omni_adset_id=_data(form.get("adset_id")),
 			omni_form_id=_data(form.get("form_id")),
-			omni_click_id=_data(form.get("click_id")),
+			omni_click_id=_data(form.get("click_id"), CLICK_ID_LEN),
 			omni_landing_page=(form.get("landing_page") or None),
 		)
 		for key in ("source", "medium", "campaign", "content", "term"):

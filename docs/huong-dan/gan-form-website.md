@@ -25,7 +25,7 @@ Dành cho đội web. Form `LeadForm` của bộ nhận diện Miyano hiện g�
 <script>
 document.getElementById("lead").addEventListener("submit", function (ev) {
   ev.preventDefault();
-  OmniUtm.attach(this);                       // thêm utm_*, gclid, fbclid, landing_page, referrer, submission_id
+  OmniUtm.attach(this);                       // thêm utm_*, gclid, gbraid, wbraid, fbclid, landing_page, referrer, submission_id
   var data = Object.fromEntries(new FormData(this).entries());
   fetch("https://<crm>/api/method/omni_crm.api.webhooks.web_form?ch=<tên kênh>", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data)

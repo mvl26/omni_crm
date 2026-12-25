@@ -383,7 +383,10 @@ class TestPublicInputHardening(WebCase):
 		)
 		self.assertEqual(row.status, "Done", row.last_error)
 		d = frappe.get_doc(LEAD, lead)
-		self.assertEqual((len(d.omni_utm_source), len(d.omni_utm_content), len(d.omni_click_id)), (140,) * 3)
+		# omni_click_id dài 255 (docs 44 giai đoạn 3): giữ đủ 200 ký tự mã click mà endpoint nhận, không cắt còn 140
+		self.assertEqual(
+			(len(d.omni_utm_source), len(d.omni_utm_content), len(d.omni_click_id)), (140, 140, 200)
+		)
 
 	def test_angle_brackets_in_company_name_do_not_break_the_batch(self):
 		row, lead = self.process(
@@ -414,3 +417,31 @@ def resolver_organization_leads(org):
 	from omni_crm.identity import resolver
 
 	return resolver.organization_leads(org)
+
+
+class TestGoogleBraidClickIds(WebCase):
+	"""docs 44 giai đoạn 3: gbraid/wbraid (Google dùng thay gclid cho một phần lượt bấm trên iOS) vào omni_click_id kèm tiền tố."""
+
+	def test_priority_and_prefix(self):
+		from omni_crm.channels.web_form.adapter import click_id
+
+		self.assertEqual(click_id({"gclid": "G", "gbraid": "B", "wbraid": "W", "fbclid": "F"}), "G")
+		self.assertEqual(click_id({"gbraid": "B", "wbraid": "W", "fbclid": "F"}), "gbraid:B")
+		self.assertEqual(click_id({"gclid": " ", "wbraid": "W", "fbclid": "F"}), "wbraid:W")
+		self.assertEqual(click_id({"fbclid": "F"}), "F")
+		self.assertEqual(click_id({}), "")
+		self.assertEqual(len(click_id({"gbraid": "b" * 500})), 207)  # 200 ký tự mã + tiền tố, vẫn dưới 255
+
+	def test_lead_gets_prefixed_gbraid_and_it_is_not_an_answer(self):
+		row, lead = self.process(payload(gclid="", gbraid="TD505GBRAID", wbraid="TD505WBRAID"))
+		self.assertEqual(row.status, "Done", row.last_error)
+		d = frappe.get_doc(LEAD, lead)
+		self.assertEqual(d.omni_click_id, "gbraid:TD505GBRAID")
+		rest = {k: v for k, v in d.as_dict().items() if k != "omni_click_id"}
+		self.assertNotIn("TD505GBRAID", frappe.as_json(rest))  # không lọt vào ghi chú/câu trả lời form
+		self.assertNotIn("TD505WBRAID", frappe.as_json(rest))
+
+	def test_wbraid_alone(self):
+		row, lead = self.process(payload(gclid="", wbraid="TD505WBRAID2"))
+		self.assertEqual(row.status, "Done", row.last_error)
+		self.assertEqual(frappe.db.get_value(LEAD, lead, "omni_click_id"), "wbraid:TD505WBRAID2")
