@@ -204,7 +204,10 @@ class TestReport(ReportCase):
 		self.sample()
 		raw = report.to_xlsx(report.build({"campaign": self.camp.name}))
 		wb = load_workbook(io.BytesIO(raw))
-		self.assertEqual(wb.sheetnames, ["Tong quan", "Bai dang", "Tru cot va pheu", "Loi dang tai"])
+		self.assertEqual(
+			wb.sheetnames,
+			["Tong quan", "Bai dang", "Tru cot va pheu", "Loi dang tai", "Theo nen tang", "Video YouTube"],
+		)
 		rows = list(wb["Bai dang"].iter_rows(values_only=True))
 		b = next(r for r in rows if r[0] == "Bài B")
 		self.assertEqual(b[6], "—")
